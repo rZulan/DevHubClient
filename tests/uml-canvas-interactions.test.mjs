@@ -14,7 +14,7 @@ const require=createRequire(import.meta.url),source=ts.transpileModule(readFileS
 function all(n,out=[]){if(Array.isArray(n))n.forEach(c=>all(c,out));else if(n?.props){out.push(n);all(n.props.children,out)}return out}
 const shape=(id,x,y)=>normalizeCanvasItem({id,x,y,width:200,height:160,kind:'rectangle',umlSymbol:'class',text:id,appearance:'outlined',fillColor:'#a78bfa',outlineColor:'#a78bfa',outlineWidth:2,outlineStyle:'solid',cornerRadius:0})
 function harness(canEdit=true,items=[shape('a',0,0),shape('b',450,300)],viewStorageKey){
- const hooks=[],effects=[],writes=[],listeners=new Map(),exports={},components=new Proxy({},{get:(_,k)=>String(k)})
+ const hooks=[],effects=[],writes=[],saves=[],listeners=new Map(),exports={},components=new Proxy({},{get:(_,k)=>String(k)})
  let cursor=0,dirty=false,diagram={id:'diagram',name:'Model',type:'class',items,updatedAt:new Date().toISOString()}
  const root={clientWidth:1200,clientHeight:800,focus(){},getBoundingClientRect:()=>({left:220,top:80}),setPointerCapture(){},hasPointerCapture:()=>true,releasePointerCapture(){}}
  const react={useState(initial){const i=cursor++;if(!(i in hooks))hooks[i]=typeof initial==='function'?initial():initial;return[hooks[i],next=>{const value=typeof next==='function'?next(hooks[i]):next;if(!Object.is(value,hooks[i])){hooks[i]=value;dirty=true}}]},useRef(initial){return hooks[cursor++]??={current:initial}},useMemo(fn){return fn()},useEffect(fn,deps){const i=cursor++,old=hooks[i];if(!old||deps.some((d,j)=>!Object.is(d,old[j]))){hooks[i]=deps;effects.push(fn)}}};react.useLayoutEffect=react.useEffect
@@ -22,17 +22,46 @@ function harness(canEdit=true,items=[shape('a',0,0),shape('b',450,300)],viewStor
  vm.runInNewContext(source,{exports,Element:class{},HTMLElement:class{},window:{addEventListener:(name,fn)=>listeners.set(name,[...(listeners.get(name)??[]),fn]),removeEventListener(){},confirm:()=>true},ResizeObserver:class{constructor(fn){this.fn=fn}observe(){this.fn()}disconnect(){}},require:name=>{
    if(name==='react')return react
    if(name==='react-router-dom')return {useOutletContext:()=>({project:{id:'project',name:'Project'}})}
+   if(name.endsWith('/use-compact-workshop'))return {useCompactWorkshopContent:()=>false}
    if(name.endsWith('/use-canvas-touch'))return {useCanvasTouch:()=>({})}
    if(name.endsWith('/create-client-id'))return require('../src/lib/create-client-id.ts')
    if(name.startsWith('@/features/workshop/')&&pure.has(name.split('/').at(-1)))return require(fileURLToPath(new URL(`../src/features/workshop/${name.split('/').at(-1)}.ts`,import.meta.url)))
    if(name.startsWith('@'))return components
    return require(name)
  }})
- function render(){let tree,loops=0;do{dirty=false;cursor=0;tree=exports.PlaygroundCanvas({diagram,viewStorageKey,adapter:{canEdit,status:'saved',error:'',setItems(next){diagram={...diagram,items:next};writes.push(next);dirty=true},save(){},reload(){},retry(){}},onBack(){}});tree.props.ref.current=root;effects.splice(0).forEach(fn=>fn());assert.ok(loops++<12,'render settles')}while(dirty);return tree}
+ const viewport=tree=>all(tree).find(n=>n.props['aria-label']===`${diagram.name} UML canvas`)
+ function render(){let tree,loops=0;do{dirty=false;cursor=0;tree=exports.PlaygroundCanvas({diagram,viewStorageKey,adapter:{canEdit,status:'saved',error:'',setItems(next){diagram={...diagram,items:next};writes.push(next);dirty=true},setName(name){diagram={...diagram,name};dirty=true},save(){saves.push(diagram.name)},reload(){},retry(){}},onBack(){}});viewport(tree).props.ref.current=root;effects.splice(0).forEach(fn=>fn());assert.ok(loops++<12,'render settles')}while(dirty);return tree}
+ const canvas=()=>viewport(render())
  const find=fn=>all(render()).find(fn),card=id=>find(n=>n.type==='CanvasCard'&&n.props.item.id===id)
  function event(x,y,extra={}){return{pointerId:1,isPrimary:true,pointerType:'mouse',button:0,clientX:220+60+x*.85,clientY:80+30+y*.85,currentTarget:root,target:{closest:()=>null},preventDefault(){},stopPropagation(){},...extra}}
- return{render,find,card,writes,listeners,event,get items(){return diagram.items},handle(id,side){return all(card(id)).find(n=>n.props.className==='uml-edge-handle'&&n.props['data-side']===side)},move(x,y){render().props.onPointerMove(event(x,y));render()},up(x,y){render().props.onPointerUp(event(x,y));render()},drop(preset,x,y){const e=event(x,y,{dataTransfer:{getData:()=>preset.id}});render().props.onDrop(e);render()},key(key,extra={}){render().props.onKeyDown({key,target:{closest:()=>null},preventDefault(){},...extra});render()}}
+ return{render,canvas,find,card,writes,saves,listeners,event,get items(){return diagram.items},handle(id,side){return all(card(id)).find(n=>n.props.className==='uml-edge-handle'&&n.props['data-side']===side)},move(x,y){canvas().props.onPointerMove(event(x,y));render()},up(x,y){canvas().props.onPointerUp(event(x,y));render()},drop(preset,x,y){const e=event(x,y,{dataTransfer:{getData:()=>preset.id}});canvas().props.onDrop(e);render()},key(key,extra={}){canvas().props.onKeyDown({key,target:{closest:()=>null},preventDefault(){},...extra});render()}}
 }
+
+test('the toolbar commits a valid name before saving and undoes names and canvas edits in order',()=>{
+ const h=harness()
+ const name=()=>h.find(n=>n.type==='CanvasToolbar').props.nameInput
+ const input=value=>{name().props.onChange({target:{value}});h.render()}
+ const toolbarButton=label=>h.find(n=>n.props['aria-label']===label)
+
+ input('   ');name().props.onBlur();assert.equal(name().props.value,'Model')
+ h.find(n=>n.type==='ShapeSelector').props.onAdd(umlPresets.find(p=>p.changes.umlSymbol==='state'))
+ input('  Checkout  ')
+ h.listeners.get('keydown').forEach(fn=>fn({key:'s',ctrlKey:true,preventDefault(){}}))
+ assert.deepEqual(h.saves,['Checkout'])
+ assert.equal(name().props.value,'Checkout')
+ assert.equal(h.items.length,3)
+
+ toolbarButton('Undo diagram change').props.onClick()
+ assert.equal(name().props.value,'Model')
+ assert.equal(h.items.length,3)
+ toolbarButton('Undo diagram change').props.onClick()
+ assert.equal(h.items.length,2)
+ toolbarButton('Redo diagram change').props.onClick()
+ toolbarButton('Redo diagram change').props.onClick()
+ assert.equal(name().props.value,'Checkout')
+ assert.equal(h.items.length,3)
+ assert.equal(harness(false).find(n=>n.type==='CanvasToolbar').props.nameInput.props.readOnly,true)
+})
 
 test('UML keeps the zoom and position of each diagram when reopened', t => {
  const storage=canvasStorage(t),key=canvasViewKey('user','org','project','uml','diagram')
@@ -62,7 +91,7 @@ test('connections reconnect, accept a waypoint, edit their labels and delete wit
  const a=h.card('a');a.props.onSelect(false,false);a.props.onDragEnd();h.key('Delete');assert.equal(h.items.some(n=>n.connection),false);assert.deepEqual(Array.from(h.items,n=>n.id),['b'])
 })
 test('cancelled, tiny, escaped and blurred drags never commit a connection',()=>{
- for(const method of ['cancel','escape','blur','tiny']){const h=harness();h.handle('a','right').props.onPointerDown(h.event(200,80));if(method!=='tiny')h.move(400,200);if(method==='cancel')h.render().props.onPointerCancel();if(method==='escape')h.key('Escape');if(method==='blur')h.listeners.get('blur').forEach(fn=>fn());h.up(method==='tiny'?201:450,method==='tiny'?80:380);assert.equal(h.writes.length,0,method)}
+ for(const method of ['cancel','escape','blur','tiny']){const h=harness();h.handle('a','right').props.onPointerDown(h.event(200,80));if(method!=='tiny')h.move(400,200);if(method==='cancel')h.canvas().props.onPointerCancel();if(method==='escape')h.key('Escape');if(method==='blur')h.listeners.get('blur').forEach(fn=>fn());h.up(method==='tiny'?201:450,method==='tiny'?80:380);assert.equal(h.writes.length,0,method)}
 })
 test('palette stays open, relationship choice changes the connector tool, and read-only/locked nodes cannot be dragged',()=>{
  const h=harness(),preset=umlPresets.find(p=>p.changes.umlSymbol==='state');h.find(n=>n.type==='ShapeSelector').props.onAdd(preset);assert.ok(h.find(n=>n.type==='ShapeSelector'));assert.equal(h.items.length,3)
@@ -73,13 +102,13 @@ test('palette stays open, relationship choice changes the connector tool, and re
 test('duplicate and clipboard include links between selected shapes and remap both endpoint identities',()=>{
  const h=harness();h.handle('a','right').props.onPointerDown(h.event(200,80));h.up(450,380);h.key('a',{ctrlKey:true});h.key('d',{ctrlKey:true});assert.equal(h.items.length,6)
  const copied=h.items[5];assert.equal(copied.connection.start.shapeId,h.items[3].id);assert.equal(copied.connection.end.shapeId,h.items[4].id);assert.notEqual(copied.id,h.items[2].id)
- let copiedText='';h.render().props.onCopy({target:{closest:()=>null},preventDefault(){},clipboardData:{setData(type,value){copiedText=value}}});const decoded=JSON.parse(copiedText);assert.ok(copiedText.includes(copied.connection.start.shapeId));assert.ok(decoded)
+ let copiedText='';h.canvas().props.onCopy({target:{closest:()=>null},preventDefault(){},clipboardData:{setData(type,value){copiedText=value}}});const decoded=JSON.parse(copiedText);assert.ok(copiedText.includes(copied.connection.start.shapeId));assert.ok(decoded)
 })
 
 test('arrow labels edit at their midpoint, save as one undoable change, and preserve all relationship metadata',()=>{
  const h=harness();h.handle('a','right').props.onPointerDown(h.event(200,80));h.up(450,380)
  const layer=h.find(n=>n.type==='UmlConnectionsLayer'),link=h.items[2],center=umlConnectionRoute(h.items,link).label
- h.render().props.onDoubleClick(h.event(center.x,center.y))
+ h.canvas().props.onDoubleClick(h.event(center.x,center.y))
  let editor=h.find(n=>n.type==='UmlConnectionLabelEditor');assert.equal(editor.props.item.id,link.id);assert.equal(h.find(n=>n.type==='UmlConnectionsLayer').props.editingLabelId,link.id)
  const writes=h.writes.length;editor.props.onCommit('submit');h.render();assert.equal(h.items[2].text,'submit');assert.equal(h.writes.length,writes+1);assert.equal(h.items[2].connection,link.connection);assert.equal(h.find(n=>n.type==='UmlConnectionLabelEditor'),undefined)
  h.key('z',{ctrlKey:true});assert.equal(h.items[2].text,'');h.key('z',{ctrlKey:true,shiftKey:true});assert.equal(h.items[2].text,'submit')

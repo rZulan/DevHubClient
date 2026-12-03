@@ -1,5 +1,6 @@
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
 import {useEffect, useState} from "react"
-import {ArrowLeft, ArrowRight, Building2, Check, LayoutGrid, Link2, ListTodo, LoaderCircle, MousePointer2, Network, Plus, Users} from "lucide-react"
+import {ArrowLeft, ArrowRight, Building2, Check, LayoutGrid, Link2, ListTodo, MousePointer2, Network, Plus, Users} from "lucide-react"
 import {Link, useNavigate, useSearchParams} from "react-router-dom"
 
 import {ThemeToggle} from "@/components/theme-toggle"
@@ -80,7 +81,7 @@ export function WorkshopPage() {
                 <section className="workshop-entry-panel" aria-labelledby="workshop-entry-title" aria-busy={isLoading || isRedirecting}>
                     <div className="workshop-entry-panel-label"><LayoutGrid/><span>YOUR WORKSHOP</span>{!isLoading && <span className="workshop-entry-panel-count">{organizations.length} {organizations.length === 1 ? "organization" : "organizations"}</span>}</div>
                     <header className="workshop-entry-panel-heading"><h2 id="workshop-entry-title">{organizations.length ? "Choose an organization" : "Find your people"}</h2></header>
-                    {isLoading || isRedirecting ? <div className="workshop-entry-loading" role="status"><LoaderCircle className="animate-spin"/>Loading your workshops…</div> : <>
+                    {isLoading ? <WorkshopSkeleton layout="rows" label="Loading your workshops…"/> : isRedirecting ? null : <>
                         {organizations.length > 4 && <Input className="workshop-entry-search" aria-label="Search organizations" placeholder="Find an organization…" value={search} onChange={event => setSearch(event.target.value)}/>}
                         {organizations.length > 0 ? <div className="workshop-entry-organizations" aria-label="Your organizations">
                             {visibleOrganizations.map((organization, index) => <button className="workshop-entry-organization" data-recent={organization.id === lastOpenedId} key={organization.id} type="button" onClick={() => openOrganization(organization.id)}>

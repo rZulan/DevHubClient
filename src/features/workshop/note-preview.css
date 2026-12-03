@@ -1,12 +1,16 @@
 .notes-modal-overlay[data-slot="dialog-overlay"] { background-color: rgb(0 0 0 / .58); }
 /* The dialog provides focus containment; only the paper has a visible surface. */
 .note-preview-dialog[data-slot="dialog-content"] {
+    --note-preview-top: clamp(16px, 6dvh, 48px);
+    top: var(--note-preview-top);
+    translate: -50% 0;
     display: flex;
     flex-direction: column;
     gap: 12px;
     width: min(1024px, calc(100vw - 32px));
     max-width: none;
-    max-height: calc(100dvh - 32px);
+    height: min(640px, calc(100dvh - var(--note-preview-top) - 16px));
+    max-height: calc(100dvh - var(--note-preview-top) - 16px);
     padding: 0;
     border: 0;
     border-radius: 0;
@@ -31,8 +35,8 @@
 .note-preview-actions[data-closing="true"] { opacity: 0; animation: none; pointer-events: none; }
 .note-preview-paper {
     position: relative;
-    flex: 0 1 auto;
-    min-height: 170px;
+    flex: 1 1 0;
+    min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: clamp(22px, 3vw, 36px);

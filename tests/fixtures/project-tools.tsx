@@ -16,14 +16,13 @@ import {ProjectToolsNavigation} from "@/features/workshop/project-tools-navigati
 import {WorkshopNavigationGroup} from "@/features/workshop/workshop-navigation-group"
 import {organizationNavigation} from "@/features/workshop/workshop-navigation"
 import {WorkshopErdPage} from "@/pages/workshop/workshop-erd-page"
-import {WorkshopUiEditorPage} from "@/pages/workshop/workshop-ui-editor-page"
 import {WorkshopSdlcPage} from "@/pages/workshop/workshop-sdlc-page"
 import {WorkshopProjectWikiPage} from "@/pages/workshop/workshop-project-wiki-page"
 import {WorkshopBugReportsPage} from "@/pages/workshop/workshop-bug-reports-page"
 import {WorkshopNotesPage} from "@/pages/workshop/workshop-notes-page"
 import {DashboardQuickAction} from "@/features/workshop/dashboard-quick-action"
 import {TodoTaskCard} from "@/features/workshop/todo-task-card"
-import {TodoBoardProgress} from "@/features/workshop/todo-board-progress"
+import {getTodoBoardProgress, TodoBoardProgress, TodoBoardProgressSummary} from "@/features/workshop/todo-board-progress"
 import {TodoTaskEditDialog, TodoTaskDeleteDialog} from "@/features/workshop/todo-task-dialogs"
 import {defaultTodoColumns, type TodoTask} from "@/features/workshop/todo-api"
 import {paletteTokens} from "@/features/workshop/appearance/color-schemes"
@@ -49,9 +48,13 @@ function TodoFixture() {
     const [editing, setEditing] = useState<TodoTask | null>(null), [deleting, setDeleting] = useState<TodoTask | null>(null)
     const [readonly, setReadonly] = useState(false), [error, setError] = useState("")
     const members = context.organization.members
+    const progress = getTodoBoardProgress(tasks, defaultTodoColumns)
     return <div className="workshop-page workshop-board-page">
-        <header className="workshop-page-heading workshop-todo-heading compact"><div><h2>Task interaction preview</h2><p>Isolated example tasks; changes stay in this preview.</p></div><label><input type="checkbox" checked={readonly} onChange={event => setReadonly(event.target.checked)}/> View only</label></header>
-        <TodoBoardProgress tasks={tasks} columns={defaultTodoColumns}/>
+        <header className="workshop-page-heading workshop-todo-heading compact">
+            <div><h2>Task interaction preview</h2><div className="workshop-todo-heading-meta"><TodoBoardProgressSummary progress={progress}/><p>Isolated example tasks; changes stay in this preview.</p></div></div>
+            <label><input type="checkbox" checked={readonly} onChange={event => setReadonly(event.target.checked)}/> View only</label>
+        </header>
+        <TodoBoardProgress progress={progress}/>
         {error && <p role="alert">{error}</p>}
         <div className="workshop-board workshop-todo-board" style={{"--todo-column-count": 3} as React.CSSProperties}>
             {defaultTodoColumns.map(column => <section className="workshop-board-column" key={column.id}><header><strong>{column.name}</strong></header><div className="workshop-task-list" role="region" aria-label={`${column.name} tasks`} tabIndex={0}>
@@ -111,10 +114,10 @@ export function Fixture() {
         <section className="workshop-main-column">
             <header className="workshop-topbar">
                 {compact && <button className="workshop-navigation-toggle" aria-label="Open workshop navigation" onClick={() => setNavigationOpen(true)}>Menu</button>}
-                <div><small>Preview workshop</small><h1>{location.pathname === "/uml" ? "UML" : location.pathname === "/calendar" ? "Calendar" : location.pathname === "/erd" ? "ERD maker" : location.pathname === "/ui-editor" ? "UI/UX Editor" : location.pathname === "/sdlc" ? "SDLC Roadmap" : location.pathname === "/project-wiki" ? "Project Wiki" : location.pathname === "/bug-reports" ? "Bug Reports" : location.pathname === "/ideation" ? "Playground" : location.pathname === "/notes" ? "Notes" : "Dashboard"}</h1></div>
+                <div><small>Preview workshop</small><h1>{location.pathname === "/uml" ? "UML" : location.pathname === "/calendar" ? "Calendar" : location.pathname === "/erd" ? "ERD maker" : location.pathname === "/sdlc" ? "SDLC Roadmap" : location.pathname === "/project-wiki" ? "Project Wiki" : location.pathname === "/bug-reports" ? "Bug Reports" : location.pathname === "/ideation" ? "Playground" : location.pathname === "/notes" ? "Notes" : "Dashboard"}</h1></div>
                 <div className="workshop-topbar-actions"><div className="workshop-project-select"><select aria-label="Current project"><option>Project tools preview</option></select></div><button className="workshop-icon-button" aria-label="Open members" onClick={() => setMembersOpen(true)}>⋯</button></div>
             </header>
-            <main className={`workshop-content ${["/erd", "/ui-editor", "/sdlc", "/ideation", "/uml"].includes(location.pathname) ? "workshop-content-canvas" : ""}`}><Outlet context={context}/></main>
+            <main className={`workshop-content ${["/erd", "/sdlc", "/ideation", "/uml"].includes(location.pathname) ? "workshop-content-canvas" : ""}`}><Outlet context={context}/></main>
         </section>
         <ResponsiveWorkshopPanel compact open={membersOpen} onOpenChange={setMembersOpen} title="Members" side="right"><aside className="workshop-members"><header><strong>Preview owner</strong></header></aside></ResponsiveWorkshopPanel>
         <button {...launcher} className="workshop-messages-button" aria-label="Messages preview, drag to move">Chat</button>
@@ -123,5 +126,5 @@ export function Fixture() {
     </div>
 }
 const root = createRoot(document.getElementById("root")!)
-root.render(<Provider store={store}><MemoryRouter initialEntries={["/notes"]}><Routes><Route path="/" element={<Fixture/>}><Route path="dashboard" element={<DashboardFixture/>}/><Route path="project-wiki" element={<WorkshopProjectWikiPage/>}/><Route path="bug-reports" element={<WorkshopBugReportsPage/>}/><Route path="erd" element={<WorkshopErdPage/>}/><Route path="ui-editor" element={<WorkshopUiEditorPage/>}/><Route path="sdlc" element={<WorkshopSdlcPage/>}/><Route path="uml" element={<WorkshopUmlLibraryPage/>}/><Route path="notes" element={<WorkshopNotesPage/>}/><Route path="todo" element={<TodoFixture/>}/><Route path="calendar" element={<WorkshopCalendarPage/>}/><Route path="ideation" element={<WorkshopIdeationPage/>}/><Route path="*" element={<p>Isolated preview</p>}/></Route></Routes></MemoryRouter></Provider>)
+root.render(<Provider store={store}><MemoryRouter initialEntries={["/notes"]}><Routes><Route path="/" element={<Fixture/>}><Route path="dashboard" element={<DashboardFixture/>}/><Route path="project-wiki" element={<WorkshopProjectWikiPage/>}/><Route path="bug-reports" element={<WorkshopBugReportsPage/>}/><Route path="erd" element={<WorkshopErdPage/>}/><Route path="sdlc" element={<WorkshopSdlcPage/>}/><Route path="uml" element={<WorkshopUmlLibraryPage/>}/><Route path="notes" element={<WorkshopNotesPage/>}/><Route path="todo" element={<TodoFixture/>}/><Route path="calendar" element={<WorkshopCalendarPage/>}/><Route path="ideation" element={<WorkshopIdeationPage/>}/><Route path="*" element={<p>Isolated preview</p>}/></Route></Routes></MemoryRouter></Provider>)
 if (import.meta.hot) import.meta.hot.dispose(() => root.unmount())

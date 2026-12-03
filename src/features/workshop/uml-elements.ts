@@ -18,3 +18,17 @@ export function umlElementCompartments(item:CanvasItem):string[]{
     return [header,...(d.attributes?[d.attributes]:[])]
 }
 export function withUmlDetails(item:CanvasItem,details:UmlDetails):CanvasItem {const next={...item,umlDetails:details,textRuns:undefined};return {...next,text:umlElementCompartments(next).join("\n\n")}}
+
+export function umlStateLabel(item: CanvasItem) {
+    if (item.umlDetails) {
+        const [title, actions] = umlElementCompartments(item)
+        return {title, actions, actionStart: 0}
+    }
+
+    const title = item.text.match(/^(?:«[^\r\n]*»\r?\n)?[^\r\n]*/)?.[0] ?? ""
+    const separator = item.text.slice(title.length).match(/^(?:\r?\n){1,2}/)?.[0] ?? ""
+    const actionStart = title.length + separator.length
+    return {title, actions: item.text.slice(actionStart), actionStart}
+}
+
+export const umlStateDividerGap = 4

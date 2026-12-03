@@ -1,3 +1,4 @@
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {type ChangeEvent, type FormEvent, type KeyboardEvent, type ReactNode, useId, useMemo, useState} from "react"
 import {
@@ -57,6 +58,7 @@ export function WorkshopProjectsPage() {
     const {
         organization,
         project: currentProject,
+        projectsLoading,
         selectProject,
     } = useOutletContext<WorkshopOutletContext>()
     const user = useAppSelector((state) => state.auth.user)
@@ -221,7 +223,7 @@ export function WorkshopProjectsPage() {
                 )}
             </section>}
 
-            {organization.projects.length ? (
+            {projectsLoading && !organization.projects.length ? <WorkshopSkeleton layout="cards" label="Loading projects…"/> : organization.projects.length ? (
                 <div className="workshop-project-grid">
                     {organization.projects.map(project => (
                         <article className={`project-summary-card${currentProject?.id === project.id ? " current" : ""}`} key={project.id}>

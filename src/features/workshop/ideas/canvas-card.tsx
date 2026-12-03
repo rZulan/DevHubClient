@@ -1,4 +1,4 @@
-import {UmlElementContent} from "./uml-element-content"
+import {UmlElementContent, UmlStateText} from "./uml-element-content"
 import {ShapeGeometry} from "./shape-geometry"
 import {shapeLabel} from "../shape-catalog"
 import {Bold, Italic, Strikethrough, Underline,} from "lucide-react"
@@ -372,6 +372,13 @@ export function CanvasCard({
         }
     }
 
+    const isState = item.umlSymbol === "state"
+    const showStateCompartments = isState && editingPart !== "text"
+    const showShapeText = item.kind !== "note" && (!item.umlDetails || isState)
+        && Boolean(item.text || editingPart === "text" || (isState && item.umlDetails))
+    const textAlignment = item.verticalAlign === "top" ? "flex-start" : item.verticalAlign === "bottom" ? "flex-end" : "center"
+    const textInset = Math.max(8, item.outlineStyle === "none" ? 0 : item.outlineWidth + 4)
+
     const style = {
         left: item.x,
         top: item.y,
@@ -445,23 +452,25 @@ export function CanvasCard({
                     <RichTextContent
                         runs={editingPart === "noteBody" ? editingInitialRuns.current : runsFor(item, "noteBody")}/></p>
             </div>}
-            {!selectionBox && item.umlDetails && <UmlElementContent item={item}/>}
-            {!selectionBox && !item.umlDetails && item.kind !== "note" && (item.text || editingPart === "text") &&
-                <div className="workshop-shape-text" style={{
+            {!selectionBox && item.umlDetails && !isState && <UmlElementContent item={item}/>}
+            {!selectionBox && showShapeText &&
+                <div className={`workshop-shape-text${showStateCompartments ? " uml-state-text" : ""}`} style={{
                     textAlign: item.textAlign,
-                    justifyContent: item.verticalAlign === "top" ? "flex-start" : item.verticalAlign === "bottom" ? "flex-end" : "center",
+                    justifyContent: showStateCompartments && item.verticalAlign !== "top" ? `safe ${textAlignment}` : textAlignment,
                     color: item.textColor !== "auto" ? item.textColor : item.appearance === "fill" ? shapeTextColor(item.fillColor) : "var(--foreground)",
                     fontFamily: shapeFontStack(item.fontFamily),
                     fontSize: item.fontSize,
                     letterSpacing: item.letterSpacing,
-                    lineHeight: item.lineHeight,
+                    lineHeight: showStateCompartments ? Math.max(1, item.lineHeight) : item.lineHeight,
                     textIndent: item.textIndent,
                     fontWeight: item.bold ? 700 : 400,
                     fontStyle: item.italic ? "italic" : "normal",
                     textDecoration: [item.underline ? "underline" : "", item.strikethrough ? "line-through" : ""].filter(Boolean).join(" ") || "none",
-                    padding: Math.max(8, item.outlineStyle === "none" ? 0 : item.outlineWidth + 4),
-                }}><span {...editorProps("text", 100000)}><RichTextContent
-                    runs={editingPart === "text" ? editingInitialRuns.current : runsFor(item, "text")}/></span></div>}
+                    padding: showStateCompartments ? `${textInset}px 0` : textInset,
+                }}>{showStateCompartments ? <UmlStateText item={item} inset={textInset}/> :
+                    <span {...editorProps("text", 100000)}><RichTextContent
+                        runs={editingPart === "text" ? editingInitialRuns.current : runsFor(item, "text")}/></span>}
+                </div>}
             {selected && canDrag && !editingPart && showResizeHandles && rotationGuideAngle !== undefined &&
                 <svg aria-hidden="true" className="workshop-rotation-guide" viewBox="0 0 100 100" style={{
                     "--canvas-ui-scale": screenScale,

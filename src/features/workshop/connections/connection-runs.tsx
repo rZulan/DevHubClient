@@ -1,3 +1,5 @@
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
+import {workshopQueryPending} from "@/features/workshop/workshop-query-pending"
 import {useState} from "react"
 import {History, RefreshCw} from "lucide-react"
 import {Button} from "@/components/ui/button"
@@ -41,7 +43,7 @@ export function ConnectionRuns({scope, connectionId, focusId, onFilter}: {
             </div>
         </div>
         {query.isError && <ConnectionLoadError error={query.error} fallback="Could not refresh run history."/>}
-        {!items && query.isFetching && <p className="connection-muted" role="status">Loading runs…</p>}
+        {workshopQueryPending(query) && <WorkshopSkeleton label="Loading runs…"/>}
         {items?.length === 0 && <p className="connection-muted">No runs on this page.</p>}
         {items?.map(run => <RunDetail key={run.id} run={run} open={run.id === focusId}
             sourceLabel={findNode(available.find(connection => connection.id === run.connectionId)?.nodes ?? [], run.source)?.label ?? labelFor(run.source.kind)}/>)}

@@ -23,8 +23,8 @@ import "@/index.css"
 let profile: ApiOrganization = {id:"settings-preview",ownerUserId:"owner",name:"Atlas Workshop",description:"Shared project planning and delivery.",createdAtUtc:new Date().toISOString(),memberCount:3,teamCount:1}
 let roles: ApiOrganizationRole[] = [
     {id:"owner-role",name:"Org Owner",color:"#f59e0b",position:0,isOwnerRole:true,isDefaultRole:false,permissions:[...availablePermissions],memberCount:1},
-    {id:"manager-role",name:"Role manager",color:"#a78bfa",position:1,isOwnerRole:false,isDefaultRole:false,permissions:["Manage roles","Create invites","Edit UI designs"],memberCount:1},
-    {id:"designer-role",name:"Designer",color:"#38bdf8",position:2,isOwnerRole:false,isDefaultRole:false,permissions:["Edit UI designs"],memberCount:0},
+    {id:"manager-role",name:"Role manager",color:"#a78bfa",position:1,isOwnerRole:false,isDefaultRole:false,permissions:["Manage roles","Create invites","Edit ERD"],memberCount:1},
+    {id:"designer-role",name:"Designer",color:"#38bdf8",position:2,isOwnerRole:false,isDefaultRole:false,permissions:["Edit ERD"],memberCount:0},
     {id:"member-role",name:"Member",color:"#86efac",position:1000,isOwnerRole:false,isDefaultRole:true,permissions:[],memberCount:3},
 ]
 let members: WorkshopMember[] = [

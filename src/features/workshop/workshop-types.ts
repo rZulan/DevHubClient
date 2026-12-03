@@ -12,7 +12,6 @@ export type WorkshopPermission =
     | "Manage tasks"
     | "Edit ideation"
     | "Edit ERD"
-    | "Edit UI designs"
     | "Edit state machines"
     | "Edit UML diagrams"
     | "Manage notes"
@@ -273,7 +272,7 @@ export type SaveProjectInput = {
     targetDate?: string
 }
 
-export type DashboardQuickLink = "teams" | "org-chart" | "sdlc" | "todo" | "calendar" | "bug-reports" | "erd" | "ui-editor" | "uml" | "project-wiki" | "project"
+export type DashboardQuickLink = "teams" | "org-chart" | "sdlc" | "todo" | "calendar" | "bug-reports" | "erd" | "uml" | "project-wiki" | "project"
 export type DashboardImageFrame = "top" | "top-inset" | "left" | "right" | "left-inset" | "right-inset" | "full"
 export type DashboardGraph = "tasks" | "todos" | "bugs" | "bug-status" | "todo-activity" | "task-activity"
 export type DashboardInfo = "org-todos" | "team-todos" | "personal-todos" | "org-tasks" | "team-tasks" | "personal-tasks" | "schedule" | "org-teams" | "org-members" | "team-members"

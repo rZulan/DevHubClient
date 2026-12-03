@@ -3,8 +3,6 @@ import {AlignCenter, AlignLeft, AlignRight, ChevronRight, FlipHorizontal2, FlipV
 import {createContext, type ReactNode, useContext, useState} from "react"
 
 import {Button} from "@/components/ui/button"
-import {useCompactWorkshopContent} from "@/hooks/use-compact-workshop"
-import {ResponsiveWorkshopPanel} from "../responsive-workshop-panel"
 import {googleFonts, systemFonts} from "../shape-fonts"
 import {normalizeRotation, type CanvasItem, type NoteTextStyle} from "../shape-clipboard"
 import type {CharacterStyleChanges, SelectedCharacterStyle, TextPart} from "./rich-text"
@@ -53,8 +51,6 @@ export function ShapePropertiesPanel({
                                          onGroup,
                                          onUngroup
                                      }: ShapePropertiesPanelProps) {
-    const compact = useCompactWorkshopContent()
-    const [open, setOpen] = useState(false)
     const panel = <aside aria-label="Properties" className="workshop-shape-properties connection-node-anchor" data-shape-properties
                    onPointerDown={(event) => event.stopPropagation()} onWheel={(event) => event.stopPropagation()}>
                 <div className="connection-node-heading">
@@ -186,10 +182,7 @@ export function ShapePropertiesPanel({
                     </div>
                 </PropertySection>
             </fieldset></aside>
-    return <PropertiesShapeContext.Provider value={selectedItem.id}>
-        {compact && <Button className="workshop-ideas-properties-toggle" variant="outline" onPointerDown={event => event.stopPropagation()} onClick={() => setOpen(true)}>Properties</Button>}
-        <ResponsiveWorkshopPanel compact={compact} open={open} onOpenChange={setOpen} title="Shape properties" side="right">{panel}</ResponsiveWorkshopPanel>
-    </PropertiesShapeContext.Provider>
+    return <PropertiesShapeContext.Provider value={selectedItem.id}>{panel}</PropertiesShapeContext.Provider>
 }
 
 function NoteProperties({item, onUpdate}: { item: CanvasItem; onUpdate: (changes: ShapeStyleChanges) => void }) {

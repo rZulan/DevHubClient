@@ -8,7 +8,6 @@ import * as canvasView from '../src/features/workshop/canvas-view.ts'
 import * as viewStorage from '../src/features/workshop/canvas-view-storage.ts'
 import * as visibility from '../src/features/workshop/canvas-visibility.ts'
 import * as connectionDrag from '../src/features/workshop/connection-drag.ts'
-import * as canvasPalette from '../src/features/workshop/canvas-palette.ts'
 import {canvasStorage} from './fixtures/canvas-storage.mjs'
 
 const require = createRequire(import.meta.url)
@@ -46,7 +45,6 @@ function canvas(deferMoves = true, overrides = {}, runEffects = false) {
         if (name === './canvas-view-storage') return viewStorage
         if (name === './canvas-visibility') return visibility
         if (name === './connection-drag') return connectionDrag
-        if (name === './canvas-palette') return canvasPalette
         if (name === './use-canvas-touch') return {useCanvasTouch: () => ({})}
         if (name === './ideas/canvas-controls') return {ZoomControls: () => null}
         if (name === '@/components/ui/button') return {Button: 'button'}
@@ -113,12 +111,6 @@ function canvas(deferMoves = true, overrides = {}, runEffects = false) {
             return {copied, prevented: event.defaultPrevented}
         },
         isHand() {return render().props.className.includes('hand-tool')},
-        palette(kind, dataTransfer, x = 220, y = 270) {
-            const event = {dataTransfer, clientX: x, clientY: y, prevented: false, preventDefault() {this.prevented = true}, stopPropagation() {}}
-            render().props[kind](event)
-            return event.prevented
-        },
-        paletteActive() {return render().props.className.includes('canvas-palette-active')},
         selection() {return selected},
         frames, commits, history,
     }

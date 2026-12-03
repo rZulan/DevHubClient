@@ -47,20 +47,63 @@
 .sdlc-workspace .sdlc-universe:has(.sdlc-viewport) { overflow: clip; }
 /* Let the roadmap cross the inner viewport, with clipping only at the map's outer edge. */
 .sdlc-workspace .sdlc-viewport { overflow: visible; }
-.sdlc-workspace .sdlc-canvas-toolbar, .sdlc-workspace .sdlc-canvas-footer { z-index: 1; }
-.sdlc-workspace .sdlc-canvas-toolbar, .sdlc-workspace .sdlc-canvas-footer { flex-shrink: 0; }
-.sdlc-workspace .sdlc-canvas-footer { padding: 10px 20px; gap: 14px; align-items: center; flex-wrap: nowrap; }
-.sdlc-workspace .sdlc-progress-card { padding: 10px 12px; max-width: 230px; }
-.sdlc-workspace .sdlc-progress-card > div, .sdlc-workspace .sdlc-progress-card small { font-size: 10px; }
-.sdlc-workspace .sdlc-progress-card progress { margin: 7px 0; }
+.sdlc-viewport:focus { outline: none; }
+.sdlc-universe:has(.sdlc-viewport:focus-visible) .sdlc-zoom-controls output { text-decoration: underline 2px; text-underline-offset: .25em; }
+.sdlc-workspace .sdlc-canvas-toolbar, .sdlc-canvas-footer { z-index: 1; flex-shrink: 0; }
+.sdlc-canvas-footer {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 10px var(--sdlc-canvas-inset);
+}
+.sdlc-progress-card {
+    --sdlc-progress-accent: color-mix(in oklab, var(--sdlc-ink) 72%, var(--foreground));
+    --sdlc-progress-fill: linear-gradient(to right,
+        color-mix(in oklab, var(--sdlc-progress-accent) 50%, #22b8b5),
+        color-mix(in oklab, var(--sdlc-progress-accent) 30%, #8a6ded));
+    --sdlc-progress-track: color-mix(in oklab, var(--sdlc-ink) 14%, var(--background));
+    container: sdlc-progress / inline-size;
+    flex: 1 1 12rem;
+    min-width: 0;
+}
+.sdlc-progress-layout {
+    display: grid;
+    grid-template: "copy value" auto "track track" auto / minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 12px;
+}
+.sdlc-progress-copy { grid-area: copy; display: grid; gap: 2px; line-height: 1.35; }
+.sdlc-progress-copy > span { font-size: 12px; font-weight: 600; }
+.sdlc-progress-copy > small { color: var(--muted-foreground); font-size: 11px; }
+.sdlc-progress-card strong { grid-area: value; color: var(--sdlc-progress-accent); font-size: 13px; font-weight: 600; line-height: 1; }
+.sdlc-progress-card progress {
+    grid-area: track;
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 8px;
+    border: 0;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--sdlc-progress-track);
+}
+.sdlc-progress-card progress::-webkit-progress-bar { background: var(--sdlc-progress-track); }
+.sdlc-progress-card progress::-webkit-progress-value { background: var(--sdlc-progress-fill); border-radius: 999px; }
+.sdlc-progress-card progress::-moz-progress-bar { background: var(--sdlc-progress-fill); border-radius: 999px; }
+@container sdlc-progress (min-width: 28rem) {
+    .sdlc-progress-layout { grid-template: "copy track value" auto / auto minmax(0, 1fr) auto; column-gap: 16px; }
+    .sdlc-progress-card strong { min-width: 4ch; text-align: end; }
+}
+@media (forced-colors: active) {
+    .sdlc-progress-card progress { appearance: auto; }
+}
 .sdlc-workspace .sdlc-navigation > p { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0; }
 .sdlc-constellation.compact-labels .sdlc-star-label-content > small, .sdlc-constellation.compact-labels .sdlc-star-label-content > em { display: none; }
 .sdlc-constellation.compact-labels .sdlc-star-label strong { font-size: 12px; }
 .sdlc-constellation.compact-labels .sdlc-link-label { display: none; }
 .sdlc-art-waterfall { stroke-width: calc(2 / var(--sdlc-artwork-scale)); }
-.sdlc-art-waterfall .sdlc-illustration-contour { opacity: .5; }
-.sdlc-art-waterfall + .sdlc-roadmap-links > .sdlc-link-flow { stroke-width: 1.8; opacity: .65; }
-.sdlc-art-waterfall + .sdlc-roadmap-links > .sdlc-link-flow.completed { stroke-width: 2.2; opacity: .98; }
 .sdlc-workspace .sdlc-canvas-toolbar { container: sdlc-toolbar / inline-size; padding-top: 18px; padding-inline: var(--sdlc-canvas-inset); }
 .sdlc-model-control {
     display: grid;
@@ -129,11 +172,7 @@
 .sdlc-scope-tabs button { padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 10px; color: var(--muted-foreground); }
 .sdlc-scope-tabs button[aria-pressed=true] { color: var(--foreground); background: var(--secondary); }
 .sdlc-overview-container { flex: 1; min-height: 0; margin-inline-start: 44px; overflow: auto; scrollbar-width: thin; }
-.sdlc-universe[data-view=overview] .sdlc-canvas-footer { border-top: 1px solid var(--border); padding: 12px 28px; }
-.sdlc-universe[data-view=overview] .sdlc-progress-card { display: flex; align-items: center; gap: 16px; max-width: none; width: 100%; padding: 0; background: none; border: 0; }
-.sdlc-universe[data-view=overview] .sdlc-progress-card > div { min-width: 165px; gap: 12px; font-size: 10px; }
-.sdlc-universe[data-view=overview] .sdlc-progress-card progress { flex: 1; width: auto; margin: 0; }
-.sdlc-universe[data-view=overview] .sdlc-progress-card small { font-size: 9px; white-space: nowrap; }
+.sdlc-universe[data-view=overview] .sdlc-canvas-footer { border-top: 1px solid var(--border); }
 .sdlc-overview { padding: 15px 28px 28px; }
 .sdlc-overview > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
 .sdlc-overview > header > div:first-child { display: grid; gap: 9px; }
@@ -147,30 +186,78 @@
 .sdlc-overview-phase { display: flex; align-items: flex-start; gap: 14px; width: 100%; border: 1px solid transparent; background: var(--workshop-gradient-container, none) var(--workshop-card-surface); border-radius: 9px; padding: 16px; cursor: pointer; text-align: left; transition: background .15s; }
 .sdlc-overview-phase:hover { background: var(--accent); }
 .sdlc-overview-phase.selected { border-color: color-mix(in oklab, var(--primary) 42%, var(--border)); box-shadow: 0 0 0 1px color-mix(in oklab, var(--primary) 6%, transparent); }
-.sdlc-overview-number { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 8px; border: 1px solid var(--border); color: var(--muted-foreground); font-size: 11px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.sdlc-overview-number {
+    display: grid;
+    place-items: center;
+    align-self: center;
+    flex-shrink: 0;
+    width: 42px;
+    height: 42px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    color: var(--muted-foreground);
+    font-size: 17px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
 .sdlc-overview-number.current, .sdlc-overview-number.completed { background: color-mix(in oklab, var(--primary) 8%, var(--background)); color: var(--primary); border-color: transparent; }
 .sdlc-overview-number.blocked { background: color-mix(in oklab, var(--destructive) 8%, var(--background)); color: var(--destructive); border-color: transparent; }
-.sdlc-overview-number svg { width: 14px; height: 14px; }
+.sdlc-overview-number svg { width: 19px; height: 19px; }
 .sdlc-overview-phase-main { flex: 1; min-width: 0; }
-.sdlc-overview-phase-main > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.sdlc-overview-phase-main strong { font-size: 12px; font-weight: 500; }
-.sdlc-overview-phase-main > p { font-size: 11px; color: var(--muted-foreground); line-height: 1.75; margin: 8px 0 12px; }
+.sdlc-overview-phase-main > div:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.sdlc-overview-phase-main strong { font-size: 16px; font-weight: 600; line-height: 1.4; }
+.sdlc-overview-phase-main > p { font-size: 14px; color: var(--muted-foreground); line-height: 1.55; margin: 8px 0 12px; }
 .sdlc-phase-badge { width: fit-content; font-size: 9px !important; padding: 3px 6px; border-radius: 4px; color: var(--muted-foreground); background: var(--secondary); font-weight: 400; white-space: nowrap; text-transform: none !important; }
+.sdlc-overview-phase .sdlc-phase-badge { font-size: 11px !important; margin-inline-start: auto; }
 .sdlc-phase-badge.current { background: color-mix(in oklab, var(--primary) 9%, var(--background)); color: var(--primary); }
 .sdlc-phase-badge.completed { background: color-mix(in oklab, #4c9d78 11%, var(--background)); color: light-dark(#2e7d57, #9acdaf); }
 .sdlc-phase-badge.blocked { background: color-mix(in oklab, var(--destructive) 9%, var(--background)); color: var(--destructive); }
 .sdlc-overview-phase > svg { margin-top: 8px; width: 13px; height: 13px; color: var(--muted-foreground); flex-shrink: 0; }
-.sdlc-overview-phase-meta { display: flex; flex-wrap: wrap; gap: 7px 14px; align-items: center; color: var(--muted-foreground); font-size: 9px; }
+.sdlc-overview-phase-meta { display: flex; flex-wrap: wrap; gap: 7px 14px; align-items: center; color: var(--muted-foreground); font-size: 12px; }
 .sdlc-overview-phase-meta > span { display: flex; align-items: center; gap: 5px; }
-.sdlc-overview-phase-meta svg { width: 10px; height: 10px; }
+.sdlc-overview-phase-meta svg { width: 13px; height: 13px; flex-shrink: 0; }
 .sdlc-overview-phase-meta .overdue { color: var(--destructive); }
+.sdlc-overview-assignees { min-width: 0; max-width: 100%; flex-wrap: wrap; }
+.sdlc-overview-assignee {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    max-width: 100%;
+    padding-block: 2px;
+    padding-inline: 3px 7px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--secondary);
+    color: var(--foreground);
+    font-size: 12px;
+    font-weight: 500;
+}
+.sdlc-overview-assignee [data-slot=avatar] { width: 20px; height: 20px; }
+.sdlc-overview-assignee [data-slot=avatar-fallback] { font-size: 10px; }
+.sdlc-overview-assignee > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sdlc-section-caption { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 7px; }
 .sdlc-section-caption small { font-size: 10px; color: var(--muted-foreground); }
-.sdlc-deliverable-checklist { display: grid; gap: 10px; }
-.sdlc-deliverable-checklist label { display: flex; flex-direction: row; align-items: flex-start; gap: 9px; font-size: 12px; line-height: 1.65; cursor: pointer; color: var(--muted-foreground); }
-.sdlc-deliverable-checklist input { width: 13px; height: 13px; flex-shrink: 0; margin-top: 3px; accent-color: var(--primary); padding: 0; }
+.sdlc-deliverable-checklist { --sdlc-checkbox-size: 1rem; --sdlc-checkbox-gap: 9px; display: grid; gap: 10px; }
+.sdlc-deliverable-checklist label { display: flex; flex-direction: row; align-items: flex-start; gap: var(--sdlc-checkbox-gap); font-size: 12px; line-height: 1.65; cursor: pointer; color: var(--muted-foreground); }
+.sdlc-deliverable-checklist label:has([data-slot=checkbox]:disabled) { cursor: default; }
+.sdlc-deliverable-checklist [data-slot=checkbox] {
+    width: var(--sdlc-checkbox-size);
+    height: var(--sdlc-checkbox-size);
+    margin-block-start: max(0px, calc((1lh - var(--sdlc-checkbox-size)) / 2));
+    border: 0;
+    border-radius: 5px;
+    cursor: inherit;
+}
+.sdlc-deliverable-checklist [data-slot=checkbox][data-state=unchecked] {
+    background: color-mix(in oklab, var(--foreground) 5%, transparent);
+}
+.sdlc-deliverable-checklist label:hover [data-slot=checkbox][data-state=unchecked]:enabled {
+    background: color-mix(in oklab, var(--primary) 12%, transparent);
+}
 .sdlc-deliverable-checklist .checked label { color: var(--foreground); }
-.sdlc-deliverable-checklist .checked label span { text-decoration: line-through; text-decoration-color: var(--border); }
+.sdlc-deliverable-checklist .checked label > span { text-decoration: line-through; text-decoration-color: var(--border); }
 .sdlc-phase-actions { display: grid; gap: 9px; padding: 14px 16px; border-top: 1px solid var(--border); flex-shrink: 0; background: var(--background); }
 .sdlc-phase-actions button { width: 100%; height: auto; min-height: 34px; font-size: 11px; white-space: normal; padding: 9px; }
 .sdlc-phase-actions .tool-help { font-size: 10px; line-height: 1.6; margin: 0; }
@@ -201,7 +288,6 @@
     .workshop-drawer .sdlc-phase-inspector.tool-inspector { padding: 20px 10px; border: 0; width: 100%; overflow: visible; flex: 1; }
     .workshop-drawer .sdlc-phase-actions { position: sticky; bottom: 0; padding: 15px 10px; }
     .workshop-drawer .sdlc-deliverable-checklist label { min-height: 30px; font-size: 13px; }
-    .workshop-drawer .sdlc-deliverable-checklist input { width: 16px; height: 16px; }
 }
 @media (max-width: 800px) {
     .sdlc-universe { --sdlc-canvas-inset: 20px; }
@@ -210,28 +296,19 @@
     .sdlc-universe { --sdlc-canvas-inset: 16px; }
     .sdlc-workspace .sdlc-canvas-toolbar { gap: 8px; padding-block: 14px 8px; }
     .sdlc-model-control .sdlc-control-trigger { grid-template-areas: "caption chevron" "value value"; padding-inline: 9px; column-gap: 6px; }
-    .sdlc-workspace .sdlc-canvas-footer { padding: 8px 14px 14px; gap: 9px; }
-    .sdlc-workspace .sdlc-progress-card { padding: 10px; max-width: 100%; }
-    .sdlc-workspace .sdlc-progress-card > div, .sdlc-workspace .sdlc-progress-card small { font-size: 10px; }
-    .sdlc-workspace .sdlc-progress-card strong { font-size: 11px; }
+    .sdlc-canvas-footer { padding-block: 8px 14px; gap: 9px; }
     .sdlc-workspace .sdlc-navigation { max-width: 155px; }
     .sdlc-workspace .sdlc-navigation > p { font-size: 8px; }
     .sdlc-workspace .sdlc-zoom-controls button { width: 29px; height: 34px; }
     .sdlc-workspace .sdlc-zoom-controls output { font-size: 10px; min-width: 34px; }
     .sdlc-overview { padding: 15px 16px 20px; }
-    .sdlc-universe[data-view=overview] .sdlc-canvas-footer { padding: 12px 16px; }
-    .sdlc-universe[data-view=overview] .sdlc-progress-card { flex-wrap: wrap; gap: 7px 12px; }
-    .sdlc-universe[data-view=overview] .sdlc-progress-card > div { min-width: 145px; }
-    .sdlc-universe[data-view=overview] .sdlc-progress-card small { width: 100%; }
     .sdlc-overview > header { flex-direction: column; align-items: flex-start; gap: 12px; margin-bottom: 15px; }
     .sdlc-overview h2 { font-size: 20px; }
     .sdlc-overview header p { font-size: 10px; }
     .sdlc-attention-summary { flex-direction: row; gap: 12px; }
     .sdlc-overview-phase { padding: 13px; gap: 11px; }
-    .sdlc-overview-phase-main strong { font-size: 12px; }
-    .sdlc-overview-phase-main > p { font-size: 10px; line-height: 1.8; }
-    .sdlc-overview-phase-meta { font-size: 9px; gap: 7px 10px; }
-    .sdlc-overview-number { width: 28px; height: 28px; font-size: 10px; }
+    .sdlc-overview-phase-meta { gap: 7px 10px; }
+    .sdlc-overview-number { width: 36px; height: 36px; }
     .sdlc-overview-phase > svg { display: none; }
     .sdlc-scope-tabs { margin-inline: 16px; }
     .sdlc-archive-notice { padding: 10px 12px; gap: 8px; font-size: 10px; }

@@ -1,4 +1,4 @@
-import {BarChart3, BookOpen, Bug, CalendarDays, Database, GitBranch, Image, LayoutDashboard, ListTodo, Network, PanelsTopLeft, PieChart, TextCursorInput, Users, type LucideIcon} from "lucide-react"
+import {BarChart3, BookOpen, Bug, CalendarDays, Database, GitBranch, Image, LayoutDashboard, ListTodo, Network, PieChart, TextCursorInput, Users, type LucideIcon} from "lucide-react"
 import type {DashboardGraph, DashboardImageFrame, DashboardInfo, DashboardNewWidgetType, DashboardQuickLink, DashboardWidgetHeight, DashboardWidgetWidth} from "./workshop-types"
 
 export const dashboardCategories = ["Quick Links", "Text Containers", "Image Containers", "Graphs", "Info"] as const
@@ -25,7 +25,6 @@ export const dashboardQuickLinks: Record<DashboardQuickLink, {title: string; ico
     calendar: {title: "Calendar", icon: CalendarDays},
     "bug-reports": {title: "Bug Reports", icon: Bug},
     erd: {title: "ERD", icon: Database},
-    "ui-editor": {title: "UI/UX", icon: PanelsTopLeft},
     uml: {title: "UML", icon: GitBranch},
     "project-wiki": {title: "Project Wiki", icon: BookOpen},
     project: {title: "Current Project", icon: LayoutDashboard},

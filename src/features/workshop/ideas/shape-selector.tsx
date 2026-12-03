@@ -1,5 +1,5 @@
 import {useId, useRef, useState} from "react"
-import {ArrowDownLeft, ChevronDown, MousePointer2, Plus, Search, Shapes, Type, X} from "lucide-react"
+import {Check, ChevronDown, ListFilter, MousePointer2, Plus, Search, Shapes, Type, X} from "lucide-react"
 import {type ShapePreset, shapePresets} from "../shape-catalog"
 import {prioritizedUmlPresets, umlTypes, type UmlType} from "../uml-catalog"
 import {normalizeCanvasItem} from "../shape-clipboard"
@@ -11,7 +11,7 @@ function PresetPreview({preset}: {preset: ShapePreset}) {
     const square = ["ellipse", "triangle", "pentagon", "hexagon", "star", "diamond"].includes(preset.kind)
     const width = preset.changes?.width ?? (square ? 160 : 200)
     const height = preset.changes?.height ?? (square ? 160 : 120)
-    const scale = Math.min(60 / width, 44 / height)
+    const scale = Math.min(30 / width, 26 / height)
     return <span className="shape-library-artboard" aria-hidden="true">
         <span className="shape-library-art" style={{width: width * scale, height: height * scale}}>
             {preset.kind === "text" ? <Type/> : preset.id === "waterfall" ? <svg viewBox="0 0 64 44" fill="none" stroke="currentColor" strokeWidth="2">
@@ -19,7 +19,7 @@ function PresetPreview({preset}: {preset: ShapePreset}) {
             </svg> : preset.id === "erd" ? <svg viewBox="0 0 64 44" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M2 6h20v32H2z M42 6h20v32H42z M2 15h20 M42 15h20 M22 22h20"/>
             </svg> : preset.changes?.umlSymbol === "constraint" ? <span className="shape-library-constraint">{ "{…}" }</span> :
-                <ShapeGeometry item={normalizeCanvasItem({
+                <ShapeGeometry preview item={normalizeCanvasItem({
                     kind: preset.kind,
                     umlSymbol: preset.changes?.umlSymbol,
                     width, height,
@@ -33,10 +33,11 @@ function PresetPreview({preset}: {preset: ShapePreset}) {
     </span>
 }
 
-export function ShapeSelector({onAdd, onClose, umlType}: {
+export function ShapeSelector({onAdd, onClose, umlType, allowDrag = umlType !== undefined}: {
     onAdd: (preset: ShapePreset) => void;
     onClose: () => void;
     umlType?: UmlType | null
+    allowDrag?: boolean
 }) {
     const isUml = umlType !== undefined
     const preferred = umlTypes.find(type => type.id === umlType)?.label
@@ -52,47 +53,57 @@ export function ShapeSelector({onAdd, onClose, umlType}: {
     // Searching the whole library keeps symbols discoverable across diagram types.
     const matches = presets.filter(preset => (term || category === "all" || preset.category === category)
         && `${preset.label} ${preset.category}`.toLowerCase().includes(term))
-    const sections = [...new Set(matches.map(preset => preset.category))]
+    const sections = categories.map(name => ({name, shapes: matches.filter(preset => preset.category === name)}))
+        .filter(section => section.shapes.length)
+
+    function updateSearch(value: string) {
+        setQuery(value)
+        content.current?.scrollTo(0, 0)
+    }
+
+    function clearSearch() {
+        updateSearch("")
+        search.current?.focus()
+    }
 
     return <aside aria-label="Shape selector" className="workshop-shape-menu workshop-shape-library"
         onPointerDown={event => event.stopPropagation()} onWheel={event => event.stopPropagation()}
         onKeyDown={event => {
             event.stopPropagation()
             if (event.key === "Escape") {
-                if (query) {setQuery(""); search.current?.focus()}
+                if (query) clearSearch()
                 else onClose()
             }
         }}>
         <header className="shape-library-header">
-            <div><span className="shape-library-icon"><Shapes aria-hidden="true"/></span>
-                <span><strong id={headingId}>Shape library</strong><small>{isUml ? "UML shapes & notation" : "Shapes, diagrams & text"}</small></span>
-            </div>
+            <div><Shapes aria-hidden="true"/><strong id={headingId}>Shapes</strong></div>
             <button className="shape-library-close" type="button" aria-label="Close shapes" title="Close · Esc" onClick={onClose}><X/></button>
         </header>
         <div className="shape-library-tools">
             <div className="shape-library-search">
                 <Search aria-hidden="true"/>
-                <input ref={search} aria-label="Search shapes" aria-controls={resultsId} placeholder="Find a shape…" value={query}
-                    onChange={event => {setQuery(event.target.value); content.current?.scrollTo(0, 0)}}/>
-                {query && <button type="button" aria-label="Clear search" onClick={() => {setQuery(""); search.current?.focus()}}><X/></button>}
+                <input ref={search} aria-label="Search shapes" aria-controls={resultsId} placeholder="Search shapes…" value={query}
+                    onChange={event => updateSearch(event.target.value)}/>
+                {query && <button type="button" aria-label="Clear search" onClick={clearSearch}><X/></button>}
             </div>
             <div className="shape-library-browse">
-                <label className="shape-library-category"><span className="sr-only">Shape category</span>
+                <label className="shape-library-category">
+                    <ListFilter className="shape-library-filter-icon" aria-hidden="true"/>
                     <select aria-label="Shape category" aria-controls={resultsId} value={term ? "all" : category}
-                        onChange={event => {setCategory(event.target.value); setQuery(""); content.current?.scrollTo(0, 0)}}>
+                        onChange={event => {setCategory(event.target.value); updateSearch("")}}>
                         <option value="all">All categories</option>
                         {categories.map(name => <option key={name} value={name}>{name}</option>)}
-                    </select><ChevronDown aria-hidden="true"/>
+                    </select><ChevronDown className="shape-library-chevron" aria-hidden="true"/>
                 </label>
                 <span className="shape-library-count" role="status">{matches.length} {matches.length === 1 ? "shape" : "shapes"}</span>
             </div>
         </div>
         <div ref={content} id={resultsId} className="shape-library-content" aria-labelledby={headingId}>
-            {sections.map(name => <section className="shape-library-section" key={name}>
-                <div className="shape-library-section-heading"><h3>{name}</h3><span>{matches.filter(preset => preset.category === name).length}</span></div>
-                <div className="shape-library-grid">{matches.filter(preset => preset.category === name).map(preset =>
+            {sections.map(({name, shapes}) => <section className="shape-library-section" key={name}>
+                {sections.length > 1 && <h3 className="shape-library-section-heading">{name}</h3>}
+                <div className="shape-library-grid">{shapes.map(preset =>
                     <button className="shape-library-card" type="button" key={preset.id} aria-label={"Add " + preset.label.toLowerCase()}
-                        title={`${preset.label} · Click to add${isUml ? " or drag to canvas" : ""}`} draggable={isUml}
+                        title={`${preset.label} · Click to add${allowDrag ? " or drag to canvas" : ""}`} draggable={allowDrag}
                         onDragStart={event => {event.dataTransfer.setData("application/x-zevont-uml-preset", preset.id); event.dataTransfer.effectAllowed = "copy"}}
                         onClick={() => {onAdd(preset); setNotice(preset.kind === "arrow" && isUml ? `${preset.label} connector selected` : `${preset.label} added to canvas`)}}>
                         <PresetPreview preset={preset}/><span className="shape-library-name">{preset.label}</span>
@@ -100,9 +111,9 @@ export function ShapeSelector({onAdd, onClose, umlType}: {
                     </button>)}</div>
             </section>)}
             {matches.length === 0 && <div className="shape-library-empty"><Search aria-hidden="true"/><strong>No shapes found</strong>
-                <p>Try a shape name or diagram type.</p><button type="button" onClick={() => {setQuery(""); setCategory("all"); search.current?.focus()}}>Browse all shapes <ArrowDownLeft aria-hidden="true"/></button>
+                <button type="button" onClick={() => {setCategory("all"); clearSearch()}}>Browse all shapes</button>
             </div>}
         </div>
-        <footer className="shape-library-footer"><MousePointer2 aria-hidden="true"/><span aria-live="polite">{notice || (isUml ? "Click to add · Drag to place" : "Click a shape to add to canvas")}</span><kbd>esc</kbd></footer>
+        <footer className="shape-library-footer">{notice ? <Check aria-hidden="true"/> : <MousePointer2 aria-hidden="true"/>}<span aria-live="polite">{notice || (allowDrag ? "Click to add or drag to place" : "Click a shape to add it")}</span><kbd>Esc</kbd></footer>
     </aside>
 }

@@ -189,8 +189,6 @@
 .wiki-history button.selected, .wiki-history button:hover { background: var(--secondary); }
 .wiki-history button span, .wiki-history small { color: var(--muted-foreground); font-size: 11px; }
 .wiki-history small { grid-column: 1 / -1; }
-.wiki-loading { display: flex; flex: 1; justify-content: center; align-items: center; gap: 8px; padding: 100px 20px; font-size: 13px; color: var(--muted-foreground); }
-.wiki-loading svg { width: 16px; height: 16px; }
 .wiki-formatting button:focus-visible, .wiki-sidebar a:focus-visible, .wiki-history button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 @container (max-width: 1000px) {
     .wiki-workspace { grid-template-columns: 200px minmax(0, 1fr); }

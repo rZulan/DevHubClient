@@ -1,3 +1,5 @@
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
+import {workshopQueryPending} from "@/features/workshop/workshop-query-pending"
 import {type FormEvent, type ReactNode, useState} from "react"
 import {Tabs as TabsPrimitive} from "radix-ui"
 import {
@@ -34,7 +36,7 @@ const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}
 
 export function WorkshopProjectDetailPage() {
     const {projectId} = useParams()
-    const {organization, project: currentProject, selectProject} = useOutletContext<WorkshopOutletContext>()
+    const {organization, project: currentProject, projectsLoading, selectProject} = useOutletContext<WorkshopOutletContext>()
     const user = useAppSelector((state) => state.auth.user)
     const {updateProject: updateLocalProject} = useWorkshop()
     const [isEditing, setIsEditing] = useState(false)
@@ -45,6 +47,8 @@ export function WorkshopProjectDetailPage() {
     const isPersistedOrganization = guidPattern.test(organization.id)
     const roadmapKey = {organizationId: organization.id, projectId: matchingProject?.id ?? "", tool: "sdlc"} as const
     const roadmap = useGetToolDocumentQuery(roadmapKey, {skip: !matchingProject || !isPersistedOrganization, refetchOnMountOrArgChange: true})
+
+    if (!matchingProject && projectsLoading) return <div className="workshop-page"><WorkshopSkeleton layout="split" label="Loading project details…"/></div>
 
     if (!matchingProject) {
         return (
@@ -215,7 +219,7 @@ export function WorkshopProjectDetailPage() {
                     <section className="project-detail-section" aria-labelledby="project-technical-title">
                         <h2 id="project-technical-title">Technical setup</h2>
                         <dl className="project-detail-facts">
-                            <ProjectFact label="SDLC roadmap" value={roadmap.isError ? "Unavailable" : roadmap.isLoading ? "Loading…" :
+                            <ProjectFact label="SDLC roadmap" value={workshopQueryPending(roadmap) ? "Loading…" : !roadmap.currentData && roadmap.isError ? "Unavailable" :
                                 <Link to={connectionNodeLink(roadmapKey, {kind: "sdlc"})}>{isSdlcModel(model) ? sdlcModels[model].title : "Not initialized"}</Link>}/>
                             <ProjectFact label="Database & storage" value={project.database}/>
                             <ProjectFact label="Environments" value={project.environments.join(" · ") || "Not specified"}/>

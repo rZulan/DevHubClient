@@ -1,3 +1,4 @@
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {workshopToast} from "@/features/workshop/workshop-toast-store"
 import {WorkshopNoProject, WorkshopEmptyState} from "@/features/workshop/workshop-empty-state"
@@ -283,7 +284,7 @@ function ErdEditor() {
                     if (files.length !== 1) {workshopToast.error("Drop one .sql or .json file at a time."); return}
                     importDialog.current?.openFile(files[0])
                 }}}
-                emptyState={<WorkshopEmptyState className="workshop-empty-state-canvas pointer-events-none" icon={Database} title="No tables yet" description={canWrite ? "Add a table or drop a .sql or .json file here to get started." : "Tables shared by your team will appear here."}/>}
+                emptyState={editor.initialLoading ? <WorkshopSkeleton layout="canvas" className="canvas-skeleton" label="Loading database diagram…"/> : editor.status === "load-error" ? null : <WorkshopEmptyState className="workshop-empty-state-canvas pointer-events-none" icon={Database} title="No tables yet" description={canWrite ? "Add a table or drop a .sql or .json file here to get started." : "Tables shared by your team will appear here."}/>}
                 onCopy={() => copyErdTables(document, selectedIds)} onPaste={pasteTables} onDuplicate={offset => {if (canEdit) pasteTables(copyErdTables(document, selectedIds), offset)}}
                 onMove={positions => setDocument(current => {
                     const moved = new Map(positions.map(position => [position.id, position]))

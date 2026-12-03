@@ -42,6 +42,8 @@
 .erd-properties-tabs > button:hover { color: var(--foreground); }
 .erd-properties-tabs > button:focus-visible, .erd-column-navigator button:focus-visible, .erd-properties-disclosure > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .erd-properties-tab-content { display: grid; gap: 14px; padding-top: 4px; min-width: 0; }
+.erd-properties-tab-content:focus { outline: none; }
+.erd-properties-tabs:has(+ .erd-properties-tab-content:focus-visible) > [aria-selected="true"] { text-decoration: underline 2px; text-underline-offset: .25em; }
 .erd-properties-panel .erd-properties-tab-content fieldset { gap: 16px; }
 .erd-properties-section-title { display: flex; align-items: center; justify-content: space-between; min-height: 28px; gap: 8px; }
 .erd-properties-section-title > strong { font-size: 12px; }

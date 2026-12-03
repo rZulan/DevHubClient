@@ -11,7 +11,7 @@ const source = ts.transpileModule(fs.readFileSync(new URL('../src/features/works
     compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022},
 }).outputText
 const document = {model: 'waterfall', currentPhase: 2, completed: false, notes: {implementation: 'saved'}}
-function harness({tool = 'sdlc', saved = {revision: 4, document}, draft, canWrite = true, persisted = true, loadError = false, storageError = false} = {}) {
+function harness({tool = 'sdlc', saved = {revision: 4, document}, draft, cached, canWrite = true, persisted = true, loadError = false, storageError = false} = {}) {
     let index = 0, dirty = false, value, timerId = 0, notify, serverDocument = saved, now = Date.now()
     const slots = [], effects = [], timers = new Map(), storage = new Map(), saves = [], initializations = [], invalidations = [], events = new Map()
     const storageKey = `devhub.tool-document:user:org:project:${tool}`
@@ -19,7 +19,7 @@ function harness({tool = 'sdlc', saved = {revision: 4, document}, draft, canWrit
     const react = {
         useState(initial) {const i = index++; slots[i] ??= {value: initial}; return [slots[i].value, next => {slots[i].value = typeof next === 'function' ? next(slots[i].value) : next; dirty = true}]},
         useRef(initial) {const i = index++; slots[i] ??= {current: initial}; return slots[i]},
-        useEffect(fn) {const i = index++; if (!slots[i]) {slots[i] = true; effects.push(fn)}},
+        useLayoutEffect(fn) {const i = index++; if (!slots[i]) {slots[i] = true; effects.push(fn)}},
         useEffectEvent(fn) {const i = index++; slots[i] ??= {}; slots[i].fn = fn; return (...args) => slots[i].fn(...args)},
     }
     function dispatch(action) {
@@ -40,7 +40,7 @@ function harness({tool = 'sdlc', saved = {revision: 4, document}, draft, canWrit
         if (name === './tool-documents') return {emptyDocuments, validToolDocument}
         if (name === './todo-api') return {todoApi: {util: {invalidateTags: tags => ({type: 'invalidate', tags})}}}
         if (name === './tool-documents-api') return {toolDocumentStorageKey: () => storageKey, toolDocumentsApi: {endpoints: {
-            getToolDocument: {initiate: args => ({type: 'get', args})}, saveToolDocument: {initiate: args => ({type: 'save', args})},
+            getToolDocument: {useQueryState: (_key, {skip}) => ({currentData: skip ? undefined : cached}), initiate: args => ({type: 'get', args})}, saveToolDocument: {initiate: args => ({type: 'save', args})},
             initializeSdlc: {initiate: args => ({type: 'initialize', args})},
         }}}
         throw Error(name)
@@ -60,11 +60,12 @@ test('an empty shared roadmap stays uninitialized until setup is saved', async (
     await h.settle()
     assert.equal(h.value.hasDocument, false)
     assert.equal(h.saves.length, 0)
-    const setup = h.value.initializeSdlc({model: 'iterative', connectToTodo: true})
+    const deliverables = {planning: ['Validate the prototype'], analysis: []}
+    const setup = h.value.initializeSdlc({model: 'iterative', connectToTodo: true, deliverables})
     assert.equal(h.value.status, 'saving')
     assert.equal(h.value.canEdit, false)
     const {resolve, reject: _reject, ...request} = h.initializations[0]
-    assert.deepEqual(JSON.parse(JSON.stringify(request)), {organizationId: 'org', projectId: 'project', revision: 0, model: 'iterative', connectToTodo: true})
+    assert.deepEqual(JSON.parse(JSON.stringify(request)), {organizationId: 'org', projectId: 'project', revision: 0, model: 'iterative', connectToTodo: true, deliverables})
     resolve({revision: 1, document: {model: 'iterative', currentPhase: 0, completed: false, notes: {},
         roadmapId: '00000000-0000-4000-8000-000000000001', connectToTodo: true}})
     await setup
@@ -73,6 +74,17 @@ test('an empty shared roadmap stays uninitialized until setup is saved', async (
     assert.equal(h.value.document.model, 'iterative')
     assert.equal(h.value.canUndo, false)
     assert.equal(h.invalidations[0].id, '/organizations/org/projects/project/todos')
+})
+
+test('local roadmap setup saves renamed and empty deliverable lists', async () => {
+    const h = harness({persisted: false})
+    await h.settle()
+    await h.value.initializeSdlc({model: 'waterfall', connectToTodo: false, deliverables: {requirements: ['Approved scope'], design: []}})
+    await h.settle()
+    const saved = JSON.parse(h.storage.get(h.storageKey)).document
+    assert.deepEqual(saved.work, {requirements: {deliverables: ['Approved scope']}, design: {deliverables: []}})
+    assert.equal(saved.connectToTodo, false)
+    assert.equal(h.initializations.length, 0)
 })
 
 test('reinitialization preserves a conflicting remote roadmap and forms a fresh undo baseline on success', async () => {
@@ -97,6 +109,28 @@ test('reinitialization preserves a conflicting remote roadmap and forms a fresh 
     assert.equal(h.value.document.model, 'agile')
     assert.equal(h.value.canUndo, false)
 })
+test('a cached tool document stays visible while its shared copy refreshes', async () => {
+    const cached = {revision: 4, document}
+    const h = harness({cached, saved: {revision: 5, document: {...document, currentPhase: 3}}})
+    assert.equal(h.value.initialLoading, false)
+    assert.equal(h.value.document.currentPhase, 2)
+    await h.settle()
+    assert.equal(h.value.document.currentPhase, 3)
+
+    const cold = harness({saved: {revision: 0, document: null}})
+    assert.equal(cold.value.initialLoading, true)
+    await cold.settle()
+    assert.equal(cold.value.initialLoading, false)
+    assert.equal(cold.value.hasDocument, false)
+
+    const recovery = harness({cached, saved: {revision: 5, document}, draft: {
+        revision: 5, pending: true, document: {...document, currentPhase: 3},
+    }})
+    await recovery.settle()
+    assert.equal(recovery.value.document.currentPhase, 3)
+    assert.equal(recovery.saves[0].revision, 5)
+})
+
 test('loading and failed loads never overwrite saved project content', async () => {
     const h = harness(); h.value.setDocument(emptyDocuments.sdlc); await h.settle()
     assert.equal(h.value.document.currentPhase, 2); assert.equal(h.saves.length, 0)

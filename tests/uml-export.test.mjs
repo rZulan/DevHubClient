@@ -1,4 +1,5 @@
 import {umlConnectionLabel} from "../src/features/workshop/uml-connections.ts"
+import {umlElementDetails,withUmlDetails} from "../src/features/workshop/uml-elements.ts"
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
@@ -18,6 +19,23 @@ test('standalone SVG exports actual sized UML shapes, compartment text, relation
 test('hidden nodes and their incident edges do not leak into an export or break rendering',()=>{
  const diagram=fixture();diagram.items[1].hidden=true;const svg=umlSvg(diagram);assert.equal(svg.includes('Related'),false);assert.equal(svg.includes('owns'),false);assert.equal(svg.includes('marker-start='),false)
  const empty=umlSvg({...diagram,items:[]});assert.match(empty,/<svg/);assert.equal(empty.includes('NaN'),false)
+})
+test('state dividers fall between the title and action text for both saved label formats',()=>{
+ const diagram=fixture()
+ const state={...diagram.items[0],umlSymbol:'state',umlDetails:undefined,fontSize:24,lineHeight:1.5,
+  text:'«active»\nLoading\nentry / start()\ndo / wait()\nexit / stop()',verticalAlign:'top'}
+
+ for(const item of [state,withUmlDetails(state,umlElementDetails(state))]){
+  const svg=umlSvg({...diagram,items:[item]})
+  const textY=[...svg.matchAll(/<text [^>]*? y="([\d.]+)"/g)].map(match=>Number(match[1]))
+  const dividers=[...svg.matchAll(/<line [^>]*? y1="([\d.]+)"/g)].map(match=>Number(match[1]))
+  assert.equal(textY.length,2)
+  assert.equal(dividers.length,1)
+  assert.ok(textY[0]+state.fontSize*state.lineHeight<dividers[0]&&dividers[0]<textY[1])
+  assert.match(svg,/entry \/ start\(\)/)
+  assert.match(svg,/do \/ wait\(\)/)
+  assert.match(svg,/exit \/ stop\(\)/)
+ }
 })
 test('UML transition labels put guards before effects and preserve include and sequence notation',()=>{
  const link=fixture().items[2];link.text='submit';link.connection.guard='valid';link.connection.effect='save()';assert.equal(umlConnectionLabel(link),'submit [valid] / save()')

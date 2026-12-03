@@ -1,3 +1,5 @@
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
+import {workshopQueryPending} from "@/features/workshop/workshop-query-pending"
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {useState} from "react"
 import {Link2, RefreshCw, ShieldCheck, Trash2} from "lucide-react"
@@ -22,6 +24,7 @@ export function InvitesSettingsPage() {
     const [revoke, {isLoading: revoking}] = useRevokeOrganizationInviteMutation()
     const [confirming, setConfirming] = useState<ActiveOrganizationInvite | null>(null), [error, setError] = useState("")
     const invites = query.currentData ?? []
+    const initialLoading = workshopQueryPending(query)
     async function confirmRevoke() {
         if (!confirming || !canCreate || revoking) return
         try {await revoke({organizationId: organization.id, inviteId: confirming.id}).unwrap(); setConfirming(null); setError("")}
@@ -31,10 +34,10 @@ export function InvitesSettingsPage() {
         <header className="workshop-settings-heading with-actions"><div><h2>Invitations</h2></div><Button disabled={!canCreate} onClick={openInviteDialog}><Link2/>Create invite</Button></header>
         {canCreate && <p className="text-sm text-muted-foreground">Up to {limits?.invitesPerUserPerDay ?? 20} new links per person and {limits?.invitesPerWorkshopPerDay ?? 50} per workshop each day. Daily limits reset at midnight UTC; revoking a link does not reset usage.</p>}
         {!canCreate ? <section className="workshop-settings-card"><p className="text-sm text-muted-foreground">{isPersistedOrganization ? "You need Create invites or Manage invites permission to access invitation links." : "Invitation management is available for organizations saved to your account."}</p></section>
-            : <section className="workshop-settings-card"><header className="flex items-center justify-between gap-3"><h3>Active links ({invites.length})</h3><Button variant="ghost" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw/>Refresh</Button></header>
-                {query.isFetching && <p role="status" className="text-sm text-muted-foreground">Updating invitations…</p>}
+            : <section className="workshop-settings-card"><header className="flex items-center justify-between gap-3"><h3>Active links{query.currentData && ` (${invites.length})`}</h3><Button variant="ghost" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw/>Refresh</Button></header>
+                {initialLoading && <WorkshopSkeleton label="Loading invitations…" className="inline-skeleton"/>}
                 {query.isError && <WorkshopToast variant="error">Could not load invitations. Use Refresh to try again.</WorkshopToast>}
-                {!query.isFetching && !query.isError && !invites.length && <div className="py-8 text-center text-sm text-muted-foreground"><ShieldCheck className="mx-auto mb-3 size-6"/>No active invitation links.</div>}
+                {query.currentData && !query.isError && !invites.length && <div className="py-8 text-center text-sm text-muted-foreground"><ShieldCheck className="mx-auto mb-3 size-6"/>No active invitation links.</div>}
                 <div className="divide-y divide-border">{invites.map(invite => {
                     const creator = organization.members.find(member => member.id === invite.createdByUserId)
                     return <article key={invite.id} className="flex flex-wrap items-center justify-between gap-3 py-4"><div className="grid gap-1 text-sm"><strong>{creator?.nickname || creator?.name || "Former member"}{invite.createdByUserId === userId ? " · You" : ""}</strong><span className="text-xs text-muted-foreground">Created {dateLabel(invite.createdAtUtc)}</span><span className="text-xs text-muted-foreground">Expires {dateLabel(invite.expiresAtUtc)}</span></div><Button variant="outline" size="sm" disabled={revoking} onClick={() => {setError(""); setConfirming(invite)}}><Trash2/>Revoke</Button></article>

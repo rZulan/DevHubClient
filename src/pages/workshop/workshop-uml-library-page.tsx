@@ -1,4 +1,5 @@
-import {useRef, useState} from "react"
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
+import {useState} from "react"
 import {useOutletContext} from "react-router-dom"
 import {ArrowRight, FilePlus2, Pencil, Plus, Redo2, Search, Shapes, Trash2, Undo2} from "lucide-react"
 import {useAppSelector} from "@/app/hooks"
@@ -26,7 +27,7 @@ export function WorkshopUmlLibraryPage() {
 function UmlLibraryPage() {
     const {organization,project,isPersistedOrganization} = useOutletContext<WorkshopOutletContext>(), userId = useAppSelector(s => s.auth.user?.id) ?? "current"
     const canWrite = hasWorkshopPermission(organization,userId,"Edit UML diagrams"), editor = useToolDocument({organizationId:organization.id,projectId:project!.id,tool:"uml"},userId,canWrite,isPersistedOrganization)
-    const {document:library,canEdit} = editor, latest = useRef(library); latest.current = library
+    const {document:library,canEdit} = editor
     const [activeId,setActiveId] = useState<string | null>(null), [query,setQuery] = useState("")
     const [linkedItemId, setLinkedItemId] = useState<string | undefined>()
     const [form,setForm] = useState<{id: string | null; name: string; type: UmlType | null} | null>(null), [deleting,setDeleting] = useState<UmlDiagram | null>(null)
@@ -45,15 +46,26 @@ function UmlLibraryPage() {
         else {const diagram = newUmlDiagram(form.name,form.type); editor.setDocument(current => ({...current,diagrams:[...current.diagrams,diagram]})); setActiveId(diagram.id)}
         setForm(null)
     }
+    function updateActiveDiagram(changes: Partial<Pick<UmlDiagram, "name" | "items">>) {
+        if (!active || !canEdit) return
+        editor.setDocument(current => updateUmlDiagram(current, active.id, changes))
+    }
     return <section className="project-tool-workspace uml-library-workspace">
-        <ToolDocumentHeader title={active ? active.name : "UML"} projectName={project!.name} status={editor.status} error={editor.error} canWrite={canWrite} persisted={isPersistedOrganization} onSave={editor.save} onRetry={editor.retry} onReload={editor.reload} tool="uml" document={library}>
+        {!active && <ToolDocumentHeader title="UML" projectName={project!.name} status={editor.status} error={editor.error} canWrite={canWrite} persisted={isPersistedOrganization} onSave={editor.save} onRetry={editor.retry} onReload={editor.reload} tool="uml" document={library}>
             <Button size="icon-sm" variant="ghost" aria-label="Undo UML change" disabled={!canEdit || !editor.canUndo} onClick={editor.undo}><Undo2/></Button><Button size="icon-sm" variant="ghost" aria-label="Redo UML change" disabled={!canEdit || !editor.canRedo} onClick={editor.redo}><Redo2/></Button>
-            {active ? <div className="flex items-center connection-node-anchor"><ConnectionLightning node={{kind: "uml-diagram", id: active.id, label: active.name}}/><Button size="sm" variant="ghost" disabled={!canEdit} onClick={() => setForm({id:active.id,name:active.name,type:active.type})}><Pencil/>Settings</Button></div> : <Button size="sm" disabled={!canEdit || library.diagrams.length >= 100} onClick={() => setForm({id:null,name:"",type:null})}><Plus/>Create UML</Button>}
-        </ToolDocumentHeader>
-        {active ? <div className="uml-playground-host"><PlaygroundCanvas key={`${active.id}:${linkedItemId ?? ""}`} viewStorageKey={canvasViewKey(userId, organization.id, project!.id, "uml", active.id)} diagram={active} initialItemId={linkedItemId} onBack={() => {setActiveId(null); setLinkedItemId(undefined)}} adapter={{canEdit,status:editor.status,error:editor.error,save:editor.save,retry:editor.retry,reload:editor.reload,setItems:items => {if (canEdit && latest.current.diagrams.some(d => d.id === active.id)) editor.setDocument(current => updateUmlDiagram(current,active.id,{items}))}}}/></div> : <div className="uml-directory">
-            <div className="uml-directory-heading"><div><h1>UML diagrams</h1></div><span>{library.diagrams.length} diagrams</span></div>
+            <Button size="sm" disabled={!canEdit || library.diagrams.length >= 100} onClick={() => setForm({id:null,name:"",type:null})}><Plus/>Create UML</Button>
+        </ToolDocumentHeader>}
+        {active ? <div className="uml-playground-host">
+            <PlaygroundCanvas key={`${active.id}:${linkedItemId ?? ""}`} viewStorageKey={canvasViewKey(userId, organization.id, project!.id, "uml", active.id)}
+                              diagram={active} initialItemId={linkedItemId} onBack={() => {setActiveId(null); setLinkedItemId(undefined)}}
+                              adapter={{
+                                  canEdit, status: editor.status, error: editor.error, save: editor.save, retry: editor.retry, reload: editor.reload,
+                                  setItems: items => updateActiveDiagram({items}), setName: name => updateActiveDiagram({name})
+                              }}/>
+        </div> : <div className="uml-directory">
+            <div className="uml-directory-heading"><div><h1>UML diagrams</h1></div>{editor.status !== "loading" && <span>{library.diagrams.length} diagrams</span>}</div>
             {!!library.diagrams.length && <label className="uml-directory-search"><Search aria-hidden="true"/><input aria-label="Search UML diagrams" placeholder="Find a diagram…" value={query} onChange={e => setQuery(e.target.value)}/></label>}
-            {editor.status === "loading" ? <p role="status">Loading UML diagrams…</p> : !library.diagrams.length ? <WorkshopEmptyState icon={Shapes} title="Your diagrams start here" description={null} action={canWrite && <Button disabled={!canEdit} onClick={() => setForm({id:null,name:"",type:null})}><FilePlus2/>Create UML</Button>}/> : !filtered.length ? <p>No diagrams match your search.</p> : <div className="uml-directory-grid">{filtered.map(diagram => <article className="uml-directory-card connection-node-anchor" key={diagram.id}>
+            {editor.initialLoading ? <WorkshopSkeleton layout="cards" label="Loading UML diagrams…"/> : editor.status === "load-error" ? null : !library.diagrams.length ? <WorkshopEmptyState icon={Shapes} title="Your diagrams start here" description={null} action={canWrite && <Button disabled={!canEdit} onClick={() => setForm({id:null,name:"",type:null})}><FilePlus2/>Create UML</Button>}/> : !filtered.length ? <p>No diagrams match your search.</p> : <div className="uml-directory-grid">{filtered.map(diagram => <article className="uml-directory-card connection-node-anchor" key={diagram.id}>
                 <button type="button" className="uml-directory-open" onClick={() => setActiveId(diagram.id)}><span className="uml-directory-icon"><Shapes/></span><strong>{diagram.name}</strong><span>{umlTypes.find(t => t.id === diagram.type)?.label ?? "Universal UML"}</span><small>{diagram.items.length} elements · Edited {new Date(diagram.updatedAt).toLocaleDateString()}</small><span className="uml-directory-open-label">Open diagram<ArrowRight/></span></button>
                 <div className="uml-directory-actions"><ConnectionLightning node={{kind: "uml-diagram", id: diagram.id, label: diagram.name}}/><Button size="icon-sm" variant="ghost" aria-label={`Edit ${diagram.name}`} disabled={!canEdit} onClick={() => setForm({id:diagram.id,name:diagram.name,type:diagram.type})}><Pencil/></Button><Button size="icon-sm" variant="ghost" aria-label={`Delete ${diagram.name}`} disabled={!canEdit} onClick={() => setDeleting(diagram)}><Trash2/></Button></div>
             </article>)}</div>}

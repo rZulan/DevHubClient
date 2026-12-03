@@ -1,3 +1,4 @@
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from "react"
 import {
@@ -8,7 +9,9 @@ import {
     Link2,
     LoaderCircle,
     LogOut,
+    Maximize,
     Menu,
+    Minimize,
     Plus,
     Settings,
     Workflow,
@@ -95,6 +98,7 @@ import {
 export type WorkshopOutletContext = {
     organization: WorkshopOrganization
     project?: WorkshopProject
+    projectsLoading?: boolean
     selectProject: (projectId: string) => void
     isPersistedOrganization: boolean
     canInvite: boolean
@@ -126,9 +130,9 @@ const pageTitles: Record<string, string> = {
 }
 const connectableTools: Record<string, string> = {
     todo: "todo", calendar: "calendar", "bug-reports": "bug-reports", sdlc: "sdlc", erd: "erd",
-    "ui-editor": "ui-editor", uml: "uml", "project-wiki": "wiki", notes: "notes",
+    uml: "uml", "project-wiki": "wiki", notes: "notes",
 }
-const constructionPages = new Set(["dashboard", "ui-editor", "sdlc", "projects", "project-detail", "bug-reports"])
+const constructionPages = new Set(["dashboard", "sdlc", "projects", "project-detail", "bug-reports"])
 
 export function WorkshopLayout() {
     const {organizationId} = useParams()
@@ -144,15 +148,36 @@ export function WorkshopLayout() {
     }
 
     const [membersOpen, setMembersOpen] = useState(true)
+    const [pageFullscreen, setPageFullscreen] = useState(false)
+    const enterFullscreenButton = useRef<HTMLButtonElement>(null)
+    const exitFullscreenButton = useRef<HTMLButtonElement>(null)
     const [dashboardEditing, setDashboardEditing] = useState(false)
     const [dashboardPickerDock, setDashboardPickerDock] = useState<HTMLElement | null>(null)
     const mainColumn = useRef<HTMLElement>(null)
     const [contentWidth, setContentWidth] = useState<number | null>(null)
     const compact = useCompactWorkshop()
     const compactMembers = useCompactWorkshop(1400)
+    const stackMemberOverview = useCompactWorkshop(640)
     const [navigationOpen, setNavigationOpen] = useState(false)
     const [compactMembersOpen, setCompactMembersOpen] = useState(false)
     useEffect(() => {setNavigationOpen(false); setCompactMembersOpen(false)}, [location.pathname, compact, compactMembers])
+    useEffect(() => {
+        if (!pageFullscreen) return
+        const enterButton = enterFullscreenButton.current
+        exitFullscreenButton.current?.focus({preventScroll: true})
+
+        function exitOnEscape(event: KeyboardEvent) {
+            if (event.key !== "Escape" || event.defaultPrevented || event.repeat) return
+            event.preventDefault()
+            setPageFullscreen(false)
+        }
+
+        window.addEventListener("keydown", exitOnEscape)
+        return () => {
+            window.removeEventListener("keydown", exitOnEscape)
+            enterButton?.focus({preventScroll: true})
+        }
+    }, [pageFullscreen])
     const [projectGroupsOpen, setProjectGroupsOpen] = useState<Record<string, boolean>>({planning: true, design: true, knowledge: true})
     const [projectsOpen, setProjectsOpen] = useState(true)
     const projectsSubmenuId = useId()
@@ -167,9 +192,12 @@ export function WorkshopLayout() {
     const [createOrganizationInvite, {isLoading: isCreatingInvite}] = useCreateOrganizationInviteMutation()
     const baseOrganization = organizationId ? organizationById(organizationId) : undefined
     const isPersistedOrganization = Boolean(organizationId && guidPattern.test(organizationId))
-    const {currentData: apiTeams} = useListTeamsQuery(organizationId ?? "", {
+    const {currentData: apiTeams, isError: areTeamsUnavailable} = useListTeamsQuery(organizationId ?? "", {
         skip: !isPersistedOrganization || !baseOrganization,
     })
+    const teamsStatus = isPersistedOrganization && !apiTeams
+        ? (areTeamsUnavailable ? "unavailable" : "loading")
+        : undefined
     const {
         currentData: apiMembers,
         error: membershipError,
@@ -276,7 +304,8 @@ export function WorkshopLayout() {
     }, [isPersistedOrganization, organization, user?.id])
 
     const selectedProject = visibleProjects.find((candidate) => candidate.id === projectId)
-    const shouldUseFirstProject = !projectId || !isPersistedOrganization || !areProjectsFetching
+    const projectsLoading = isPersistedOrganization && apiProjects === undefined && areProjectsFetching
+    const shouldUseFirstProject = !projectId || !projectsLoading
     const project = selectedProject ?? (shouldUseFirstProject ? visibleProjects[0] : undefined)
 
     useEffect(() => {
@@ -332,8 +361,7 @@ export function WorkshopLayout() {
     if (isPersistedOrganization && accessDenied) return <Navigate replace to="/workshop?choose=1"/>
 
     if (isPersistedOrganization && (areOrganizationsLoading || areMembersLoading)) {
-        return <div className="workshop-loading min-h-svh"><LoaderCircle className="animate-spin"/> Loading workshop…
-        </div>
+        return <WorkshopSkeleton layout="shell" label="Loading workshop…"/>
     }
 
     if (!organizationId || !organization) return <Navigate replace to="/workshop"/>
@@ -381,6 +409,7 @@ export function WorkshopLayout() {
     const outletContext: WorkshopOutletContext = {
         organization,
         project,
+        projectsLoading,
         selectProject,
         isPersistedOrganization,
         canInvite,
@@ -392,7 +421,7 @@ export function WorkshopLayout() {
 
     return <ConnectionLightningProvider organizationId={activeOrganizationId} projectId={isPersistedOrganization ? project?.id : undefined}
         todoCalendarEnabled={project?.todoCalendarEnabled !== false}>
-        <div className={cn("workshop-shell", (compactMembers || !membersOpen) && "members-collapsed")}>
+        <div className={cn("workshop-shell", (compactMembers || !membersOpen) && "members-collapsed")} data-page-fullscreen={pageFullscreen || undefined}>
             <ResponsiveWorkshopPanel compact={compact} open={navigationOpen} onOpenChange={setNavigationOpen} title="Workshop navigation" side="left">
             <aside className="workshop-sidebar">
                 <div className="workshop-org-header">
@@ -594,6 +623,10 @@ export function WorkshopLayout() {
                         </div>
                         <WorkshopNotifications key={`${user?.id}:${activeOrganizationId}`} organizationId={activeOrganizationId} userId={user?.id ?? "current"} enabled={isPersistedOrganization && !!user?.id}/>
                         <ThemeToggle/>
+                        <Button ref={enterFullscreenButton} className="workshop-icon-button" type="button" variant="ghost" size="icon-sm"
+                            aria-label="Enter full screen" title="Enter full screen" onClick={() => setPageFullscreen(true)}>
+                            <Maximize aria-hidden="true"/>
+                        </Button>
                         {(compactMembers || !membersOpen) && (
                             <Button aria-label="Open members" className="workshop-icon-button"
                                     onClick={() => compactMembers ? setCompactMembersOpen(true) : setMembersOpen(true)} size="icon" type="button" variant="ghost">
@@ -603,8 +636,11 @@ export function WorkshopLayout() {
                     </div>
                 </header>
 
-                <WorkshopStorageNotice organizationId={activeOrganizationId} persisted={isPersistedOrganization}/>
-                <main className={cn("workshop-content", ["erd", "ui-editor", "sdlc", "uml"].includes(activePath) && "workshop-content-canvas")}>
+                {pageFullscreen ? <Button ref={exitFullscreenButton} type="button" variant="outline" className="workshop-fullscreen-exit"
+                    aria-keyshortcuts="Escape" title="Exit full screen (Esc)" onClick={() => setPageFullscreen(false)}>
+                    <Minimize aria-hidden="true"/> Exit full screen
+                </Button> : <WorkshopStorageNotice organizationId={activeOrganizationId} persisted={isPersistedOrganization}/>}
+                <main className={cn("workshop-content", ["erd", "sdlc", "uml"].includes(activePath) && "workshop-content-canvas")}>
                     <WorkshopContentWidthContext value={contentWidth}>
                         <Outlet key={activeOrganizationId} context={outletContext}/>
                     </WorkshopContentWidthContext>
@@ -637,7 +673,8 @@ export function WorkshopLayout() {
                                 <section key={role.id}>
                                     <h2 style={{color: role.color}}>{role.name} — {members.length}</h2>
                                     {members.map((member) => (
-                                        <MemberSidebarEntry key={member.id} member={member} organization={organization}>
+                                        <MemberSidebarEntry key={member.id} member={member} organization={organization}
+                                                            overviewSide={stackMemberOverview ? "bottom" : "left"} teamsStatus={teamsStatus}>
                                             <Button className="workshop-member h-auto" type="button" variant="ghost">
                         <span className="workshop-member-avatar">
                           <Avatar className="size-8">

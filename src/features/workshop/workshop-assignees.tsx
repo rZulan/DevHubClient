@@ -7,22 +7,28 @@ import type {WorkshopMember} from "./workshop-types"
 
 function fitAssigneePill(chip: HTMLSpanElement) {
     const row = chip.parentElement
-    const details = chip.querySelector(".workshop-assignee-details")
-    if (!row || !details) return
+    if (!row) return
 
+    // Measure the avatar in its original slot before allowing its name to expand.
+    chip.removeAttribute("data-assignee-fit")
     const rowBounds = row.getBoundingClientRect()
     const chipBounds = chip.getBoundingClientRect()
-    const available = getComputedStyle(chip).direction === "rtl" ? chipBounds.right - rowBounds.left : rowBounds.right - chipBounds.left
-    const avatarWidth = chip.querySelector<HTMLElement>(".workshop-assignee-avatar")?.offsetWidth ?? 0
-    const pillWidth = Math.min(rowBounds.width, avatarWidth + details.scrollWidth + 2)
-    const overlap = Math.max(0, Math.ceil(pillWidth - available))
-    // Keep the avatar in its row when the expanded pill would otherwise wrap.
-    chip.style.setProperty("--assignee-max-width", `${rowBounds.width}px`)
-    chip.style.setProperty("--assignee-overlap", `${overlap}px`)
-    chip.toggleAttribute("data-overflows-row", overlap > 0)
+    const {columnGap, direction} = getComputedStyle(row)
+    const minimumPillWidth = 60
+    let available = Math.floor(direction === "rtl" ? chipBounds.right - rowBounds.left : rowBounds.right - chipBounds.left)
+    const next = chip.nextElementSibling
+    if (next?.matches(".workshop-task-assignee-add")) {
+        const addBounds = next.getBoundingClientRect()
+        const availableWithAdd = available - Math.ceil(addBounds.width + parseFloat(columnGap))
+        if (Math.abs(addBounds.top - chipBounds.top) < 1 && availableWithAdd >= minimumPillWidth) available = availableWithAdd
+    }
+
+    chip.style.setProperty("--assignee-max-width", `${available}px`)
+    chip.toggleAttribute("data-assignee-tight", available < minimumPillWidth)
+    chip.setAttribute("data-assignee-fit", "")
 }
 
-export function WorkshopAssignees({ids, members, editable, disabled, subject, showNames = false, addDisabled = false, onAdd, onRemove}: {
+export function WorkshopAssignees({ids, members, editable, disabled, subject, showNames = false, addDisabled = false, addLabel, onAdd, onRemove}: {
     ids: string[]
     members: WorkshopMember[]
     editable: boolean
@@ -30,6 +36,7 @@ export function WorkshopAssignees({ids, members, editable, disabled, subject, sh
     subject: string
     showNames?: boolean
     addDisabled?: boolean
+    addLabel?: string
     onAdd: (id: string) => void
     onRemove: (id: string) => void
 }) {
@@ -43,18 +50,14 @@ export function WorkshopAssignees({ids, members, editable, disabled, subject, sh
             const name = (showNames && member?.nickname) || member?.name || "Former member"
             const avatar = <Avatar><AvatarImage src={member?.avatarUrl} alt=""
                                                 draggable={false}/><AvatarFallback>{member?.initials ?? "?"}</AvatarFallback></Avatar>
-            if (showNames) return <span className="workshop-named-assignee" key={id} role="group" aria-label={name} tabIndex={0}
-                onPointerEnter={event => fitAssigneePill(event.currentTarget)}
-                onFocus={event => fitAssigneePill(event.currentTarget)}
-                onBlur={event => {
-                    if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.removeAttribute("data-tapped")
-                }}>
+            if (showNames) return <span className="workshop-named-assignee" key={id} role="group" aria-label={name} title={name} tabIndex={0}
+                onPointerEnter={event => {if (event.pointerType !== "touch") fitAssigneePill(event.currentTarget)}}
+                onFocus={event => {if (!event.currentTarget.contains(event.relatedTarget)) fitAssigneePill(event.currentTarget)}}>
                 <span className="workshop-assignee-pill">
                     <span className="workshop-assignee-avatar" aria-hidden="true" onPointerUp={event => {
                         if (event.pointerType !== "touch") return
                         const chip = event.currentTarget.closest<HTMLElement>(".workshop-named-assignee")
                         if (!chip) return
-                        chip.setAttribute("data-tapped", "")
                         chip.focus({preventScroll: true})
                     }}>{avatar}</span>
                     <span className="workshop-assignee-details">
@@ -78,7 +81,9 @@ export function WorkshopAssignees({ids, members, editable, disabled, subject, sh
         }}>
             <Popover.Trigger asChild>
                 <button type="button" className="workshop-task-assignee-add" disabled={disabled || addDisabled}
-                        title="Add assignees" aria-label={`Add assignees to ${subject}`}><Plus/></button>
+                        title={addLabel ? undefined : "Add assignees"} aria-label={addLabel ? `${addLabel} to ${subject}` : `Add assignees to ${subject}`}>
+                    <Plus aria-hidden="true"/>{addLabel}
+                </button>
             </Popover.Trigger>
             <Popover.Portal><Popover.Content className="workshop-assignee-picker" align="start" sideOffset={6}
                                              collisionPadding={12}>

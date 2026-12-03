@@ -1,13 +1,17 @@
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
+import {workshopQueryPending} from "@/features/workshop/workshop-query-pending"
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {WorkshopNoProject, WorkshopEmptyState} from "@/features/workshop/workshop-empty-state"
-import {Fragment, type CSSProperties, type DragEvent, type FormEvent, useEffect, useLayoutEffect, useRef, useState} from "react"
+import {Fragment, type CSSProperties, type DragEvent, type FormEvent, useEffect, useId, useLayoutEffect, useRef, useState} from "react"
 import {
     ArrowLeft,
     ArrowRight,
     CalendarDays,
     CheckCircle2,
     Circle,
+    ClipboardList,
     Clock3,
+    LoaderCircle,
     Plus,
     Settings2
 } from "lucide-react"
@@ -22,7 +26,7 @@ import {Label} from "@/components/ui/label"
 import {Textarea} from "@/components/ui/textarea"
 import {WorkshopAssignees} from "@/features/workshop/workshop-assignees"
 import {TodoBoardSettings} from "@/features/workshop/todo-board-settings"
-import {TodoBoardProgress} from "@/features/workshop/todo-board-progress"
+import {getTodoBoardProgress, TodoBoardProgress, TodoBoardProgressSummary} from "@/features/workshop/todo-board-progress"
 import {TodoTaskCard} from "@/features/workshop/todo-task-card"
 import {TodoTaskEditDialog, TodoTaskDeleteDialog} from "@/features/workshop/todo-task-dialogs"
 import {TodoDatesDialog} from "@/features/workshop/todo-dates-dialog"
@@ -50,6 +54,11 @@ import type {WorkshopOutletContext} from "@/layouts/workshop-layout"
 import "@/features/workshop/todo-board.css"
 
 type TaskPlacement = {columnId: string; position: number}
+
+function taskColumnAtPoint(board: HTMLElement, clientX: number, clientY: number) {
+    const column = document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>("[data-todo-column-id]")
+    return column && board.contains(column) ? column : null
+}
 
 function taskDropPosition(column: HTMLElement, taskId: string, clientY: number) {
     let position = 0
@@ -134,7 +143,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
     const selectedId = params.get("todoProject") === project.id ? params.get("todo") : null
     const list = useTodoPagesInfiniteQuery({
         ...scope,
-        pageSize: (columnCount ?? 1) * 4
+        pageSize: Math.min(100, (columnCount ?? 1) * 4)
     }, {skip: !!selectedId || columnCount === null})
     const detail = useGetTodoQuery({...scope, todoId: selectedId ?? ""}, {skip: !selectedId})
     const todos = [...new Map(list.currentData?.pages.flatMap(page => page.items).map(todo => [todo.id, todo])).values()]
@@ -152,6 +161,8 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
     }, [linkedTask, linkedTaskExists, linkedColumn, linkedColumnExists])
     const columns = selected?.columns ?? defaultTodoColumns
     const {isFetching, isError, refetch} = selectedId ? detail : list
+    const boardProgress = selected && !isError ? getTodoBoardProgress(selected.tasks, columns) : null
+    const initialLoading = selectedId ? workshopQueryPending(detail) : columnCount !== null && workshopQueryPending(list)
     const loadMoreRef = useRef<HTMLDivElement>(null)
     const {fetchNextPage, hasNextPage, isFetchingNextPage} = list
 
@@ -179,6 +190,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
     const [deleting, setDeleting] = useState<{task: TodoTask; boardRevision: number} | null>(null)
     const members = [...organization.members].sort((a, b) => a.name.localeCompare(b.name))
     const [creating, setCreating] = useState(false)
+    const creationFormId = useId()
     const [customizing, setCustomizing] = useState(false)
     const [draftAssignees, setDraftAssignees] = useState<string[]>([])
     const [addingTo, setAddingTo] = useState<string | null>(null)
@@ -189,10 +201,18 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
     const dragPreviewCleanup = useRef<(() => void) | null>(null)
     useEffect(() => () => dragPreviewCleanup.current?.(), [])
 
+    function previewTaskDrop(column: HTMLElement, taskId: string, clientY: number) {
+        const columnId = column.dataset.todoColumnId
+        if (!columnId) return
+        const position = taskDropPosition(column, taskId, clientY)
+        setDropTarget(current => current?.columnId === columnId && current.position === position ? current : {columnId, position})
+    }
+
     function startDrag(event: DragEvent<HTMLDivElement>, task: TodoTask, position: number) {
-        if (!selected) {event.preventDefault(); return}
-        dragPreviewCleanup.current?.()
         const card = event.currentTarget
+        const board = card.closest<HTMLElement>(".workshop-todo-board")
+        if (!selected || !board) {event.preventDefault(); return}
+        dragPreviewCleanup.current?.()
         const bounds = card.getBoundingClientRect()
         const offsetX = event.clientX - bounds.left
         const offsetY = event.clientY - bounds.top
@@ -213,24 +233,67 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
         event.dataTransfer.setDragImage(blank, 0, 0)
         event.dataTransfer.setData("text/plain", task.id)
         event.dataTransfer.effectAllowed = "move"
-        let lastX = event.clientX
+        let dragX = event.clientX, dragY = event.clientY, lastTiltX = dragX
+        let scrollFrame: number | undefined, lastScrollTime: number | undefined
+
+        const scrollBoard = (time: number) => {
+            const elapsed = lastScrollTime === undefined ? 16 : Math.min(time - lastScrollTime, 32)
+            scrollFrame = lastScrollTime = undefined
+            if (!board.isConnected) {endDrag(); return}
+            if (board.scrollWidth <= board.clientWidth) return
+
+            const rect = board.getBoundingClientRect()
+            const edgeSize = Math.min(72, rect.width / 4)
+            const fromLeft = dragX - rect.left, fromRight = rect.right - dragX
+            const distance = Math.min(fromLeft, fromRight)
+            if (dragY < rect.top || dragY >= rect.top + board.clientHeight || distance >= edgeSize || distance < -edgeSize) return
+
+            const direction = fromLeft < fromRight ? -1 : 1
+            const speed = 100 + 800 * (1 - Math.max(0, distance) / edgeSize)
+            const previousScroll = board.scrollLeft
+            board.scrollLeft += direction * Math.max(1, speed * elapsed / 1000)
+            if (board.scrollLeft === previousScroll) return
+
+            // Drag events can be sparse while the pointer is still and columns move underneath it.
+            const column = taskColumnAtPoint(board, dragX, dragY)
+            if (column) previewTaskDrop(column, task.id, dragY)
+            else setDropTarget(null)
+            lastScrollTime = time
+            scrollFrame = requestAnimationFrame(scrollBoard)
+        }
         const move = (pointer: globalThis.DragEvent) => {
-            preview.style.left = pointer.clientX - offsetX + "px"
-            preview.style.top = pointer.clientY - offsetY + "px"
-            const delta = pointer.clientX - lastX
+            dragX = pointer.clientX
+            dragY = pointer.clientY
+            preview.style.left = dragX - offsetX + "px"
+            preview.style.top = dragY - offsetY + "px"
+            const delta = dragX - lastTiltX
             if (Math.abs(delta) >= 2) {
                 preview.style.setProperty("--drag-tilt", delta > 0 ? "2deg" : "-2deg")
-                lastX = pointer.clientX
+                lastTiltX = dragX
             }
+            scrollFrame ??= requestAnimationFrame(scrollBoard)
+        }
+        const stopScrolling = () => {
+            if (scrollFrame !== undefined) cancelAnimationFrame(scrollFrame)
+            scrollFrame = lastScrollTime = undefined
+        }
+        const leaveDocument = (pointer: globalThis.DragEvent) => {
+            if (pointer.relatedTarget === null && (pointer.target === document.documentElement ||
+                pointer.clientX <= 0 || pointer.clientX >= window.innerWidth || pointer.clientY <= 0 || pointer.clientY >= window.innerHeight)) stopScrolling()
         }
         const cleanup = () => {
+            stopScrolling()
             preview.remove()
+            document.removeEventListener("dragenter", move)
             document.removeEventListener("dragover", move)
+            document.removeEventListener("dragleave", leaveDocument)
             document.removeEventListener("drop", endDrag)
             document.removeEventListener("dragend", endDrag)
             dragPreviewCleanup.current = null
         }
+        document.addEventListener("dragenter", move)
         document.addEventListener("dragover", move)
+        document.addEventListener("dragleave", leaveDocument)
         document.addEventListener("drop", endDrag)
         document.addEventListener("dragend", endDrag)
         dragPreviewCleanup.current = cleanup
@@ -247,6 +310,33 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
     const saving = useRef(false)
     const canManage = hasWorkshopPermission(organization, userId ?? "current", "Manage tasks")
     const busy = creatingTodo || creatingTask || movingTask || assigningTask || updatingTask || deletingTask || updatingDates
+
+    function allowTaskDrop(event: DragEvent<HTMLDivElement>) {
+        if (!canManage || busy || !draggedTask || draggedTask.todoId !== selected?.id) return
+        const column = taskColumnAtPoint(event.currentTarget, event.clientX, event.clientY)
+        if (!column) return
+        event.preventDefault()
+        event.dataTransfer.dropEffect = "move"
+        previewTaskDrop(column, draggedTask.id, event.clientY)
+    }
+
+    function dropTask(event: DragEvent<HTMLDivElement>) {
+        if (!canManage || busy || !draggedTask || draggedTask.todoId !== selected?.id) return
+        const column = taskColumnAtPoint(event.currentTarget, event.clientX, event.clientY)
+        const columnId = column?.dataset.todoColumnId
+        if (!column || !columnId) return
+        event.preventDefault()
+        const position = dropTarget?.columnId === columnId ? dropTarget.position : taskDropPosition(column, draggedTask.id, event.clientY)
+        endDrag()
+        void moveBoardTask(draggedTask.id, columnId, position, draggedTask.boardRevision)
+    }
+
+    function closeCreationDialog() {
+        if (busy) return
+        setCreating(false)
+        setAddingTo(null)
+        setError("")
+    }
 
     function openTodo(id: string | null) {
         setError("")
@@ -405,7 +495,10 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                             </h2>
                             {selected?.targetDate && <TodoTargetDate todo={selected} prefix="Target: "/>}
                         </div>
-                        {selected?.description && <p>{selected.description}</p>}
+                        {(boardProgress || selected?.description) && <div className="workshop-todo-heading-meta">
+                            {boardProgress && <TodoBoardProgressSummary progress={boardProgress} busy={busy || isFetching}/>}
+                            {selected?.description && <p>{selected.description}</p>}
+                        </div>}
                     </div>
                 </div>
                 {canManage && !isError && (!selectedId || selected) &&
@@ -419,19 +512,22 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                         } else setCreating(true)
                     }}><Plus/>{selected ? "Add task" : "Create TODO"}</Button></div>}
             </section>
-            {selected && !isError && <TodoBoardProgress tasks={selected.tasks} columns={columns} busy={busy || isFetching}/>}
+            {boardProgress && <TodoBoardProgress progress={boardProgress} busy={busy || isFetching}/>}
             {error && !creating && !addingTo && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}
             {isError && (selectedId || !todos.length) ?
                 <WorkshopEmptyState icon={CheckCircle2} title="Could not load TODOs" description="Please try again to retrieve your saved work." action={<Button onClick={() => void refetch()}>Retry</Button>}/>
-                : (!selectedId && columnCount === null) || (isFetching && (selectedId ? !selected : !todos.length)) ?
-                    <TodoLoading/>
+                : initialLoading ? <WorkshopSkeleton layout={selectedId ? "board" : "cards"} label={selectedId ? "Loading task board…" : "Loading TODOs…"}/>
+                    : !selectedId && columnCount === null ? null
                     : selectedId && !selected ? <WorkshopEmptyState icon={CheckCircle2}
-                            title={isFetching ? "Opening TODO…" : "TODO not found"}
-                            description={isFetching ? "Loading the task board." : "This TODO is no longer available in this project."}/>
+                            title="TODO not found"
+                            description="This TODO is no longer available in this project."/>
                         : selected ? (
                             <div className="workshop-board workshop-todo-board"
                                  style={{"--todo-column-count": columns.length} as CSSProperties}
                                  data-dragging={draggedTask ? "" : undefined}
+                                 onDragEnter={allowTaskDrop}
+                                 onDragOver={allowTaskDrop}
+                                 onDrop={dropTask}
                                  aria-busy={busy || isFetching}>
                                 {columns.map(({id, name}, columnIndex) => {
                                     const isComplete = columnIndex === columns.length - 1
@@ -442,26 +538,13 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                                     const dropSlot = preview && draggedTask && <div className="workshop-task-drop-slot" aria-hidden="true" style={{height: draggedTask.height}}/>
                                     return <section
                                         className={`workshop-board-column${dropTarget?.columnId === id ? " workshop-board-column-drop" : ""}`}
+                                        data-todo-column-id={id}
                                         key={id}
-                                        onDragOver={event => {
-                                            if (!canManage || busy || draggedTask?.todoId !== selected.id) return
-                                            event.preventDefault()
-                                            event.dataTransfer.dropEffect = "move"
-                                            const position = taskDropPosition(event.currentTarget, draggedTask.id, event.clientY)
-                                            setDropTarget(current => current?.columnId === id && current.position === position ? current : {columnId: id, position})
-                                        }}
                                         onDragLeave={event => {
                                             const next = event.relatedTarget ?? document.elementFromPoint(event.clientX, event.clientY)
                                             if (!(next instanceof Node) || !event.currentTarget.contains(next)) {
                                                 setDropTarget(current => current?.columnId === id ? null : current)
                                             }
-                                        }}
-                                        onDrop={event => {
-                                            if (!canManage || busy || draggedTask?.todoId !== selected.id) return
-                                            event.preventDefault()
-                                            const position = dropTarget?.columnId === id ? dropTarget.position : taskDropPosition(event.currentTarget, draggedTask.id, event.clientY)
-                                            endDrag()
-                                            void moveBoardTask(draggedTask.id, id, position, draggedTask.boardRevision)
                                         }}>
                                         <header id={`todo-column-${id}`} tabIndex={-1} className="connection-node-anchor">
                                             <span><Icon/><strong>{name}</strong><b>{tasks.length}</b></span>{isComplete &&
@@ -515,13 +598,13 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                         ) : <WorkshopEmptyState icon={CheckCircle2} title="No TODOs yet"
                             description={canManage ? "Create a TODO, then add tasks to its board." : "TODOs created by your team will appear here."}/>}
 
-            {!selectedId && todos.length > 0 && (isFetching || isError || hasNextPage) &&
+            {!selectedId && todos.length > 0 && (isError || hasNextPage) &&
                 <div className="workshop-todo-pagination" ref={loadMoreRef}>
-                    {isFetching ? <TodoLoading label={isFetchingNextPage ? "Loading more TODOs…" : "Updating TODOs…"}/>
+                    {isFetchingNextPage ? <TodoLoading label="Loading more TODOs…"/>
                         : isError ? <WorkshopToast variant="error">Could not load TODOs. Your loaded items are still available.
                                 <Button variant="outline" onClick={() => void refetch()}>Retry</Button></WorkshopToast>
                             : hasNextPage ?
-                                <Button variant="ghost" onClick={() => void fetchNextPage()}>Load more TODOs</Button>
+                                <Button variant="ghost" disabled={isFetching} onClick={() => void fetchNextPage()}>Load more TODOs</Button>
                                 : null}
                 </div>}
 
@@ -535,35 +618,50 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                 onClose={() => setDeleting(null)} onDelete={removeTask}/>}
 
             {dating && <TodoDatesDialog key={dating.id} todo={dating} disabled={!canManage || busy} onSave={saveDates} onClose={() => setDating(null)}/>}
-            <Dialog open={creating || addingTo !== null} onOpenChange={open => {
-                if (!open && !busy) {
-                    setCreating(false);
-                    setAddingTo(null);
-                    setError("")
-                }
-            }}>
-                <DialogContent className="workshop-modal workshop-task-modal sm:max-w-md">
-                    <span className="workshop-modal-icon"><CheckCircle2/></span>
-                    <DialogHeader><DialogTitle>{creating ? "Create a TODO" : "Add a task"}</DialogTitle><DialogDescription>{creating ? "Give this TODO a name. You can add individual tasks on the next screen." : `New task in ${columns.find(c => c.id === addingTo)?.name}.`}</DialogDescription></DialogHeader>
-                    <form onSubmit={creating ? submitTodo : submitTask}>
-                        <Label>{creating ? "TODO name" : "Task title"}<Input key={creating ? "todo" : "task"} autoFocus
-                                                                             required maxLength={150}
-                                                                             name={creating ? "name" : "title"}
-                                                                             placeholder={creating ? "e.g. Launch the new website" : "What needs to happen?"}/></Label>
-                        <Label>Description <span>Optional</span><Textarea name="description" maxLength={2000}
-                                                                          placeholder="Add useful context for the team"
-                                                                          rows={3}/></Label>
-                        <TodoDateFields key={creating ? "todo-dates" : "task-dates"}/>
-                        {!creating && <div className="grid gap-2"><Label>Assignees <span>Optional</span></Label>
-                            <WorkshopAssignees ids={draftAssignees} members={members} editable disabled={busy}
-                                               subject="new task"
-                                           onAdd={id => setDraftAssignees(current => [...new Set([...current, id])])}
-                                           onRemove={id => setDraftAssignees(current => current.filter(value => value !== id))}/>
-                        </div>}
-                        {error && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}
-                        <Button className="workshop-primary-action" disabled={busy}
-                                type="submit"><Plus/>{busy ? "Saving…" : creating ? "Create TODO & open board" : "Add task"}
-                        </Button>
+            <Dialog open={creating || addingTo !== null} onOpenChange={open => {if (!open) closeCreationDialog()}}>
+                <DialogContent className="workshop-task-edit-dialog workshop-task-create-dialog" showCloseButton={!busy}>
+                    <DialogHeader className="task-edit-header">
+                        <span className="task-edit-icon" aria-hidden="true"><ClipboardList/></span>
+                        <div>
+                            <DialogTitle>{creating ? "Create a TODO" : "Add a task"}</DialogTitle>
+                            <DialogDescription>{creating
+                                ? "Give this TODO a name. You can add individual tasks on the next screen."
+                                : <>New task in <strong>{columns.find(column => column.id === addingTo)?.name}</strong>.</>}
+                            </DialogDescription>
+                        </div>
+                    </DialogHeader>
+                    <form className="task-edit-form" onSubmit={creating ? submitTodo : submitTask}>
+                        <fieldset className="task-edit-fields" disabled={busy}>
+                            <div className="task-edit-field">
+                                <Label htmlFor={`${creationFormId}-title`}>{creating ? "TODO name" : "Task title"}</Label>
+                                <Input id={`${creationFormId}-title`} key={creating ? "todo" : "task"} autoFocus required maxLength={150}
+                                       name={creating ? "name" : "title"}
+                                       placeholder={creating ? "e.g. Launch the new website" : "What needs to happen?"}/>
+                            </div>
+                            <div className="task-edit-field">
+                                <div className="task-edit-label">
+                                    <Label htmlFor={`${creationFormId}-description`}>Description</Label><span>Optional</span>
+                                </div>
+                                <Textarea id={`${creationFormId}-description`} name="description" maxLength={2000}
+                                          placeholder="Add useful context for the team" rows={3}/>
+                            </div>
+                            <TodoDateFields key={creating ? "todo-dates" : "task-dates"}/>
+                            {!creating && <div className="task-edit-field">
+                                <div className="task-edit-label"><span className="task-create-assignees-label">Assignees</span><span>Optional</span></div>
+                                <WorkshopAssignees ids={draftAssignees} members={members} editable disabled={busy} subject="new task"
+                                                   addLabel="Add assignee"
+                                                   onAdd={id => setDraftAssignees(current => [...new Set([...current, id])])}
+                                                   onRemove={id => setDraftAssignees(current => current.filter(value => value !== id))}/>
+                            </div>}
+                            {error && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}
+                        </fieldset>
+                        <footer className="task-edit-footer">
+                            <Button variant="outline" type="button" disabled={busy} onClick={closeCreationDialog}>Cancel</Button>
+                            <Button type="submit" disabled={busy}>
+                                {busy && <LoaderCircle className="animate-spin"/>}
+                                {busy ? "Saving…" : creating ? "Create TODO & open board" : "Add task"}
+                            </Button>
+                        </footer>
                     </form>
                 </DialogContent>
             </Dialog>

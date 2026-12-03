@@ -1,3 +1,5 @@
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
+import {workshopQueryPending} from "@/features/workshop/workshop-query-pending"
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {WorkshopEmptyState} from "@/features/workshop/workshop-empty-state"
 import {getDashboardView, setDashboardView} from "@/features/workshop/dashboard-view"
@@ -521,7 +523,7 @@ function DashboardContent({personal}: {personal: boolean}) {
     const dashboardQuery = personal ? personalQuery : orgQuery
     const savedWidgetGap = dashboardQuery.currentData?.widgetGap ?? defaultWidgetGap
     const widgetGap = isEditing ? draftWidgetGap : savedWidgetGap
-    const dashboardLoading = dashboardQuery.isLoading
+    const dashboardLoading = workshopQueryPending(dashboardQuery)
     const dashboardError = dashboardQuery.error
     const [publishDashboard, {isLoading: orgPublishing}] = usePublishOrganizationDashboardMutation()
     const [savePersonalDashboard, {isLoading: personalSaving}] = useSavePersonalDashboardMutation()
@@ -948,7 +950,7 @@ function DashboardContent({personal}: {personal: boolean}) {
             </div>}
             {publishError && <WorkshopToast variant="error" onDismiss={() => setPublishError("")}>{publishError}</WorkshopToast>}
 
-            {dashboardError && !isEditing ? <WorkshopEmptyState icon={LayoutDashboard} title="Could not load dashboard" description="Try again to load your saved layout." action={<Button onClick={() => void dashboardQuery.refetch()}>Retry</Button>}/> : dashboardLoading && !isEditing ? <div className="workshop-dashboard-loading">Loading dashboard…</div> : (
+            {dashboardError && !isEditing ? <WorkshopEmptyState icon={LayoutDashboard} title="Could not load dashboard" description="Try again to load your saved layout." action={<Button onClick={() => void dashboardQuery.refetch()}>Retry</Button>}/> : dashboardLoading && !isEditing ? <WorkshopSkeleton layout="cards" label="Loading dashboard…"/> : (
                 <div className={cn("workshop-widget-sections", isEditing && visibleWidgets.length === 0 && "dashboard-empty-drop-area", dropTargetId === "insert:0" && visibleWidgets.length === 0 && "is-drop-target")}
                      style={widgetGap !== defaultWidgetGap ? {"--dashboard-widget-gap": `${widgetGap}px`} as CSSProperties : undefined}
                      data-widget-insert={isEditing && visibleWidgets.length === 0 ? 0 : undefined}

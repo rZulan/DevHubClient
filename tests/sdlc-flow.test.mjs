@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {sdlcLinks,sdlcQuality,sdlcRework} from '../src/features/workshop/sdlc-flow.ts'
+import {agileTailJunction,sdlcLinks,sdlcQuality,sdlcRework} from '../src/features/workshop/sdlc-flow.ts'
 import {sdlcModels} from '../src/features/workshop/sdlc-models.ts'
 import {advanceSdlc,setSdlcPhase} from '../src/features/workshop/sdlc-document.ts'
 
@@ -18,7 +18,11 @@ test('Scrum has a direct Done-to-Review path, an optional release branch and a n
     assert(links.some(l=>l.from===4&&l.to===6&&l.kind==='flow'))
     assert(links.some(l=>l.from===4&&l.to===5&&l.kind==='optional'))
     assert(links.some(l=>l.from===5&&l.to===6&&l.kind==='optional'))
-    assert(links.some(l=>l.from===6&&l.to===7&&l.kind==='flow'))
+    const tail=links.find(l=>l.from===6&&l.to===7&&l.kind==='flow')
+    assert(tail)
+    const review=sdlcModels.agile.positions[6], retrospective=sdlcModels.agile.positions[7], turn=agileTailJunction
+    assert.deepEqual(tail.segments,[`M${review.x} ${review.y}L${turn.x} ${turn.y}`,`M${turn.x} ${turn.y}L${retrospective.x} ${retrospective.y}`])
+    for(const {path} of links) assert.match(path,/^M[\d.]+ [\d.]+(?:L[\d.]+ [\d.]+)+$/)
     assert(links.some(l=>l.from===7&&l.to===1&&l.kind==='cycle'))
     assert(links.some(l=>l.from===7&&l.to===0&&l.kind==='feedback'))
     assert(links.some(l=>l.from===4&&l.to===2&&l.kind==='feedback'))

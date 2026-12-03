@@ -1,5 +1,5 @@
 import {type ReactNode} from "react"
-import {Focus, Hand, Keyboard, Minus, MousePointer2, Plus, Shapes} from "lucide-react"
+import {ArrowLeft, Focus, Hand, Minus, MousePointer2, Plus} from "lucide-react"
 
 import {Button} from "@/components/ui/button"
 
@@ -7,46 +7,24 @@ export {ShapeSelector} from "./shape-selector"
 
 type CanvasToolbarProps = {
     children?: ReactNode
-    canEdit: boolean
+    nameInput: ReactNode
     tool: "select" | "hand"
-    shapeMenuOpen: boolean
-    snapping: boolean
+    onBack: () => void
     onSelectTool: () => void
     onHandTool: () => void
-    onToggleShapes: () => void
-    onToggleSnapping: () => void
-    onShowShortcuts: () => void
 }
 
-export function CanvasToolbar({
-                                  children,
-                                  canEdit,
-                                  tool,
-                                  shapeMenuOpen,
-                                  snapping,
-                                  onSelectTool,
-                                  onHandTool,
-                                  onToggleShapes,
-                                  onToggleSnapping,
-                                  onShowShortcuts
-                              }: CanvasToolbarProps) {
-    return <div className="workshop-canvas-toolbar" onPointerDown={(event) => event.stopPropagation()}>
-        <Button aria-label="Select tool"
-                title="Select: drag on the canvas to select multiple shapes; Shift/Ctrl-click to toggle selection"
-                className={tool === "select" ? "active" : ""} onClick={onSelectTool} size="icon" type="button"
-                variant="ghost"><MousePointer2/></Button>
-        <Button aria-label="Hand tool" className={tool === "hand" ? "active" : ""} onClick={onHandTool} size="icon"
-                type="button" variant="ghost"><Hand/></Button>
-        <span/>
-        {canEdit && <Button aria-label="Shapes and text" aria-expanded={shapeMenuOpen} className={shapeMenuOpen ? "active h-8" : "h-8"}
-                            onClick={onToggleShapes} type="button" variant="ghost"><Shapes/> <b>Shapes</b></Button>}
+export function CanvasToolbar({children, nameInput, tool, onBack, onSelectTool, onHandTool}: CanvasToolbarProps) {
+    return <div className="uml-editor-toolbar" role="group" aria-label="Canvas tools">
+        <div className="uml-toolbar-group">
+            <Button type="button" size="icon-sm" variant="ghost" aria-label="Back to UML diagrams" title="Back to UML diagrams" onClick={onBack}><ArrowLeft/></Button>
+            {nameInput}
+            <Button aria-label="Select tool" title="Select tool" aria-pressed={tool === "select"}
+                    onClick={onSelectTool} size="icon-sm" type="button" variant="ghost"><MousePointer2/></Button>
+            <Button aria-label="Hand tool" title="Hand tool" aria-pressed={tool === "hand"} onClick={onHandTool} size="icon-sm"
+                    type="button" variant="ghost"><Hand/></Button>
+        </div>
         {children}
-        {canEdit &&
-            <Button aria-pressed={snapping} title="Snap to shape edges and centers. Hold Alt to bypass while dragging."
-                    onClick={onToggleSnapping} size="sm" type="button"
-                    variant={snapping ? "secondary" : "ghost"}>Snap {snapping ? "on" : "off"}</Button>}
-        <Button aria-label="Show keyboard shortcuts" title="Keyboard shortcuts" onClick={onShowShortcuts} size="icon-sm"
-                type="button" variant="ghost"><Keyboard/></Button>
     </div>
 }
 

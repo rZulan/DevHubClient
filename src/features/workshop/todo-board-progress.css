@@ -1,13 +1,50 @@
-.todo-board-progress { display: grid; gap: 8px; flex-shrink: 0; }
-.workshop-todo-heading:has(+ .todo-board-progress) { margin-bottom: 8px; }
-.todo-board-progress + .workshop-todo-board { margin-top: 12px; }
-.todo-board-progress-caption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; font-size: 11px; color: var(--muted-foreground); }
-.todo-board-progress-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; min-width: 0; }
-.todo-board-progress-legend > span { display: inline-flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
-.todo-board-progress-legend i { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
-.todo-board-progress-legend b { font-weight: 500; font-variant-numeric: tabular-nums; }
-.todo-board-progress-summary { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; margin-left: auto; font-variant-numeric: tabular-nums; }
+.workshop-todo-heading:has(+ .todo-board-progress-track) { margin-bottom: 8px; }
+.todo-board-progress-track + .workshop-todo-board { margin-top: 12px; }
+.todo-board-progress-summary { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; font-size: 11px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .todo-board-progress-summary strong { color: var(--foreground); font-weight: 600; }
-.todo-board-progress-track { display: flex; height: 6px; width: 100%; border-radius: 999px; overflow: hidden; background: var(--muted); }
-.todo-board-progress-track > span { display: block; flex-shrink: 0; height: 100%; transition: width .2s ease; }
-@media (prefers-reduced-motion: reduce) { .todo-board-progress-track > span { transition: none; } }
+.todo-board-progress-track { --todo-progress-expansion: 3px; container-type: inline-size; display: flex; flex-shrink: 0; align-items: center; height: 8px; width: 100%; border-radius: 999px; background: var(--muted); }
+.todo-board-progress-segment { position: relative; flex-shrink: 0; height: calc(100% + 2 * var(--todo-progress-expansion)); cursor: pointer; }
+.todo-board-progress-segment::before { content: ""; position: absolute; inset: var(--todo-progress-expansion) 0; border-radius: inherit; background: var(--todo-progress-color); }
+.todo-board-progress-segment:first-child { border-start-start-radius: inherit; border-end-start-radius: inherit; }
+.todo-board-progress-segment:last-child { border-start-end-radius: inherit; border-end-end-radius: inherit; }
+.todo-board-progress-segment:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.todo-board-progress-label {
+    /* Center the label on its segment while keeping it within the track at either end. */
+    --todo-progress-label-offset: clamp(calc(-1 * var(--todo-progress-center)), -50%, calc(100cqi - var(--todo-progress-center) - 100%));
+    position: absolute;
+    inset-block: var(--todo-progress-expansion);
+    inset-inline-start: 50%;
+    translate: var(--todo-progress-label-offset) 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    inline-size: max-content;
+    min-inline-size: 100%;
+    max-inline-size: 100cqi;
+    padding-inline: 8px;
+    border-radius: inherit;
+    background: var(--todo-progress-color);
+    color: #f8fafc;
+    text-shadow: 0 1px 2px #000, 0 0 3px #000;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    opacity: 0;
+    transform: scaleY(.7);
+    pointer-events: none;
+    transition: inset-block .24s cubic-bezier(.22, 1, .36, 1), transform .24s cubic-bezier(.22, 1, .36, 1), opacity .18s ease;
+}
+.todo-board-progress-label:dir(rtl) { translate: calc(-1 * var(--todo-progress-label-offset)) 0; }
+.todo-board-progress-label > span { overflow: hidden; text-overflow: ellipsis; }
+.todo-board-progress-label strong { font-weight: 700; font-variant-numeric: tabular-nums; }
+.todo-board-progress-segment:hover > .todo-board-progress-label,
+.todo-board-progress-track:not(:has(.todo-board-progress-segment:hover)) .todo-board-progress-segment:focus-visible > .todo-board-progress-label {
+    z-index: 2;
+    inset-block: 0;
+    opacity: 1;
+    transform: scaleY(1);
+}
+@media (prefers-reduced-motion: reduce) { .todo-board-progress-label { transition: none; } }

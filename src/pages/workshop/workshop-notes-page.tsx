@@ -1,3 +1,4 @@
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {WorkshopNoProject, WorkshopEmptyState} from "@/features/workshop/workshop-empty-state"
 import {useEffect, useRef, useState, type FormEvent} from "react"
@@ -107,7 +108,7 @@ function NotesBoard() {
 
     return <div className="workshop-page workshop-notes-page">
         <section className="workshop-page-heading compact">
-            <div><h2>Notes</h2><p className="notes-board-status"><span>{document.notes.length} {document.notes.length === 1 ? "note" : "notes"}</span><span aria-hidden="true">·</span><span role="status">{(status === "loading" || status === "saving") && <LoaderCircle className="animate-spin"/>}{statusText}</span></p></div>
+            <div><h2>Notes</h2>{!editor.initialLoading && <p className="notes-board-status"><span>{document.notes.length} {document.notes.length === 1 ? "note" : "notes"}</span><span aria-hidden="true">·</span><span role="status">{status === "saving" && <LoaderCircle className="animate-spin"/>}{statusText}</span></p>}</div>
             {canWrite && <Button disabled={!canEdit || atLimit} onClick={createNote}><Plus/>Create note</Button>}
         </section>
         {canWrite && resumableDrafts.length > 0 && <section className="notes-drafts" aria-label="Note drafts">
@@ -124,7 +125,7 @@ function NotesBoard() {
             {status === "conflict" ? <Button size="sm" variant="outline" onClick={editor.reload}>Discard draft & reload</Button> : <Button size="sm" variant="outline" onClick={editor.retry}>Retry</Button>}
         </div></WorkshopToast>}
         {atLimit && <p className="notes-board-limit">This board has reached 1,000 notes. Delete a note to make room for a new one.</p>}
-        {status === "loading" ? <div className="notes-board-loading" aria-label="Loading notes">{Array.from({length: 6}, (_, index) => <div key={index} className="animate-pulse"/>)}</div>
+        {editor.initialLoading ? <WorkshopSkeleton layout="cards" label="Loading notes…"/>
             : status !== "load-error" && (document.notes.length ? <div className="workshop-notes-grid">
                 {[...document.notes].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).map(note => <article key={note.id} className="workshop-sticky-note connection-node-anchor" style={noteStyle(note.color)}
                     onPointerEnter={event => {if (event.pointerType === "mouse") beginNoteHover(event.currentTarget)}} onPointerLeave={event => endNoteHover(event.currentTarget)}>

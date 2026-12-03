@@ -3,14 +3,14 @@ import type {SavedToolDocument} from "../tool-documents-api"
 import type {ConnectionAnchor, ConnectionBindings, ConnectionCapability, ConnectionChoice, ConnectionDefinition, ConnectionDraft, ConnectionField, ConnectionNode, ConnectionNodeRef, ConnectionRule, ConnectionScope} from "./connections-api"
 
 export const toolLabels: Record<string, string> = {
-    todo: "TODOs", erd: "ERD", calendar: "Calendar", "bug-reports": "Bug Reports", "ui-editor": "UI/UX Editor",
+    todo: "TODOs", erd: "ERD", calendar: "Calendar", "bug-reports": "Bug Reports",
     sdlc: "SDLC Roadmap", uml: "UML", wiki: "Project Wiki", notes: "Notes",
 }
 
 const toolKinds: Record<string, string> = {
     "todo-board": "todo", "todo-column": "todo", "todo-task": "todo", "erd-table": "erd", "erd-column": "erd",
     "erd-relationship": "erd", "calendar-entry": "calendar", "bug-report": "bug-reports", "bug-category": "bug-reports",
-    "ui-screen": "ui-editor", "ui-layer": "ui-editor", "sdlc-model": "sdlc", "sdlc-phase": "sdlc", "sdlc-cycle": "sdlc",
+    "sdlc-model": "sdlc", "sdlc-phase": "sdlc", "sdlc-cycle": "sdlc",
     "sdlc-release": "sdlc", "uml-diagram": "uml", "uml-element": "uml", "uml-relationship": "uml", "wiki-page": "wiki", "sticky-note": "notes",
 }
 

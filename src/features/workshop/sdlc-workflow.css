@@ -1,10 +1,61 @@
-.sdlc-roadmap-links path.sdlc-link-validation { stroke-dasharray: 5 8; stroke-width: 1; opacity: .25; marker-end: none; }
+.sdlc-universe {
+    --sdlc-hot-core: color-mix(in oklab, var(--sdlc-ink) 52%, var(--foreground));
+    --sdlc-optional-accent: #a4581f;
+    --sdlc-glow-strength: 18%;
+}
+.dark .sdlc-universe {
+    --sdlc-hot-core: #f4fff9;
+    --sdlc-optional-accent: #ffc389;
+    --sdlc-glow-strength: 38%;
+}
+.sdlc-constellation .sdlc-illustration-contour { opacity: .28; }
+.sdlc-roadmap-links > .sdlc-link {
+    fill: none;
+    stroke: var(--sdlc-ink);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+}
+.sdlc-roadmap-links > :is(.sdlc-link-flow, .sdlc-link-optional) { stroke: transparent; stroke-width: 4; }
+.sdlc-roadmap-links path.sdlc-link-validation { stroke-dasharray: 5 8; stroke-width: 1; opacity: .25; }
 .sdlc-roadmap-links path.sdlc-link-validation.selected { opacity: .95; stroke-width: 1.8; }
 .sdlc-roadmap-links path.sdlc-link-feedback, .sdlc-roadmap-links path.sdlc-link-cycle { stroke-dasharray: 3 8; opacity: .35; }
-.sdlc-roadmap-links path.sdlc-link-optional { stroke-dasharray: 7 6; opacity: .4; }
+.sdlc-roadmap-links > path.sdlc-link.upcoming { opacity: .15; }
 .sdlc-roadmap-links .sdlc-link-label { fill: var(--muted-foreground); stroke: var(--background); stroke-width: 5px; paint-order: stroke; font-size: 13px; text-anchor: middle; font-weight: 400; }
 .sdlc-roadmap-links .sdlc-link-label.selected { fill: var(--foreground); }
+.sdlc-link-junction { fill: var(--sdlc-hot-core); stroke: var(--sdlc-ink); filter: drop-shadow(0 0 4px var(--sdlc-ink)); pointer-events: none; }
+.sdlc-link-junction.upcoming { opacity: .28; }
 .sdlc-agile-activity-note { font-size: 14px; fill: var(--muted-foreground); text-anchor: middle; }
-.sdlc-phase-star.optional .sdlc-star-core::after { content: ""; position: absolute; inset: -4px; border: 1px dashed var(--sdlc-ink); border-radius: 50%; opacity: .5; }
+.sdlc-constellation.compact-labels .sdlc-agile-activity-note { display: none; }
+.sdlc-chameleon { stroke-width: 4; }
+.sdlc-constellation .sdlc-chameleon { stroke-width: 1.75; }
+.sdlc-art-agile ~ .sdlc-phase-star .sdlc-star-label-content { text-shadow: 0 0 3px var(--background), 0 0 6px var(--background); }
+.sdlc-art-agile ~ .sdlc-phase-star[data-phase="retrospective"] .sdlc-star-label { top: calc(50% - 30px); }
+.sdlc-phase-star.optional .sdlc-star-core { --sdlc-star-aura: var(--sdlc-optional-accent); }
+.sdlc-phase-star.blocked .sdlc-star-core { --sdlc-star-aura: var(--destructive); }
+.sdlc-constellation .sdlc-star-core::before {
+    content: "";
+    position: absolute;
+    inset: -13px;
+    pointer-events: none;
+    background: radial-gradient(circle, color-mix(in oklab, var(--sdlc-star-aura) var(--sdlc-glow-strength), transparent), transparent 66%);
+}
+.sdlc-star-flare { fill: var(--sdlc-star-aura); opacity: .42; }
+.sdlc-star-rays { fill: var(--sdlc-star-aura); opacity: .68; }
+.sdlc-star-light { fill: color-mix(in oklab, var(--sdlc-hot-core) 65%, var(--sdlc-star-aura)); }
+.sdlc-star-center { fill: var(--sdlc-hot-core); }
+.sdlc-phase-star.optional .sdlc-star-core::after { content: ""; position: absolute; inset: -4px; border: 1px dashed var(--sdlc-optional-accent); border-radius: 50%; opacity: .5; }
 .sdlc-phase-star em { max-width: 175px; }
 .sdlc-phase-inspector > button { white-space: normal; height: auto; min-height: 34px; }
+
+.sdlc-energy-stream {
+    --sdlc-stream-ink: var(--sdlc-ink);
+    --sdlc-stream-core: color-mix(in oklab, var(--sdlc-hot-core) 64%, var(--sdlc-stream-ink));
+    pointer-events: none;
+}
+.sdlc-energy-stream.completed { --sdlc-stream-core: color-mix(in oklab, var(--sdlc-hot-core) 90%, var(--sdlc-stream-ink)); }
+.sdlc-energy-stream.optional { --sdlc-stream-ink: var(--sdlc-optional-accent); opacity: .65; }
+.sdlc-energy-stream.upcoming { opacity: .28; }
+.sdlc-energy-stream.optional.upcoming { opacity: .19; }
+.sdlc-energy-halo { fill: var(--sdlc-stream-ink); opacity: .82; filter: blur(3.2px); }
+.sdlc-energy-body { fill: color-mix(in oklab, var(--sdlc-stream-ink) 79%, var(--sdlc-stream-core)); opacity: .79; filter: blur(.52px); }
+.sdlc-energy-core { fill: var(--sdlc-stream-core); opacity: .92; filter: blur(.26px); }

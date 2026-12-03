@@ -1,3 +1,4 @@
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
 import {useId, type ReactNode} from "react"
 import type {LucideIcon} from "lucide-react"
 import {Link, useOutletContext} from "react-router-dom"
@@ -30,7 +31,8 @@ export function WorkshopEmptyPage(props: EmptyStateProps) {
 }
 
 export function WorkshopNoProject({icon}: {icon: LucideIcon}) {
-    const {organization} = useOutletContext<WorkshopOutletContext>()
+    const {organization, projectsLoading} = useOutletContext<WorkshopOutletContext>()
+    if (projectsLoading) return <WorkshopSkeleton layout="canvas" className="workspace-skeleton" label="Loading projects…"/>
     return <WorkshopEmptyPage icon={icon} title="No project selected"
         description="Select a project from the menu above, or create one to get started."
         action={<Button asChild variant="outline"><Link to={`/workshop/${organization.id}/projects`}>View projects</Link></Button>}/>

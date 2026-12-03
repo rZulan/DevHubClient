@@ -1,3 +1,5 @@
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
+import {workshopQueryPending} from "@/features/workshop/workshop-query-pending"
 import type {ReactNode} from "react"
 import {Link} from "react-router-dom"
 import {Bar, BarChart, LabelList, Pie, PieChart, XAxis, YAxis} from "recharts"
@@ -179,12 +181,14 @@ export function DashboardDataWidget({context, widget, editing, onContentChange}:
     const graph = type.startsWith("graph-")
     const bugs = type === "graph-bugs" || type === "graph-bug-status"
     const schedule = type === "info-schedule"
+    const showScheduledTodos = schedule && project?.todoCalendarEnabled !== false
     const teamScoped = type.startsWith("info-team-")
     const teamList = type === "info-org-teams" || type === "info-team-members"
     const orgTodos = type.startsWith("info-") && !teamList && !schedule
     const needsProject = graph || schedule
     const scope = {organizationId: organization.id, projectId: project?.id ?? ""}
-    const projectTodos = useListTodosQuery(scope, {skip: !persisted || !project || !(graph && !bugs || schedule), refetchOnFocus: true, refetchOnReconnect: true})
+    const projectTodos = useListTodosQuery(scope, {skip: !persisted || !project || !(graph && !bugs || showScheduledTodos),
+        refetchOnMountOrArgChange: showScheduledTodos, refetchOnFocus: true, refetchOnReconnect: true})
     const allTodos = useDashboardOrganizationTodos(context, orgTodos)
     const bugQuery = useListBugReportsQuery({...scope, page: 0, search: "", status: "", categoryId: ""}, {skip: !persisted || !project || !bugs, refetchOnFocus: true, refetchOnReconnect: true})
     const calendar = toolDocumentsApi.useGetToolDocumentQuery({...scope, tool: "calendar"}, {skip: !persisted || !project || !schedule, refetchOnFocus: true})
@@ -193,13 +197,14 @@ export function DashboardDataWidget({context, widget, editing, onContentChange}:
     const title = dashboardWidgetByType.get(type)?.title
     const projectLabel = (id: string) => organization.projects.find(item => item.id === id)?.name ?? ""
     const todoLink = (projectId: string, todo: string, task?: string) => `../todo?${new URLSearchParams({project: projectId, todoProject: projectId, todo, ...(task ? {task} : {})})}`
-    const failure = projectTodos.isError || allTodos.isError || bugQuery.isError || calendar.isError
-    const loading = projectTodos.isLoading || allTodos.isLoading || bugQuery.isLoading || calendar.isLoading
+    const queries = [projectTodos, allTodos, bugQuery, calendar]
+    const failure = queries.some(query => query.isError)
+    const loading = queries.some(workshopQueryPending)
     let subtitle = needsProject ? project?.name : team?.name
     let body: ReactNode
     if (needsProject && !project) body = <p className="dashboard-widget-empty">Select a project.</p>
     else if (failure) body = <p className="dashboard-widget-empty">This widget’s data could not be loaded.</p>
-    else if (loading) body = <p className="dashboard-widget-empty" role="status">Loading…</p>
+    else if (loading) body = <WorkshopSkeleton layout="widget" label={`Loading ${title ?? "widget"}…`}/>
     else if (teamScoped && !team) body = <p className="dashboard-widget-empty">Choose one of your teams in this widget.</p>
     else if (bugs) {
         const {openCount = 0, resolvedCount = 0, statusCounts} = bugQuery.currentData ?? {}
@@ -221,7 +226,7 @@ export function DashboardDataWidget({context, widget, editing, onContentChange}:
         const saved = calendar.currentData?.document
         const doc = validCalendarDocument(saved) ? saved : {timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", events: []}
         const today = calendarToday(doc.timeZone, now)
-        const items = calendarItems(doc, projectTodos.currentData ?? []).filter(item => item.kind !== "todo" && !item.completed)
+        const items = calendarItems(doc, showScheduledTodos ? projectTodos.currentData ?? [] : []).filter(item => item.kind !== "todo" && !item.completed)
         const rows = (values: typeof items): ListRow[] => values.map(item => ({
             id: item.id, name: item.title, detail: `${calendarKindLabels[item.kind]} · ${localDate(item.startDate)}`,
             to: item.todoId ? todoLink(scope.projectId, item.todoId, item.taskId) : `../calendar?${new URLSearchParams({project: scope.projectId})}`,

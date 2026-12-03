@@ -9,7 +9,7 @@ import {UnderConstructionIndicator} from "@/components/under-construction-indica
 import {ConnectionLightning} from "./connections/connection-lightning"
 import "./project-tools-navigation.css"
 
-const constructionTools = new Set<ProjectToolId>(["ui-editor", "sdlc", "bug-reports"])
+const constructionTools = new Set<ProjectToolId>(["sdlc", "bug-reports"])
 
 export function ProjectToolsNavigation({userId, organizationId, projectId, isPersistedOrganization, expanded, onToggle, category}: {
     userId: string; organizationId: string; expanded: boolean; onToggle: () => void;

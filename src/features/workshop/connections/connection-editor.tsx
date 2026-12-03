@@ -1,3 +1,5 @@
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
+import {workshopQueryPending} from "@/features/workshop/workshop-query-pending"
 import {useEffect, useState} from "react"
 import {Link} from "react-router-dom"
 import {ArrowDown, ArrowRight, ArrowUp, ExternalLink, GitBranch, Plus, Search, Trash2, X, Zap} from "lucide-react"
@@ -41,7 +43,7 @@ function NodePicker({scope, nodes, catalog, add}: {scope: ConnectionScope; nodes
             </select>
         </div>
         {isError && <ConnectionLoadError error={error} fallback="Could not load project nodes." retry={() => void refetch()}/>}
-        {!currentData && isFetching && <p className="connection-muted" role="status">Finding nodes…</p>}
+        {workshopQueryPending({currentData, isFetching, isError}) && <WorkshopSkeleton label="Finding nodes…"/>}
         {currentData?.length === 0 && <p className="connection-muted">No matching nodes.</p>}
         {Object.entries(groups).map(([tool, group]) => <div key={tool} className="connection-node-group">
             <h4>{toolLabels[tool] ?? tool}</h4>

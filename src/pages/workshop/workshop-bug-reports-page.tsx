@@ -1,9 +1,11 @@
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
+import {workshopQueryPending} from "@/features/workshop/workshop-query-pending"
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {WorkshopNoProject, WorkshopEmptyState} from "@/features/workshop/workshop-empty-state"
 import {WorkshopSelect} from "@/features/workshop/workshop-select"
 import {useEffect, useState} from "react"
 import {useOutletContext, useSearchParams} from "react-router-dom"
-import {Bug, Check, Circle, Inbox, LoaderCircle, Mail, Paperclip, Plus, RefreshCw, Search, Tags, X} from "lucide-react"
+import {Bug, Check, Circle, Inbox, Mail, Paperclip, Plus, RefreshCw, Search, Tags, X} from "lucide-react"
 import {useAppDispatch, useAppSelector} from "@/app/hooks"
 import {Button} from "@/components/ui/button"
 import {Input} from "@/components/ui/input"
@@ -136,8 +138,8 @@ function BugReportsInbox() {
                     </div>
                 </header>
 
-                {inbox.isLoading || !data && !inbox.error ? (
-                    <p className="bug-loading" role="status"><LoaderCircle className="animate-spin"/>Loading reports…</p>
+                {workshopQueryPending(inbox) ? (
+                    <WorkshopSkeleton label="Loading reports…" className="workspace-skeleton"/>
                 ) : inbox.error ? (
                     <WorkshopEmptyState className="workshop-empty-state-inset" icon={Bug} title="Could not load reports"
                         description={<span role="alert">{bugError(inbox.error)}</span>}

@@ -3,17 +3,58 @@ import {visibleUmlItems} from "../uml-connections"
 import {renderToStaticMarkup} from "react-dom/server"
 import {combinedBounds} from "../canvas-view"
 import type {UmlDiagram} from "../uml-library"
-import {umlElementCompartments} from "../uml-elements"
+import {umlElementCompartments, umlStateDividerGap, umlStateLabel} from "../uml-elements"
+import type {CanvasItem} from "../shape-clipboard"
 import {UmlShapeGeometry} from "./uml-shape-geometry"
 import {UmlConnectionsLayer} from "./uml-connections-layer"
 import type {ExportTaskContext} from "@/features/exports/export-manager"
 
+function renderUmlStateText(item: CanvasItem) {
+    const {title, actions} = umlStateLabel(item)
+    const titleRows = title ? title.split(/\r?\n/) : []
+    const actionRows = actions ? actions.split(/\r?\n/) : []
+    const stroke = item.outlineStyle === "none" ? 0 : item.outlineWidth
+    const inset = Math.max(8, stroke + 4)
+    const lineHeight = item.fontSize * Math.max(1, item.lineHeight)
+    const separation = actions ? 2 * umlStateDividerGap + stroke : 0
+    const textHeight = (titleRows.length + actionRows.length) * lineHeight + separation
+    const alignedTop = item.verticalAlign === "bottom" ? item.height - textHeight - inset
+        : item.verticalAlign === "center" ? (item.height - textHeight) / 2 : inset
+    const titleTop = Math.max(inset, alignedTop)
+    const titleBottom = titleTop + titleRows.length * lineHeight
+    const dividerY = titleBottom + umlStateDividerGap + stroke / 2
+    const textAnchor = item.textAlign === "left" ? "start" : item.textAlign === "right" ? "end" : "middle"
+    const x = item.textAlign === "left" ? inset : item.textAlign === "right" ? item.width - inset : item.width / 2
+    const decoration = [item.underline ? "underline" : "", item.strikethrough ? "line-through" : ""].filter(Boolean).join(" ")
+    const dash = item.outlineStyle === "dashed" ? `${stroke * 4} ${stroke * 3}` : item.outlineStyle === "dotted" ? `${stroke} ${stroke * 2}` : undefined
+
+    function renderRows(rows: string[], top: number, weight: number) {
+        if (!rows.length) return null
+        return <text x={x} y={top + lineHeight / 2} textAnchor={textAnchor} dominantBaseline="central" xmlSpace="preserve"
+            fill={item.textColor === "auto" ? "#f5f5f5" : item.textColor} fontSize={item.fontSize} fontFamily={item.fontFamily}
+            fontWeight={weight} fontStyle={item.italic ? "italic" : undefined} letterSpacing={item.letterSpacing} textDecoration={decoration || undefined}>
+            {rows.map((row, index) => <tspan key={index} x={x} dy={index ? lineHeight : 0}>{row}</tspan>)}
+        </text>
+    }
+
+    return <>
+        {renderRows(titleRows, titleTop, item.umlDetails ? 600 : item.bold ? 700 : 400)}
+        {actions && stroke > 0 && <line x1={stroke / 2} x2={item.width - stroke / 2} y1={dividerY} y2={dividerY}
+            stroke={item.outlineColor} strokeWidth={stroke} strokeDasharray={dash}/>}
+        {renderRows(actionRows, titleBottom + separation, item.bold ? 700 : 400)}
+    </>
+}
+
 export function umlSvg(diagram:UmlDiagram){
     const items=visibleUmlItems(diagram.items),bounds=items.length?combinedBounds(items):{x:0,y:0,width:640,height:400},padding=50,w=bounds.width+padding*2,h=bounds.height+padding*2
     const markup=renderToStaticMarkup(<svg xmlns="http://www.w3.org/2000/svg" width={Math.ceil(w)} height={Math.ceil(h)} viewBox={`${bounds.x-padding} ${bounds.y-padding} ${w} ${h}`}><title>{diagram.name}</title><style>{`.workshop-shape-geometry{overflow:visible}.uml-live-connections{overflow:visible}.uml-connection-hit,.uml-reconnect-handle,.uml-bend-handle{display:none}.uml-connection-line{fill:none}.uml-live-connection text{paint-order:stroke;stroke:#151212;stroke-width:4px;fill:#f5f5f5}.uml-end-label{font-size:12px}`}</style><rect x={bounds.x-padding} y={bounds.y-padding} width={w} height={h} fill="#151212"/>{items.filter(n=>!n.connection).map(item=>{
+        const transform = `translate(${item.x} ${item.y}) rotate(${item.rotation} ${item.width/2} ${item.height/2}) translate(${item.flipHorizontal?item.width:0} ${item.flipVertical?item.height:0}) scale(${item.flipHorizontal?-1:1} ${item.flipVertical?-1:1})`
+        if (item.umlSymbol === "state") return <g key={item.id} transform={transform}>
+            <UmlShapeGeometry item={item}/>{renderUmlStateText(item)}
+        </g>
         const lines=item.umlDetails?umlElementCompartments(item):[item.text],lineHeight=item.fontSize*item.lineHeight
         let top=10
-        return <g key={item.id} transform={`translate(${item.x} ${item.y}) rotate(${item.rotation} ${item.width/2} ${item.height/2}) translate(${item.flipHorizontal?item.width:0} ${item.flipVertical?item.height:0}) scale(${item.flipHorizontal?-1:1} ${item.flipVertical?-1:1})`}><UmlShapeGeometry item={item}/>{lines.map((section,i)=>{const rows=section.split("\n"),sectionY=item.umlDetails?top:item.verticalAlign==="bottom"?item.height-rows.length*lineHeight-8:item.verticalAlign==="center"?(item.height-rows.length*lineHeight)/2:top;top+=item.umlDetails&&i>0?Math.max(28,(item.height-(lines[0].split("\n").length*lineHeight+16))/(lines.length-1)):Math.max(28,rows.length*lineHeight+16);return <g key={i}>{i>0&&<line x1={0} x2={item.width} y1={sectionY-8} y2={sectionY-8} stroke={item.outlineColor} strokeWidth={item.outlineWidth}/>}<text x={item.umlDetails&&i>0||item.textAlign==="left"?10:item.textAlign==="right"?item.width-10:item.width/2} y={sectionY+item.fontSize} textAnchor={item.umlDetails&&i>0||item.textAlign==="left"?"start":item.textAlign==="right"?"end":"middle"} fill={item.textColor==="auto"?"#f5f5f5":item.textColor} fontSize={item.fontSize} fontFamily={item.fontFamily} fontWeight={item.bold||item.umlDetails&&i===0?700:400} fontStyle={item.italic?"italic":undefined} textDecoration={item.underline?"underline":undefined}>{rows.map((line,j)=><tspan key={j} x={item.umlDetails&&i>0||item.textAlign==="left"?10:item.textAlign==="right"?item.width-10:item.width/2} dy={j?lineHeight:0}>{line}</tspan>)}</text></g>})}</g>
+        return <g key={item.id} transform={transform}><UmlShapeGeometry item={item}/>{lines.map((section,i)=>{const rows=section.split("\n"),sectionY=item.umlDetails?top:item.verticalAlign==="bottom"?item.height-rows.length*lineHeight-8:item.verticalAlign==="center"?(item.height-rows.length*lineHeight)/2:top;top+=item.umlDetails&&i>0?Math.max(28,(item.height-(lines[0].split("\n").length*lineHeight+16))/(lines.length-1)):Math.max(28,rows.length*lineHeight+16);return <g key={i}>{i>0&&<line x1={0} x2={item.width} y1={sectionY-8} y2={sectionY-8} stroke={item.outlineColor} strokeWidth={item.outlineWidth}/>}<text x={item.umlDetails&&i>0||item.textAlign==="left"?10:item.textAlign==="right"?item.width-10:item.width/2} y={sectionY+item.fontSize} textAnchor={item.umlDetails&&i>0||item.textAlign==="left"?"start":item.textAlign==="right"?"end":"middle"} fill={item.textColor==="auto"?"#f5f5f5":item.textColor} fontSize={item.fontSize} fontFamily={item.fontFamily} fontWeight={item.bold||item.umlDetails&&i===0?700:400} fontStyle={item.italic?"italic":undefined} textDecoration={item.underline?"underline":undefined}>{rows.map((line,j)=><tspan key={j} x={item.umlDetails&&i>0||item.textAlign==="left"?10:item.textAlign==="right"?item.width-10:item.width/2} dy={j?lineHeight:0}>{line}</tspan>)}</text></g>})}</g>
     })}<UmlConnectionsLayer items={items} selectedIds={[]} canEdit={false} zoom={1} onSelect={()=>{}} onEditLabel={()=>{}} onEndpoint={()=>{}} onBend={()=>{}}/></svg>)
     return markup.replaceAll("var(--background)","#151212").replaceAll("var(--foreground)","#f5f5f5")
 }

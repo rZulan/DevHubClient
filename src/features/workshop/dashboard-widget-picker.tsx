@@ -1,6 +1,7 @@
 import {memo, useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type PointerEvent} from "react"
 import {createPortal} from "react-dom"
-import {ExternalLink, PanelRightClose, PanelRightOpen, Search} from "lucide-react"
+import {ExternalLink, PanelRightOpen, Search} from "lucide-react"
+import {CaretRightIcon} from "@phosphor-icons/react/dist/csr/CaretRight"
 import {Button} from "@/components/ui/button"
 import {Input} from "@/components/ui/input"
 import {colorSchemeAttribute} from "./appearance/color-schemes"
@@ -239,7 +240,7 @@ function PickerContent({newSection, projectName, fits, full, onAdd, onDragOver, 
                         {separateWindow ? <><PanelRightOpen/> Dock</> : <><ExternalLink/> Pop out</>}
                     </Button>
                     {!separateWindow && <Button type="button" size="icon-sm" variant="ghost" aria-label="Collapse widget picker" title="Collapse widget picker" onClick={onCollapse}>
-                        <PanelRightClose/>
+                        <CaretRightIcon aria-hidden="true" className="size-3.5" weight="bold"/>
                     </Button>}
                 </div>
             </div>

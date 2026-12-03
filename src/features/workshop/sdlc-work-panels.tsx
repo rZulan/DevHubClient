@@ -1,7 +1,9 @@
 import {useId, useState} from "react"
 import {ArrowUpRight, CalendarDays, Check, Circle, ExternalLink, Flag, Plus, UserRound, X} from "lucide-react"
 import {Popover} from "radix-ui"
+import {Avatar, AvatarFallback, AvatarImage} from "@/components/ui/avatar"
 import {Button} from "@/components/ui/button"
+import {Checkbox} from "@/components/ui/checkbox"
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/ui/dialog"
 import {Input} from "@/components/ui/input"
 import {Label} from "@/components/ui/label"
@@ -103,8 +105,8 @@ export function SdlcPhasePlan({phase, work, members, canEdit, canManageDeliverab
                 const target = sdlcDeliverableDate(work, item)
                 return <li key={item} className={checked ? "checked" : ""}>
                     <div className="sdlc-deliverable-description">
-                        <label><input type="checkbox" aria-label={`Deliverable: ${item}`} disabled={!canEdit} checked={checked}
-                            onChange={event => toggleDeliverable(item, event.target.checked)}/><span>{item}</span></label>
+                        <label><Checkbox aria-label={`Deliverable: ${item}`} disabled={!canEdit} checked={checked}
+                            onCheckedChange={value => toggleDeliverable(item, value === true)}/><span>{item}</span></label>
                         {target && <time dateTime={target} title="Target date">{sdlcDateLabel(target)}</time>}
                     </div>
                     {canEdit && <SdlcDateControl subject={item} value={target} iconOnly onChange={date => changeDeliverableDate(item, date)}/>}
@@ -131,15 +133,35 @@ export function SdlcOverview({title, phases, work, notes, selected, current, com
     title: string; phases: readonly SdlcPhase[]; work?: SdlcWork; notes: Record<string, string>; selected: number; current: number; completed: boolean
     isDone: (index: number) => boolean; members: WorkshopMember[]; archived: boolean; onSelect: (index: number) => void
 }) {
+    const overviewId = useId()
     const blocked = phases.filter((phase, index) => !isDone(index) && work?.[phase.id]?.blocked).length, overdue = phases.filter((phase, index) => sdlcOverdue(work?.[phase.id], isDone(index))).length
     return <section className="sdlc-overview" aria-label="Roadmap phase overview"><header><div><span>{archived ? "ARCHIVED ROADMAP" : "THE WORK AHEAD"}</span><h2>{title}</h2><p>A clear view of ownership, readiness, and what needs attention.</p></div>{!!(blocked || overdue) && <div className="sdlc-attention-summary">{!!blocked && <span><Flag/>{blocked} blocked</span>}{!!overdue && <span><CalendarDays/>{overdue} overdue</span>}</div>}</header>
         <div className="sdlc-overview-list">{phases.map((phase, index) => {
             const detail = work?.[phase.id], done = isDone(index), state = sdlcPhaseState(phase, detail, done, index === current && !completed), readiness = sdlcReadiness(phase, detail)
-            const assignees = sdlcAssignees(detail).map(id => {
-                const member = members.find(candidate => candidate.id === id)
-                return member?.nickname || member?.name || "Former member"
-            })
-            return <button type="button" className={`sdlc-overview-phase ${selected === index ? "selected" : ""}`} key={phase.id} aria-label={`Inspect ${phase.title}`} aria-pressed={selected === index} onClick={() => onSelect(index)}><span className={`sdlc-overview-number ${state}`}>{done ? <Check/> : phase.ongoing ? "↻" : String(index + 1).padStart(2, "0")}</span><div className="sdlc-overview-phase-main"><div><strong>{phase.title}</strong><span className={`sdlc-phase-badge ${state}`}>{state === "current" ? "In progress" : state[0].toUpperCase() + state.slice(1)}</span></div><p>{phase.description}</p><div className="sdlc-overview-phase-meta"><span><UserRound/>{assignees.join(", ") || "Unassigned"}</span>{detail?.targetDate && <span className={sdlcOverdue(detail, done) ? "overdue" : ""}><CalendarDays/>{sdlcDateLabel(detail.targetDate)}</span>}<span><Circle/>{readiness.done}/{readiness.items.length} deliverables</span>{notes[phase.id] && <span>Notes added</span>}</div></div><ArrowUpRight/></button>
+            const assignees = sdlcAssignees(detail)
+            const metaId = `${overviewId}-${phase.id}-meta`
+            return <button type="button" className={`sdlc-overview-phase ${selected === index ? "selected" : ""}`} key={phase.id}
+                aria-label={`Inspect ${phase.title}`} aria-describedby={metaId} aria-pressed={selected === index} onClick={() => onSelect(index)}>
+                <span className={`sdlc-overview-number ${state}`}>{done ? <Check/> : phase.ongoing ? "↻" : String(index + 1).padStart(2, "0")}</span>
+                <div className="sdlc-overview-phase-main">
+                    <div><strong>{phase.title}</strong><span className={`sdlc-phase-badge ${state}`}>{state === "current" ? "In progress" : state[0].toUpperCase() + state.slice(1)}</span></div>
+                    <p>{phase.description}</p>
+                    <div className="sdlc-overview-phase-meta" id={metaId}>
+                        {assignees.length ? <span className="sdlc-overview-assignees">{assignees.map(id => {
+                            const member = members.find(candidate => candidate.id === id)
+                            const name = member?.nickname || member?.name || "Former member"
+                            return <span className="sdlc-overview-assignee" key={id} title={name}>
+                                <Avatar size="sm" aria-hidden="true"><AvatarImage src={member?.avatarUrl} alt="" draggable={false}/><AvatarFallback>{member?.initials ?? "?"}</AvatarFallback></Avatar>
+                                <span>{name}</span>
+                            </span>
+                        })}</span> : <span><UserRound aria-hidden="true"/>Unassigned</span>}
+                        {detail?.targetDate && <span className={sdlcOverdue(detail, done) ? "overdue" : ""}><CalendarDays aria-hidden="true"/>{sdlcDateLabel(detail.targetDate)}</span>}
+                        <span><Circle aria-hidden="true"/>{readiness.done}/{readiness.items.length} deliverables</span>
+                        {notes[phase.id] && <span>Notes added</span>}
+                    </div>
+                </div>
+                <ArrowUpRight/>
+            </button>
         })}</div>
     </section>
 }

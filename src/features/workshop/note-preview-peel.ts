@@ -101,13 +101,17 @@ export function createNotePeel(source: HTMLElement, settling = false, initialPro
 const hovering = new Map<HTMLElement, NotePeel>()
 
 export function beginNoteHover(source: HTMLElement) {
-    if (source.dataset.notePreviewActive || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    if (source.dataset.notePreviewActive || window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return
     let peel = hovering.get(source)
     if (!peel) {
         peel = createNotePeel(source)
         hovering.set(source, peel)
         source.dataset.noteHoverActive = "true"
     }
+    // Fixed copies must not outlive the source's viewport position, including nested scrolling.
+    window.addEventListener("scroll", clearNoteHovers, true)
+    window.addEventListener("resize", clearNoteHovers)
     peel.moveTo(noteHoverProgress, 90)
 }
 
@@ -119,6 +123,7 @@ export function endNoteHover(source: HTMLElement) {
         hovering.delete(source)
         delete source.dataset.noteHoverActive
         peel.remove()
+        if (!hovering.size) clearNoteHovers()
     }, () => {})
 }
 
@@ -130,6 +135,8 @@ export function claimNoteHover(source: HTMLElement) {
 }
 
 export function clearNoteHovers() {
+    window.removeEventListener("scroll", clearNoteHovers, true)
+    window.removeEventListener("resize", clearNoteHovers)
     for (const [source, peel] of hovering) {
         delete source.dataset.noteHoverActive
         peel.remove()

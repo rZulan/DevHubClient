@@ -1,3 +1,5 @@
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
+import {workshopQueryPending} from "@/features/workshop/workshop-query-pending"
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {useEffect, useRef, useState} from "react"
 import {ExternalLink, LoaderCircle, Plus, RefreshCw, X} from "lucide-react"
@@ -95,17 +97,17 @@ function GitHubPicker({selected, onAdd, disabled}: {selected: GitHubRepository[]
                 {status.data?.connected && <>
                     <div className="github-picker-actions"><Button type="button" variant="outline" disabled={busy} onClick={manageAccess}><ExternalLink/>Manage repository access</Button><Button type="button" variant="ghost" disabled={disabled || authorizing.isLoading} onClick={() => {setError(""); refresh.current()}}><RefreshCw/>Refresh</Button></div>
                     {waiting && <p role="status">Finish on GitHub, then close that window to refresh repository access.</p>}
-                    {installations.isFetching && <p role="status">Loading GitHub accounts…</p>}
-                    {!installations.isFetching && !installations.error && installations.currentData?.length === 0 && <p>Install the GitHub app on your GitHub account or organization using “Manage repository access,” then choose the repositories it can access.</p>}
+                    {workshopQueryPending(installations) && <WorkshopSkeleton layout="widget" label="Loading GitHub accounts…"/>}
+                    {installations.currentData?.length === 0 && <p>Install the GitHub app on your GitHub account or organization using “Manage repository access,” then choose the repositories it can access.</p>}
                     {!!installations.currentData?.length && <>
                         <label className="github-account-select">GitHub account<select aria-label="GitHub repository owner" value={installationId} disabled={busy} onChange={e => {setChosen(Number(e.target.value)); setPage(1); setTerm("")}}>{installations.currentData.map(item => <option key={item.id} value={item.id}>{item.account}</option>)}</select></label>
                         <Input aria-label="Filter repositories on this page" placeholder="Filter repositories on this page…" value={term} onChange={e => setTerm(e.target.value)}/>
                         <div className="github-picker-list" aria-busy={repos.isFetching}>
-                            {repos.isFetching ? <p role="status">Loading repositories…</p> : repos.currentData?.repositories.filter(repo => repo.fullName.toLowerCase().includes(term.toLowerCase())).map(repo => {
+                            {workshopQueryPending(repos) ? <WorkshopSkeleton label="Loading repositories…"/> : repos.currentData?.repositories.filter(repo => repo.fullName.toLowerCase().includes(term.toLowerCase())).map(repo => {
                                 const added = selected.some(item => item.repositoryId === repo.repositoryId)
                                 return <button type="button" key={repo.repositoryId} disabled={busy || added || selected.length >= 10} onClick={() => onAdd(repo)}><Github aria-hidden="true"/><span><strong>{repo.fullName}</strong><small>{repo.private ? "Private" : "Public"} · {repo.defaultBranch || "Empty repository"}</small></span><span>{added ? "Added" : "Add"}</span></button>
                             })}
-                            {!repos.isFetching && !repos.error && repos.currentData?.repositories.filter(repo => repo.fullName.toLowerCase().includes(term.toLowerCase())).length === 0 && <p>{term.trim() ? "No repositories on this page match your search." : page === 1 ? "No repositories are accessible to Zhimera in this GitHub account. Use Manage repository access to approve repository permissions and select your repositories, then refresh." : "No repositories on this page. Go back to the previous page."}</p>}
+                            {repos.currentData?.repositories.filter(repo => repo.fullName.toLowerCase().includes(term.toLowerCase())).length === 0 && <p>{term.trim() ? "No repositories on this page match your search." : page === 1 ? "No repositories are accessible to Zhimera in this GitHub account. Use Manage repository access to approve repository permissions and select your repositories, then refresh." : "No repositories on this page. Go back to the previous page."}</p>}
                         </div>
                         <div className="github-picker-pagination"><Button type="button" variant="outline" disabled={page <= 1 || repos.isFetching} onClick={() => {setPage(value => value - 1); setTerm("")}}>Previous</Button><span>Page {page}</span><Button type="button" variant="outline" disabled={!repos.currentData?.hasMore || repos.isFetching} onClick={() => {setPage(value => value + 1); setTerm("")}}>Next</Button></div>
                     </>}

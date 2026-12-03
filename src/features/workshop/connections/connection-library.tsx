@@ -1,3 +1,4 @@
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
 import {useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState} from "react"
 import {skipToken} from "@reduxjs/toolkit/query"
 import {Link, useNavigate} from "react-router-dom"
@@ -189,7 +190,7 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
     const failedQueries = [list, access, catalog].filter(query => query.isError)
     if (failedQueries.length) return <ConnectionLoadError error={failedQueries[0].error} fallback="Could not load project connections."
         retry={() => {for (const query of failedQueries) void query.refetch()}}/>
-    if (!list.currentData || !catalog.currentData || !access.currentData) return <p className="connection-muted" role="status">Loading connections…</p>
+    if (!list.currentData || !catalog.currentData || !access.currentData) return <WorkshopSkeleton label="Loading connections…" layout={anchor ? "rows" : "split"}/>
 
     const capabilities = catalog.currentData
     const updateDraft = (next: ConnectionDraft) => {setEditing(next); setNotice(""); setProblem(""); setValidation(null)}

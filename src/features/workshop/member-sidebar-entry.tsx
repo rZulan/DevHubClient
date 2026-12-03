@@ -1,6 +1,7 @@
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
-import {type FormEvent, type ReactNode, useState} from "react"
-import {Pencil, ShieldCheck, UserMinus, Users} from "lucide-react"
+import {type FormEvent, type ReactNode, useId, useState} from "react"
+import {Pencil, ShieldCheck, UserMinus, Users, X} from "lucide-react"
+import {Popover} from "radix-ui"
 import {useAppSelector} from "@/app/hooks"
 import {Button} from "@/components/ui/button"
 import {
@@ -19,6 +20,7 @@ import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} fro
 import {Input} from "@/components/ui/input"
 import {Label} from "@/components/ui/label"
 import {getApiErrorMessage} from "@/features/auth/api-error"
+import {DirectoryAvatar, DirectoryPersonDetails} from "./organization-directory-ui"
 import {
     canManageWorkshopMember,
     canManageWorkshopRole,
@@ -33,13 +35,18 @@ import {
     useRemoveOrganizationMemberMutation,
     useRemoveTeamMemberMutation,
 } from "@/services/api"
+import "./member-sidebar-entry.css"
 
-export function MemberSidebarEntry({organization, member, children}: {
-    organization: WorkshopOrganization;
-    member: WorkshopMember;
+export function MemberSidebarEntry({organization, member, teamsStatus, overviewSide = "left", children}: {
+    organization: WorkshopOrganization
+    member: WorkshopMember
+    teamsStatus?: "loading" | "unavailable"
+    overviewSide?: "left" | "bottom"
     children: ReactNode
 }) {
     const currentUserId = useAppSelector(state => state.auth.user?.id)
+    const overviewHeadingId = useId()
+    const [overviewOpen, setOverviewOpen] = useState(false)
     const [nicknameOpen, setNicknameOpen] = useState(false)
     const [kickOpen, setKickOpen] = useState(false)
     const [error, setError] = useState("")
@@ -108,9 +115,8 @@ export function MemberSidebarEntry({organization, member, children}: {
         }
     }
 
-    const trigger = <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
-    return <>
-        {hasActions ? <ContextMenu>{trigger}<ContextMenuContent className="workshop-member-menu" collisionPadding={8}>
+    const trigger = <Popover.Trigger asChild>{children}</Popover.Trigger>
+    const memberMenu = hasActions ? <ContextMenu onOpenChange={open => {if (open) setOverviewOpen(false)}}><ContextMenuTrigger asChild>{trigger}</ContextMenuTrigger><ContextMenuContent className="workshop-member-menu" collisionPadding={8}>
             <ContextMenuLabel className="workshop-member-menu-heading"><strong>{member.name}</strong><small>@{member.username}</small></ContextMenuLabel>
             <ContextMenuSeparator/>
             {canChangeRoles && roles.length > 0 && <ContextMenuSub>
@@ -149,7 +155,28 @@ export function MemberSidebarEntry({organization, member, children}: {
                 setError("");
                 setKickOpen(true)
             }}><UserMinus/> Kick member</ContextMenuItem></>}
-        </ContextMenuContent></ContextMenu> : children}
+    </ContextMenuContent></ContextMenu> : trigger
+
+    return <>
+        <Popover.Root open={overviewOpen} onOpenChange={setOverviewOpen}>
+            {memberMenu}
+            <Popover.Portal>
+                <Popover.Content className="workshop-member-overview directory-profile" aria-labelledby={overviewHeadingId}
+                                 side={overviewSide} align={overviewSide === "left" ? "start" : "end"} sideOffset={8} collisionPadding={8}>
+                    <header>
+                        <DirectoryAvatar member={member}/>
+                        <div>
+                            <h2 id={overviewHeadingId}>{member.name}</h2>
+                            <p>@{member.username}</p>
+                        </div>
+                        <Popover.Close asChild>
+                            <Button aria-label="Close member overview" size="icon-xs" type="button" variant="ghost"><X/></Button>
+                        </Popover.Close>
+                    </header>
+                    <DirectoryPersonDetails member={member} organization={organization} teamsStatus={teamsStatus}/>
+                </Popover.Content>
+            </Popover.Portal>
+        </Popover.Root>
 
         <Dialog open={nicknameOpen} onOpenChange={setNicknameOpen}><DialogContent
             className="workshop-modal sm:max-w-md">

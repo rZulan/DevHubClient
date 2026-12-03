@@ -1,3 +1,5 @@
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
+import {workshopQueryPending} from "@/features/workshop/workshop-query-pending"
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {WorkshopSelect} from "@/features/workshop/workshop-select"
 import {useState, type FormEvent} from "react"
@@ -12,7 +14,7 @@ import {ConnectionLightning} from "./connections/connection-lightning"
 
 export function BugReportDetail({scope, reportId, categories, canManage, onClose}: {scope: BugScope; reportId: string; categories: BugCategory[]; canManage: boolean; onClose: () => void}) {
     const query = useGetBugReportQuery({...scope, reportId}, {refetchOnMountOrArgChange: true})
-    if (query.isLoading || query.currentData?.id !== reportId && !query.error) return <section className="bug-detail"><p className="bug-loading"><LoaderCircle className="animate-spin"/>Loading report…</p></section>
+    if (workshopQueryPending(query)) return <section className="bug-detail"><WorkshopSkeleton label="Loading report…"/></section>
     if (query.error || !query.currentData) return <section className="bug-detail"><WorkshopToast variant="error">{bugError(query.error, "Could not load this report.")}</WorkshopToast><Button variant="outline" onClick={() => void query.refetch()}><RefreshCw/>Retry</Button><Button variant="ghost" onClick={onClose}>Close</Button></section>
     return <DetailEditor key={`${query.currentData.id}:${query.currentData.revision}`} scope={scope} report={query.currentData} categories={categories} canManage={canManage} onClose={onClose} onReload={() => void query.refetch()}/>
 }

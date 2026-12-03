@@ -1,6 +1,6 @@
 import type {CanvasItem} from "../shape-clipboard"
 
-export function UmlShapeGeometry({item}: {item: CanvasItem}) {
+export function UmlShapeGeometry({item, preview}: {item: CanvasItem; preview?: boolean}) {
     const {width: w, height: h, umlSymbol: symbol, outlineColor: color, outlineWidth: stroke} = item
     const l = stroke / 2, r = w - l, b = h - l, x = w / 2, y = h / 2, tip = Math.min(15, w / 5, h / 3)
     const rect = (radius = 0) => <rect x={l} y={l} width={w - stroke} height={h - stroke} rx={radius}/>
@@ -25,7 +25,8 @@ export function UmlShapeGeometry({item}: {item: CanvasItem}) {
         case "decision": geometry = <path d={`M${x} ${l}L${r} ${y}L${x} ${b}L${l} ${y}Z`}/>; break
         case "fork": geometry = <rect x={l} y={h * .3} width={w - stroke} height={h * .4} fill={color}/>; break
         case "lifeline": geometry = <><rect x={l} y={l} width={w - stroke} height={Math.min(64,h * .3)}/><path d={`M${x} ${Math.min(64,h * .3)}V${b}`} strokeDasharray="7 5"/></>; break
-        case "class": case "interface": case "enumeration": case "state": geometry = <>{rect(symbol === "state" ? 12 : 0)}{!item.umlDetails&&<path d={`M${l} ${Math.min(40,h * .3)}H${r}${symbol === "class" ? ` M${l} ${Math.min(84,h * .6)}H${r}` : ""}`}/>}</>; break
+        case "class": case "interface": case "enumeration": geometry = <>{rect()}{!item.umlDetails&&<path d={`M${l} ${Math.min(40,h * .3)}H${r}${symbol === "class" ? ` M${l} ${Math.min(84,h * .6)}H${r}` : ""}`}/>}</>; break
+        case "state": geometry = <>{rect(12)}{preview && <path d={`M${l} ${Math.min(40,h * .3)}H${r}`}/>}</>; break
         case "action": geometry = rect(12); break
         case "fragment": case "boundary": geometry = <>{rect()}{!item.umlDetails&&<path d={`M${l} ${Math.min(40,h * .2)}H${r}`}/>}</>; break
         case "package": geometry = <path d={`M${l} ${h * .2}V${l}H${w * .4}V${h * .2}H${r}V${b}H${l}Z M${l} ${h * .2}H${w * .4}`}/>; break

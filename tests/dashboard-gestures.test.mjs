@@ -36,6 +36,7 @@ function dashboard(saved, options = {}) {
   }
   const mocks = {
     '@/features/workshop/dashboard-widget-catalog': widgetCatalog,
+    '@/features/workshop/workshop-query-pending': require('../src/features/workshop/workshop-query-pending.ts'),
     '@/features/workshop/dashboard-widget-picker': {DashboardWidgetPicker: 'DashboardWidgetPicker', dashboardWidgetDragMime: 'application/x-zevont-dashboard-widget', useDashboardPaletteWindow: () => ({open() {}, refocusAfterDrop() {paletteRefocuses++}})},
     '@/features/workshop/dashboard-widget-appearance': {DashboardWidgetAppearanceControl: 'DashboardWidgetAppearanceControl', dashboardWidgetAppearanceStyle: () => ({}), normalizeDashboardImageFrame: widget => widget},
     '@/features/workshop/dashboard-widget-settings': {dashboardWidgetStarterContent: () => null},

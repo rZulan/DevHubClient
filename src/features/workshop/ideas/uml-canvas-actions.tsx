@@ -1,7 +1,8 @@
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {useRef, useState} from "react"
-import {MoreHorizontal} from "lucide-react"
+import {AlignLeft, ChevronDown, Download, LayoutTemplate} from "lucide-react"
 import {Button} from "@/components/ui/button"
+import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@/components/ui/dropdown-menu"
 import {validUmlLibrary, type UmlDiagram} from "../uml-library"
 import type {CanvasItem} from "../shape-clipboard"
 import {arrangeUmlItems, autoLayoutUml, type UmlArrangement} from "../uml-layout"
@@ -21,7 +22,6 @@ export function UmlCanvasActions({diagram, selectedIds, canEdit, onItems}: {
     canEdit: boolean
     onItems: (items: CanvasItem[]) => void
 }) {
-    const [open,setOpen] = useState(false)
     const [error,setError] = useState("")
     const file = useRef<HTMLInputElement>(null)
     const base = diagram.name.replaceAll(/[^a-zA-Z0-9_-]/g,"-") || "uml"
@@ -41,36 +41,41 @@ export function UmlCanvasActions({diagram, selectedIds, canEdit, onItems}: {
         }
     }
 
-    function action(label:string,run:()=>void|Promise<void>,disabled=false) {
-        return <Button key={label} size="sm" variant="ghost" disabled={disabled} onClick={async()=>{
-            try {
-                setError("")
-                await run()
-                setOpen(false)
-            } catch (e) {
-                setError(e instanceof Error ? e.message : "Action failed")
-            }
-        }}>{label}</Button>
+    async function runAction(action: () => void | Promise<void>) {
+        try {
+            setError("")
+            await action()
+        } catch (failure) {
+            setError(failure instanceof Error ? failure.message : "Action failed")
+        }
     }
 
-    return <div className="uml-canvas-actions">
-        <Button size="icon-sm" variant="ghost" aria-label="Diagram actions" aria-expanded={open} onClick={()=>setOpen(!open)}><MoreHorizontal/></Button>
-        {open && <div className="uml-actions-popover" onKeyDown={event=>{
-            if (event.key === "Escape") {event.stopPropagation();setOpen(false)}
-        }}>
-            <strong>Export</strong>
-            {action("Export SVG",()=>exportImage("svg"))}
-            {action("Export PNG",()=>exportImage("png"),exporting)}
-            {action("Export canvas JSON",()=>downloadUmlFile(`${base}.json`,new Blob([JSON.stringify({version:1,diagram},null,2)],{type:"application/json"})))}
-            {canEdit && <>
-                <strong>Canvas</strong>
-                {action("Import canvas JSON…",()=>file.current?.click())}
-                {action("Auto arrange",()=>onItems(autoLayoutUml(diagram.items,diagram.type==="sequence"||diagram.type==="timing")))}
-                <strong>Align selection</strong>
-                {arrangements.map(([mode,label])=>action(label,()=>onItems(arrangeUmlItems(diagram.items,selectedIds,mode)),selectedIds.length<(mode.startsWith("distribute")?3:2)))}
-            </>}
-            {error && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}
-        </div>}
+    return <>
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button type="button" size="sm" variant="ghost"><Download/>Export<ChevronDown/></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-max min-w-44">
+                <DropdownMenuItem onSelect={() => void runAction(() => exportImage("svg"))}>Export SVG</DropdownMenuItem>
+                <DropdownMenuItem disabled={exporting} onSelect={() => void runAction(() => exportImage("png"))}>Export PNG</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void runAction(() => downloadUmlFile(`${base}.json`, new Blob([JSON.stringify({version:1, diagram}, null, 2)], {type:"application/json"})))}>Export canvas JSON</DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+        {canEdit && <>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild><Button type="button" size="sm" variant="ghost"><LayoutTemplate/>Canvas<ChevronDown/></Button></DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-max min-w-44">
+                    <DropdownMenuItem onSelect={() => file.current?.click()}>Import canvas JSON…</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => void runAction(() => onItems(autoLayoutUml(diagram.items, diagram.type === "sequence" || diagram.type === "timing")))}>Auto arrange</DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild><Button type="button" size="sm" variant="ghost"><AlignLeft/>Align<ChevronDown/></Button></DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-max min-w-44">
+                    {arrangements.map(([mode, label]) => <DropdownMenuItem key={mode} disabled={selectedIds.length < (mode.startsWith("distribute") ? 3 : 2)}
+                        onSelect={() => void runAction(() => onItems(arrangeUmlItems(diagram.items, selectedIds, mode)))}>{label}</DropdownMenuItem>)}
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </>}
+        {error && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}
         <input hidden type="file" ref={file} accept=".json,application/json" onChange={async event=>{
             const selected=event.target.files?.[0]
             event.target.value=""
@@ -83,9 +88,8 @@ export function UmlCanvasActions({diagram, selectedIds, canEdit, onItems}: {
                 onItems(parsed.diagram.items)
                 setError("")
             } catch (e) {
-                setOpen(true)
                 setError(e instanceof Error ? e.message : "Could not import canvas")
             }
         }}/>
-    </div>
+    </>
 }

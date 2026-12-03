@@ -1,7 +1,8 @@
 import {sdlcModels, type SdlcModel, type SdlcPhase} from "./sdlc-models.ts"
 import {waterfallFeedbackConnection} from "./sdlc-waterfall-geometry.ts"
 
-export type SdlcLink = {from: number; to: number; kind: "flow" | "feedback" | "validation" | "optional" | "cycle"; path: string; label?: string; labelX?: number; labelY?: number}
+export type SdlcLink = {from: number; to: number; kind: "flow" | "feedback" | "validation" | "optional" | "cycle"; path: string; segments?: readonly string[]; label?: string; labelX?: number; labelY?: number}
+export const agileTailJunction = {x: 382, y: 538}
 
 /** Sequence arrows, test-basis links and optional branches have different meanings. */
 export function sdlcLinks(model: SdlcModel): SdlcLink[] {
@@ -21,14 +22,25 @@ export function sdlcLinks(model: SdlcModel): SdlcLink[] {
             return link(from, to, "validation", undefined, ["Acceptance test basis", "System test basis", "Integration test basis", "Component test basis"][from], 500, positions[from].y - 12)
         }),
     ]
-    if (model === "agile") return [
-        link(0, 1), link(1, 2), link(2, 3), link(3, 4), link(4, 6), link(6, 7),
-        link(4, 2, "feedback", "M565 635Q470 355 715 320", "Adapt & retest", 560, 435),
-        link(4, 5, "optional", "M565 635Q710 590 820 700", "Release when Done", 755, 620),
-        link(5, 6, "optional", "M820 700C810 840 410 840 330 690"),
-        link(7, 0, "feedback", "M205 460Q100 250 250 140"),
-        link(7, 1, "cycle", "M205 460C45 80 385 25 500 170", "Next Sprint", 295, 88),
-    ]
+    if (model === "agile") {
+        const review = positions[6], retrospective = positions[7], turn = agileTailJunction
+        const toTurn = `M${review.x} ${review.y}L${turn.x} ${turn.y}`
+        const toTip = `L${retrospective.x} ${retrospective.y}`
+        return [
+            link(0, 1, "feedback"),
+            link(1, 2),
+            link(2, 3),
+            link(3, 4),
+            link(4, 6),
+            // Keep the corner sharp by drawing each side of the visual junction separately.
+            {...link(6, 7, "flow", toTurn + toTip), segments: [toTurn, `M${turn.x} ${turn.y}${toTip}`]},
+            link(4, 5, "optional"),
+            link(5, 6, "optional"),
+            link(4, 2, "feedback"),
+            link(7, 0, "feedback"),
+            link(7, 1, "cycle"),
+        ]
+    }
     return [] // Iterative uses its world-space 3D helix, followed by the release decision.
 }
 

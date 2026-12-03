@@ -12,7 +12,7 @@ createRoot(document.getElementById("root")!).render(<Provider store={store}><Mem
         <h1>Workshop usage</h1>
         <WorkshopStorageNotice organizationId={organizationId} persisted/>
         <WorkshopCanvasNotice tool="ideas" document={Array(1000).fill(null)}/>
-        <WorkshopCanvasNotice tool="ui-editor" document={{layers: Array(2000).fill(null)}}/>
+        <WorkshopCanvasNotice tool="uml" document={{diagrams: [{items: Array(2000).fill(null)}]}}/>
         <WorkshopCanvasNotice tool="ideas" document={Array(3000).fill(null)}/>
         <p role="alert">Saving resumes in 12s. Your draft is kept locally and remains editable.</p>
     </main>

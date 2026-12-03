@@ -1,8 +1,9 @@
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {WorkshopNoProject, WorkshopEmptyPage, WorkshopEmptyState} from "@/features/workshop/workshop-empty-state"
 import {useCallback, useEffect, useId, useRef, useState, type FormEvent} from "react"
 import {Link, useLocation, useNavigate, useOutletContext, useSearchParams} from "react-router-dom"
-import {Bold, BookOpen, Check, ChevronDown, Code, Download, Ellipsis, Eye, FileText, Heading, History, Home, Image as ImageIcon, Italic, Link2, LoaderCircle, Pencil, Plus, Trash2} from "lucide-react"
+import {Bold, BookOpen, Check, ChevronDown, Code, Download, Ellipsis, Eye, FileText, Heading, History, Home, Image as ImageIcon, Italic, Link2, Pencil, Plus, Trash2} from "lucide-react"
 import {CaretLeftIcon} from "@phosphor-icons/react/dist/csr/CaretLeft"
 import {CaretRightIcon} from "@phosphor-icons/react/dist/csr/CaretRight"
 import {useAppSelector} from "@/app/hooks"
@@ -210,7 +211,7 @@ function ProjectWiki() {
     return <div className="workshop-page wiki-page">
         {editor.error && <WorkshopToast variant="error"><p>{editor.error.replaceAll("your draft", "your changes").replaceAll("A recovered draft conflicts", "Recovered pending saves conflict")}</p><div className="wiki-actions"><Button variant="outline" size="sm" onClick={() => downloadFile(JSON.stringify(document, null, 2), "wiki-recovery.json", "application/json")}>Download recovery copy</Button>{status === "conflict" ? <Button variant="outline" size="sm" onClick={editor.reload}>Discard pending saves & reload</Button> : <Button variant="outline" size="sm" onClick={editor.retry}>Retry</Button>}</div></WorkshopToast>}
         {formError && !editing && <WorkshopToast variant="error" onDismiss={() => setFormError("")}>{formError}</WorkshopToast>}
-        {status === "loading" ? <div className="wiki-loading" role="status"><LoaderCircle className="animate-spin"/>Loading project pages…</div> : status !== "load-error" && <div className={`wiki-workspace${sidebarOpen ? "" : " wiki-sidebar-collapsed"}`}>
+        {editor.initialLoading ? <WorkshopSkeleton layout="split" label="Loading project pages…"/> : status !== "load-error" && <div className={`wiki-workspace${sidebarOpen ? "" : " wiki-sidebar-collapsed"}`}>
             <aside id={sidebarId} className="wiki-sidebar" aria-label="Wiki pages" hidden={!sidebarOpen}>
                 <div className="wiki-sidebar-title"><BookOpen/><strong>{project.name} Wiki</strong></div>
                 {canManage && <Button className="wiki-new-page" variant="outline" size="sm" disabled={!canEdit || document.pages.length >= wikiLimits.pages || !!pageForm} onClick={() => startEditing(undefined, document.pages.length ? "" : "Home")}><Plus/>New page</Button>}

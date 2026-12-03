@@ -1,6 +1,7 @@
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {type CSSProperties, useState} from "react"
-import {ChevronDown, Layers, LoaderCircle, Users} from "lucide-react"
+import {ChevronDown, Layers, Users} from "lucide-react"
 import {useOutletContext} from "react-router-dom"
 import {Button} from "@/components/ui/button"
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select"
@@ -45,7 +46,7 @@ export function WorkshopOrgChartPage() {
         </div>
         {directoryData.isError && <WorkshopToast variant="error">Some organization data could not be refreshed. <Button variant="outline" size="sm" onClick={directoryData.retry}>Try again</Button></WorkshopToast>}
         <section className="directory-chart" aria-label={view === "roles" ? "Role hierarchy" : "Team structure"}>
-            {directoryData.isLoading ? <div className="directory-loading" role="status"><LoaderCircle className="animate-spin"/> Loading organization…</div> : <>
+            {directoryData.isLoading ? <WorkshopSkeleton layout="cards" label="Loading organization…"/> : <>
                 <div className="directory-chart-root"><WorkspaceAvatar name={organization.name} avatarUrl={organization.avatarUrl} kind="organization"/><div><small>Organization</small><h3>{organization.name}</h3><p>{organization.members.length} people <i/> {stats.teams} teams</p></div></div>
                 {groups.length ? <div className="directory-chart-branches">{groups.map((group, index) => {
                     const isCollapsed = collapsed.has(group.id)

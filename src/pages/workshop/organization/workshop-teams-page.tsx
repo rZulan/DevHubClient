@@ -1,3 +1,4 @@
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {type CSSProperties, type FormEvent, useId, useState} from "react"
 import {ArrowRight, Check, Crown, FolderKanban, LoaderCircle, Pencil, Plus, Trash2, Users} from "lucide-react"
@@ -15,7 +16,7 @@ import {getApiErrorMessage} from "@/features/auth/api-error"
 import {CreateTeamDialog} from "@/features/workshop/create-team-dialog"
 import {DeleteConfirmationField} from "@/features/workshop/delete-confirmation-field"
 import {directoryMemberMatches, directoryTeamMembers} from "@/features/workshop/organization-directory"
-import {DirectoryAvatar, DirectoryEmpty, DirectoryHeading, DirectoryPerson, DirectoryPersonDialog, DirectorySearch, DirectorySummary} from "@/features/workshop/organization-directory-ui"
+import {DirectoryAvatar, DirectoryEmpty, DirectoryHeading, DirectoryPerson, DirectoryPersonDialog, DirectorySearch} from "@/features/workshop/organization-directory-ui"
 import {hasWorkshopPermission} from "@/features/workshop/workshop-access"
 import {useOrganizationDirectoryData} from "@/features/workshop/use-organization-directory-data"
 import type {WorkshopMember, WorkshopOrganization, WorkshopTeam} from "@/features/workshop/workshop-types"
@@ -48,7 +49,6 @@ export function WorkshopTeamsPage() {
 
     return <div className="workshop-page organization-directory">
         <DirectoryHeading organization={organization}>{canManage && <Button onClick={() => setIsCreating(true)}><Plus/> Create team</Button>}</DirectoryHeading>
-        <DirectorySummary organization={organization}/>
         <div className="directory-toolbar">
             <div className="directory-segment directory-team-filter" aria-label="Filter teams">
                 <button type="button" aria-pressed={scope === "all"} onClick={() => setScope("all")}>All teams <span>{organization.teams.length}</span></button>
@@ -57,9 +57,8 @@ export function WorkshopTeamsPage() {
             <DirectorySearch label="Search teams" placeholder="Search teams or people…" value={query} onChange={setQuery}/>
             <Select value={sort} onValueChange={setSort}><SelectTrigger aria-label="Sort teams"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="name">Name A–Z</SelectItem><SelectItem value="members">Most members</SelectItem></SelectContent></Select>
         </div>
-        <div className="directory-section-caption"><h3>Team directory</h3><span role="status">{filteredTeams.length} of {organization.teams.length} teams</span></div>
         {directoryData.isError && <WorkshopToast variant="error">Some team or member data could not be refreshed. <Button variant="outline" size="sm" onClick={directoryData.retry}>Try again</Button></WorkshopToast>}
-        {directoryData.isLoading ? <div className="directory-loading" role="status"><LoaderCircle className="animate-spin"/> Loading teams…</div> : filteredTeams.length ? <div className="directory-team-grid">
+        {directoryData.isLoading ? <WorkshopSkeleton layout="cards" label="Loading teams…" className="inline-skeleton"/> : filteredTeams.length ? <div className="directory-team-grid">
             {filteredTeams.map(team => {
                 const roster = directoryTeamMembers(organization, team)
                 const leader = roster.find(member => member.id === team.leaderId)
@@ -70,7 +69,7 @@ export function WorkshopTeamsPage() {
                     </header>
                     <div className="directory-team-intro"><h3><button type="button" onClick={() => setViewingId(team.id)}>{team.name}</button></h3><p>{team.description || "This team hasn’t added a description yet."}</p></div>
                     <div className="directory-team-owner"><DirectoryAvatar member={leader}/><div><small><Crown/> Team leader</small><strong>{leader?.name ?? "Leader unavailable"}</strong></div></div>
-                    <div className="directory-team-projects"><FolderKanban/><span>{projects.length} {projects.length === 1 ? "project" : "projects"}</span><small title={projects.map(project => project.name).join(", ")}>{projects.length ? projects.map(project => project.name).join(", ") : "Ready for something new"}</small></div>
+                    <div className="directory-team-projects"><span>{projects.length} {projects.length === 1 ? "project" : "projects"}</span><small title={projects.map(project => project.name).join(", ")}>{projects.length ? projects.map(project => project.name).join(", ") : "Ready for something new"}</small></div>
                     <footer><AvatarGroup>{roster.slice(0, 4).map(member => <DirectoryAvatar member={member} small key={member.id}/>)}{roster.length > 4 && <AvatarGroupCount>+{roster.length - 4}</AvatarGroupCount>}</AvatarGroup><button className="directory-text-link" onClick={() => setViewingId(team.id)} type="button">View team <ArrowRight/></button></footer>
                 </article>
             })}

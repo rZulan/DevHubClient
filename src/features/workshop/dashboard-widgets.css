@@ -131,6 +131,8 @@
 }
 .dashboard-text-frame { --dashboard-text-inset: 1.05rem; display: flex; flex-direction: column; justify-content: safe center; gap: .3rem; text-align: center; padding: .7rem var(--dashboard-text-inset); overflow-y: auto; }
 .dashboard-text-frame[data-rows="3"] { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); align-items: center; }
+.dashboard-text-frame[data-rows="3"] > :first-child { align-self: end; }
+.dashboard-text-frame[data-rows="3"] > :last-child { align-self: start; }
 .dashboard-text-frame[data-rows="3"] > p { max-height: 100%; overflow: auto; }
 .dashboard-text-frame > p, .dashboard-image-caption { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .dashboard-text-frame > p { line-height: 1.25; }

@@ -2,15 +2,15 @@
 .sdlc-universe[data-model="iterative"] { overflow-y: auto; overscroll-behavior: contain; }
 .dark .tornado-view { --tornado-lightness: 69%; }
 .tornado-scene { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
-.tornado-guides { fill: none; stroke: var(--foreground); stroke-width: .8; opacity: .1; pointer-events: none; }
+.tornado-guides { fill: none; stroke: var(--foreground); stroke-width: .8; opacity: .07; pointer-events: none; }
 .tornado-segment { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; pointer-events: none; }
+.tornado-segment.selected-layer[data-kind="iteration-flow"] { stroke: transparent; }
 .tornado-phase { cursor: pointer; outline: none; }
 .tornado-hit-target { fill: transparent; stroke: none; }
-.tornado-star-glow { --sdlc-glow-low: .38; --sdlc-glow-high: .7; fill: currentColor; animation: tornado-star-pulse 2.4s ease-in-out infinite alternate; pointer-events: none; }
+.tornado-star-glow { --sdlc-star-aura: currentColor; --sdlc-glow-low: .55; --sdlc-glow-high: .83; animation: tornado-star-pulse 2.4s ease-in-out infinite alternate; pointer-events: none; }
 .tornado-star-glow.alternate { animation-delay: -2.4s; }
 .tornado-phase.completed .tornado-star-glow { --sdlc-glow-low: .6; --sdlc-glow-high: .95; }
 .tornado-phase.current .tornado-star-glow, .tornado-phase.selected .tornado-star-glow { --sdlc-glow-low: .75; --sdlc-glow-high: 1; }
-.tornado-star-glow use { fill: color-mix(in oklab, currentColor 55%, var(--foreground)); }
 .tornado-selected-ring { fill: none; stroke: currentColor; stroke-width: 1; opacity: .75; pointer-events: none; }
 .tornado-phase:focus-visible .tornado-hit-target { stroke: var(--foreground); stroke-width: 1; stroke-dasharray: 2 4; }
 .tornado-labels { pointer-events: none; }

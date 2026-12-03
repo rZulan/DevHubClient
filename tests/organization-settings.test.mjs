@@ -7,7 +7,7 @@ import {organizationProfileDraft, syncOrganizationProfileDraft} from '../src/fea
 
 const model = permissions => ({members:[{id:'owner',isOwner:true,roleId:'owner'},{id:'actor',roleId:'manager'},{id:'target',roleId:'member'}],roles:[{id:'owner',order:0,permissions:[]},{id:'manager',order:1,permissions},{id:'member',order:1000,permissions:[]}],teams:[]})
 test('individual tool grants stay isolated and never grant project visibility or administration', () => {
-    for (const permission of ['Edit ERD','Edit UI designs','Manage notes','Manage roadmap','Manage dashboard']) {
+    for (const permission of ['Edit ERD','Manage notes','Manage roadmap','Manage dashboard']) {
         const org = model([permission])
         assert.ok(hasWorkshopPermission(org,'actor',permission))
         for (const other of availablePermissions.filter(other => other !== permission)) assert.equal(hasWorkshopPermission(org,'actor',other),false,`${permission} must not imply ${other}`)
@@ -16,13 +16,13 @@ test('individual tool grants stay isolated and never grant project visibility or
     assert.ok(hasWorkshopPermission(model([]),'owner','Manage roadmap'))
 })
 test('legacy and broader grants retain existing access without granting unrelated tools', () => {
-    for (const tool of ['Edit ERD','Edit UI designs','Manage notes']) assert.ok(grantsWorkshopPermission(['Edit ideation'],tool))
+    for (const tool of ['Edit ERD','Manage notes']) assert.ok(grantsWorkshopPermission(['Edit ideation'],tool))
     assert.ok(grantsWorkshopPermission(['Manage projects'],'Manage roadmap'))
     assert.ok(grantsWorkshopPermission(['Manage organization'],'Manage dashboard'))
     assert.ok(grantsWorkshopPermission(['Manage invites'],'Create invites'))
     assert.equal(grantsWorkshopPermission(['Create invites'],'Manage invites'),false)
     assert.equal(grantsWorkshopPermission(['Edit ideation'],'Manage roadmap'),false)
-    assert.equal(grantsWorkshopPermission(['Manage projects'],'Edit UI designs'),false)
+    assert.equal(grantsWorkshopPermission(['Manage projects'],'Edit ERD'),false)
     for (const permission of availablePermissions) assert.ok(grantsWorkshopPermission(['Administrator'],permission))
 })
 test('member removal and role assignments require their own permissions and respect hierarchy', () => {

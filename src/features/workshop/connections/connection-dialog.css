@@ -155,7 +155,6 @@
 .connection-graph [data-tool="erd"]:not([data-tone]) {--vertex: light-dark(#356ba5, #8ec7ff)}
 .connection-graph [data-tool="calendar"]:not([data-tone]) {--vertex: light-dark(#a46b1a, #f2c478)}
 .connection-graph [data-tool="bug-reports"]:not([data-tone]) {--vertex: light-dark(#b34963, #f08fa8)}
-.connection-graph [data-tool="ui-editor"]:not([data-tone]) {--vertex: light-dark(#9f53b3, #dfa1fa)}
 .connection-graph [data-tool="sdlc"]:not([data-tone]) {--vertex: light-dark(#3c829b, #81d6e4)}
 .connection-graph [data-tool="uml"]:not([data-tone]) {--vertex: light-dark(#5466bd, #9aaeff)}
 

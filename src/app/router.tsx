@@ -141,12 +141,6 @@ export const router = createBrowserRouter([
                                         }),
                                     },
                                     {
-                                        path: "ui-editor",
-                                        lazy: async () => ({
-                                            Component: (await import("@/pages/workshop/workshop-ui-editor-page")).WorkshopUiEditorPage,
-                                        }),
-                                    },
-                                    {
                                         path: "notes",
                                         lazy: async () => ({
                                             Component: (await import("@/pages/workshop/workshop-notes-page")).WorkshopNotesPage,

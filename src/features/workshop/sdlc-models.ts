@@ -56,7 +56,16 @@ export const sdlcModels: Record<SdlcModel, SdlcDefinition> = {
             {id: "review", title: "Sprint Review", description: "Inspect the Sprint outcome with stakeholders and adapt the Product Backlog toward the Product Goal.", deliverables: "Stakeholder feedback, adapted Product Backlog", quality: "Collaborate on what to do next. This working session is separate from the team's Retrospective.", exit: "Continue to Retrospective"},
             {id: "retrospective", title: "Retrospective", description: "Inspect how the team worked and plan improvements to quality and effectiveness. Then begin the next Sprint.", deliverables: "Team improvements, next Sprint adaptations", quality: "Discuss people, interactions, processes, tools and the Definition of Done. Carry useful improvements into the next Sprint.", exit: "Complete Sprint"},
         ],
-        positions: [{x: 250, y: 140, label: "left"}, {x: 500, y: 170, label: "above"}, {x: 715, y: 320, label: "right"}, {x: 755, y: 475, label: "right"}, {x: 565, y: 635, label: "below"}, {x: 820, y: 700, label: "below"}, {x: 330, y: 690, label: "left"}, {x: 205, y: 460, label: "left"}],
+        positions: [
+            {x: 113, y: 711, label: "below"},
+            {x: 257, y: 504, label: "above"},
+            {x: 472, y: 329, label: "above"},
+            {x: 656, y: 353, label: "above"},
+            {x: 265, y: 584, label: "below"},
+            {x: 663, y: 434, label: "below"},
+            {x: 408, y: 609, label: "right"},
+            {x: 353.85, y: 574.4, label: "left"},
+        ],
     },
     iterative: {
         title: "Iterative", color: "#b49ae8", cycle: "Iteration", summary: "Build and evaluate a working version each iteration. Use feedback to repeat or proceed to deployment and maintenance.", guidance: "Each tornado layer represents planning, analysis, design, implementation, testing and evaluation of a working version. Review and test throughout each iteration, including regression testing. After evaluation, repeat with feedback or take the release path. Later operational feedback can justify another iteration; starting one is an explicit choice.", sources: [testingSource, lifecycleSource, {title: "IBM · Iterative development", url: "https://www.ibm.com/docs/en/engineering-lifecycle-management-suite/workflow-management/7.1.0?topic=scenarios-iterative-development"}],

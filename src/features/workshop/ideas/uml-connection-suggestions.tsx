@@ -34,7 +34,7 @@ export function UmlConnectionSuggestions({anchor,viewport,umlType,onChoose,onClo
         <label className="uml-suggestions-search"><Search/><input aria-label="Search suggested shapes" placeholder="Search shapes…" value={query} onChange={event=>setQuery(event.target.value)}/></label>
         <div className="uml-suggestions-grid">
             {matches.map(preset=><Button key={preset.id} type="button" variant="ghost" className="uml-suggestion" aria-label={`Add connected ${preset.label.toLowerCase()}`} title={preset.label} onClick={()=>{const failure=onChoose(preset.id);if(failure)setError(failure)}}>
-                <span className="uml-suggestion-preview"><ShapeGeometry item={normalizeCanvasItem({kind:preset.kind,umlSymbol:preset.changes?.umlSymbol,width:40,height:28,outlineWidth:1.5,outlineColor:"currentColor",outlineStyle:preset.changes?.outlineStyle??"solid",appearance:"outlined"})}/></span>
+                <span className="uml-suggestion-preview"><ShapeGeometry preview item={normalizeCanvasItem({kind:preset.kind,umlSymbol:preset.changes?.umlSymbol,width:40,height:28,outlineWidth:1.5,outlineColor:"currentColor",outlineStyle:preset.changes?.outlineStyle??"solid",appearance:"outlined"})}/></span>
                 <small>{preset.label}</small>
             </Button>)}
             {!matches.length&&<p>No matching shapes.</p>}

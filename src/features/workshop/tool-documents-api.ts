@@ -4,7 +4,7 @@ import type {DocumentTool, ToolDocumentMap} from "./tool-documents"
 
 export type ToolKey = {organizationId: string; projectId: string; tool: DocumentTool}
 export type SavedToolDocument = {revision: number; document: ToolDocumentMap[DocumentTool] | null}
-export type SdlcSetup = {model: SdlcModel; connectToTodo: boolean}
+export type SdlcSetup = {model: SdlcModel; connectToTodo: boolean; deliverables?: Record<string, string[]>}
 export const toolDocumentStorageKey = ({organizationId, projectId, tool}: ToolKey, userId: string) =>
     `devhub.tool-document:${userId}:${organizationId}:${projectId}:${tool}`
 type ProjectScope = Omit<ToolKey, "tool">
@@ -20,6 +20,11 @@ export const toolDocumentsApi = api.enhanceEndpoints({addTagTypes: ["SdlcRoadmap
         query: ({organizationId, projectId, tool, ...body}) => ({
             url: toolPath({organizationId, projectId, tool}), method: "PUT", body,
         }),
+        async onQueryStarted({organizationId, projectId, tool}, {dispatch, queryFulfilled}) {
+            const saved = await queryFulfilled.then(({data}) => data, () => undefined)
+            if (saved) dispatch(toolDocumentsApi.util.updateQueryData("getToolDocument", {organizationId, projectId, tool},
+                cached => saved.revision >= cached.revision ? saved : cached))
+        },
         invalidatesTags: (saved, _error, key) => saved && key.tool === "sdlc" ? [roadmapTag(key)] : [],
     }),
     initializeSdlc: builder.mutation<SavedToolDocument, ProjectScope & SdlcSetup & {revision: number}>({

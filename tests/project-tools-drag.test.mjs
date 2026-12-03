@@ -77,7 +77,7 @@ test('the highlighted row previews its destination from top to bottom without ch
     const original = n.order(), bottomPointer = 100 + original.length * 45
     n.start('todo',121)
     assert.equal(n.target(),undefined)
-    for (const [pointerY, slot] of [[160,0],[200,1],[250,2],[330,4],[375,5],[bottomPointer,5],[100,0]]) {
+    for (const [pointerY, slot] of [[160,0],[200,1],[250,2],[285,3],[bottomPointer,original.length - 1],[100,0]]) {
         const expected = original.slice(1).toSpliced(slot, 0, 'todo')
         n.move(pointerY)
         assert.equal(n.target().props['data-tool-id'],'todo')
@@ -110,7 +110,7 @@ test('leaving the list restores the original order and reentering resumes the pr
 
 test('dropping reads the final pointer position, and cancelled gestures clear the preview without saving', () => {
     const n = navigation()
-    n.start('sdlc',301); n.move(250); n.drop(100)
+    n.start('sdlc',256); n.move(250); n.drop(100)
     assert.equal(n.order()[0],'sdlc')
     for (const cancel of ['cancel','lostCapture']) {
         const current = navigation(), original = current.order()

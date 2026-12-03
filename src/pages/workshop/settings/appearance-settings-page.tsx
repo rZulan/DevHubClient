@@ -1,3 +1,4 @@
+import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {useState} from "react"
 import {Check, Copy, EyeOff, LoaderCircle, MoreHorizontal, Pencil, Plus, Trash2} from "lucide-react"
@@ -35,8 +36,7 @@ export function AppearanceSettingsPage() {
     const {organization, isPersistedOrganization, previewColorScheme} = useOutletContext<WorkshopOutletContext>()
     const mode = useResolvedColorMode()
     const {
-        data: appearance,
-        isLoading,
+        currentData: appearance,
         isError
     } = useGetOrganizationAppearanceQuery(organization.id, {skip: !isPersistedOrganization})
     const [setActive] = useSetActiveColorSchemeMutation()
@@ -58,15 +58,14 @@ export function AppearanceSettingsPage() {
         )
     }
 
-    if (isLoading || !appearance) {
+    if (!appearance) {
         return (
             <div className="workshop-settings-page">
                 <header className="workshop-settings-heading"><h2>Appearance</h2></header>
                 {isError
                     ? <WorkshopToast variant="error">Your color schemes could not be loaded. Check that the API is
                         running and try again.</WorkshopToast>
-                    : <div className="workshop-loading"><LoaderCircle className="animate-spin"/> Loading color schemes…
-                    </div>}
+                    : <WorkshopSkeleton layout="cards" label="Loading color schemes…"/>}
             </div>
         )
     }

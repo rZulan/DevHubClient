@@ -29,10 +29,14 @@ test('the directory opens first, names are required, and a preferred type is opt
  assert.equal(h.find(n=>n.type==='PlaygroundCanvas'),undefined)
  h.find(n=>n.props.className==='uml-directory-open').props.onClick();assert.ok(h.find(n=>n.type==='PlaygroundCanvas'))
 })
-test('diagram settings change category priority without clearing the canvas; viewers cannot mutate it',()=>{
+test('directory settings change category priority, and the open diagram can be renamed without a document header',()=>{
  const d=library.newUmlDiagram('Model','class'),h=harness(true,{version:1,diagrams:[d]})
- h.find(n=>n.props.className==='uml-directory-open').props.onClick();h.button('Settings').props.onClick()
- h.find(n=>n.type==='WorkshopSelect').props.onValueChange('activity');h.inputName('Workflow');h.find(n=>n.type==='form').props.onSubmit({preventDefault(){}})
- const canvas=h.find(n=>n.type==='PlaygroundCanvas');assert.equal(canvas.props.diagram.type,'activity');assert.equal(canvas.props.diagram.name,'Workflow');assert.deepEqual(canvas.props.diagram.items,[])
- const viewer=harness(false,{version:1,diagrams:[d]});viewer.find(n=>n.props.className==='uml-directory-open').props.onClick();const view=viewer.find(n=>n.type==='PlaygroundCanvas');assert.equal(view.props.adapter.canEdit,false);view.props.adapter.setItems([]);assert.equal(viewer.writes.length,0)
+ h.find(n=>n.props['aria-label']==='Edit Model').props.onClick()
+ h.find(n=>n.type==='WorkshopSelect').props.onValueChange('activity');h.find(n=>n.type==='form').props.onSubmit({preventDefault(){}})
+ h.find(n=>n.props.className==='uml-directory-open').props.onClick()
+ assert.equal(h.find(n=>n.type==='ToolDocumentHeader'),undefined)
+ h.find(n=>n.type==='PlaygroundCanvas').props.adapter.setName('Workflow')
+ const diagram=h.find(n=>n.type==='PlaygroundCanvas').props.diagram
+ assert.equal(diagram.type,'activity');assert.equal(diagram.name,'Workflow');assert.equal(diagram.items,d.items)
+ const viewer=harness(false,{version:1,diagrams:[d]});viewer.find(n=>n.props.className==='uml-directory-open').props.onClick();const view=viewer.find(n=>n.type==='PlaygroundCanvas');assert.equal(view.props.adapter.canEdit,false);view.props.adapter.setItems([]);view.props.adapter.setName('Blocked');assert.equal(viewer.writes.length,0)
 })

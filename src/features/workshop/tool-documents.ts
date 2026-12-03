@@ -3,11 +3,8 @@ import {createClientId} from "../../lib/create-client-id.ts"
 import {validNoteEmoji} from "./note-emojis.ts"
 import {validNoteColor} from "./sticky-notes.ts"
 import {validSdlcDocument, type SdlcDocument} from "./sdlc-document.ts"
-import {validDesignDocument, type DesignDocument} from "./design-document.ts"
 import {validWikiDocument, type WikiDocument} from "./wiki-document.ts"
 import {validCalendarDocument, type CalendarDocument} from "./calendar-document.ts"
-export type {DesignDocument, DesignLayer, DesignKind} from "./design-document.ts"
-export {designSvg} from "./design-export.ts"
 export {waterfallPhases} from "./sdlc-models.ts"
 export type {SdlcDocument} from "./sdlc-document.ts"
 
@@ -30,9 +27,9 @@ export type ErdRelationship = {id: string; fromTable: string; fromField: string;
 export type ErdDocument = {dialect?: ErdDialect; tables: ErdTable[]; relationships: ErdRelationship[]}
 export type StickyNote = {id: string; title: string; body: string; color: string | null; updatedAt: string; emoji?: string | null}
 export type NotesDocument = {notes: StickyNote[]}
-export type ToolDocumentMap = {erd: ErdDocument; "ui-editor": DesignDocument; sdlc: SdlcDocument; notes: NotesDocument; wiki: WikiDocument; calendar: CalendarDocument; uml: UmlLibrary}
+export type ToolDocumentMap = {erd: ErdDocument; sdlc: SdlcDocument; notes: NotesDocument; wiki: WikiDocument; calendar: CalendarDocument; uml: UmlLibrary}
 export type DocumentTool = keyof ToolDocumentMap
-export const emptyDocuments: ToolDocumentMap = {erd: {tables: [], relationships: []}, "ui-editor": {layers: []}, sdlc: {model: "waterfall", currentPhase: 0, completed: false, notes: {}}, notes: {notes: []}, wiki: {pages: [], homePageId: null}, calendar: {timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, events: []}, uml: emptyUmlLibrary}
+export const emptyDocuments: ToolDocumentMap = {erd: {tables: [], relationships: []}, sdlc: {model: "waterfall", currentPhase: 0, completed: false, notes: {}}, notes: {notes: []}, wiki: {pages: [], homePageId: null}, calendar: {timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, events: []}, uml: emptyUmlLibrary}
 
 export function validToolDocument(tool: DocumentTool, value: unknown): boolean {
     const record = (item: unknown): item is Record<string, unknown> => !!item && typeof item === "object" && !Array.isArray(item)
@@ -54,7 +51,6 @@ export function validToolDocument(tool: DocumentTool, value: unknown): boolean {
         })
     }
     if (tool === "sdlc") return validSdlcDocument(value)
-    if (tool === "ui-editor") return validDesignDocument(value)
     const stringList = (items: unknown) => Array.isArray(items) && items.length > 0 && items.length <= 200 && items.every(item => typeof item === "string") && new Set(items).size === items.length
     return (value.dialect === undefined || erdDialects.includes(value.dialect as ErdDialect)) && Array.isArray(value.tables) && Array.isArray(value.relationships) && value.tables.every(table => record(table)
         && ["id", "name"].every(key => text(table, key)) && ["x", "y"].every(key => number(table, key)) && Array.isArray(table.fields)

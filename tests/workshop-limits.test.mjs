@@ -20,6 +20,6 @@ test('quota errors retain meaningful server details and canvas counters use the 
     assert.equal(saveFailureDetail({data: {detail: 'Canvas limit reached'}}, 'fallback'), 'Canvas limit reached')
     assert.equal(saveFailureDetail({}, 'fallback'), 'fallback')
     assert.equal(canvasObjectCount('ideas', [{}, {}]), 2)
-    assert.equal(canvasObjectCount('ui-editor', {layers: [{}]}), 1)
+    assert.equal(canvasObjectCount('uml', {diagrams: [{items: [{}]}, {items: []}]}), 1)
     assert.equal(canvasObjectCount('notes', {notes: [{}]}), null)
 })

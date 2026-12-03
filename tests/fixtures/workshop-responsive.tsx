@@ -13,7 +13,6 @@ import {setUser} from "@/features/auth/auth-slice"
 import {WorkshopErdPage} from "@/pages/workshop/workshop-erd-page"
 import {WorkshopIdeationPage} from "@/pages/workshop/workshop-ideation-page"
 import {WorkshopUmlLibraryPage} from "@/pages/workshop/workshop-uml-library-page"
-import {WorkshopUiEditorPage} from "@/pages/workshop/workshop-ui-editor-page"
 import {WorkshopSdlcPage} from "@/pages/workshop/workshop-sdlc-page"
 import {WorkshopLobbyPage} from "@/pages/workshop/workshop-lobby-page"
 import {WorkshopProjectsPage} from "@/pages/workshop/projects/workshop-projects-page"
@@ -46,7 +45,7 @@ const requestedPage = new URLSearchParams(window.location.search).get("page") ??
 const populated = new URLSearchParams(window.location.search).has("populated")
 if (populated) {
     store.dispatch(setUser({id: "current", email: "preview@example.test", firstName: "Preview", lastName: "Owner", username: "preview"}))
-    organization.roles.push({id: "designer", name: "Product designer", color: "#38bdf8", order: 1, permissions: ["Edit UI designs", "Manage notes"]})
+    organization.roles.push({id: "designer", name: "Product designer", color: "#38bdf8", order: 1, permissions: ["Edit ERD", "Manage notes"]})
     organization.members.push(...Array.from({length: 5}, (_, index) => ({id: `member-${index}`, name: ["Alex Rivera", "Sam Chen", "Jordan Williams", "Morgan Taylor", "Avery Santos"][index], username: `member_${index}`, initials: ["AR", "SC", "JW", "MT", "AS"][index], roleId: "designer", roleIds: ["designer"], teamIds: ["preview-team"], online: index < 2})))
     const now = new Date().toISOString()
     const documents = {
@@ -68,7 +67,7 @@ root.render(<Provider store={store}><ThemeProvider><WorkshopContext value={previ
             <Route path="/workshop" element={<WorkshopPage/>}/>
             <Route path="/workshop/:organizationId" element={<WorkshopLayout/>}>
                 <Route element={<PreviewPageContext/>}>
-                <Route path="dashboard" element={<WorkshopLobbyPage/>}/><Route path="erd" element={<WorkshopErdPage/>}/><Route path="ui-editor" element={<WorkshopUiEditorPage/>}/><Route path="sdlc" element={<WorkshopSdlcPage/>}/>
+                <Route path="dashboard" element={<WorkshopLobbyPage/>}/><Route path="erd" element={<WorkshopErdPage/>}/><Route path="sdlc" element={<WorkshopSdlcPage/>}/>
                 <Route path="ideation" element={<WorkshopIdeationPage/>}/>
                 <Route path="todo" element={<WorkshopTodoPage/>}/><Route path="calendar" element={<WorkshopCalendarPage/>}/>
                 <Route path="uml" element={<WorkshopUmlLibraryPage/>}/><Route path="notes" element={<WorkshopNotesPage/>}/><Route path="project-wiki" element={<WorkshopProjectWikiPage/>}/>
