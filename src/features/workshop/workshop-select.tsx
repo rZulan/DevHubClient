@@ -16,9 +16,9 @@ function optionsFrom(children: ReactNode, disabled = false): Option[] {
 }
 
 /** A keyboard-accessible workshop select with a styleable, portalled option list. */
-export function WorkshopSelect({children, value, defaultValue, onValueChange, disabled, name, id, title, className, triggerCaption, "aria-label": ariaLabel}: {
+export function WorkshopSelect({children, value, defaultValue, onValueChange, disabled, name, id, title, className, menuClassName, triggerCaption, "aria-label": ariaLabel}: {
     children: ReactNode; value?: string | number; defaultValue?: string | number; onValueChange?: (value: string) => void
-    disabled?: boolean; name?: string; id?: string; title?: string; className?: string; triggerCaption?: ReactNode; "aria-label"?: string
+    disabled?: boolean; name?: string; id?: string; title?: string; className?: string; menuClassName?: string; triggerCaption?: ReactNode; "aria-label"?: string
 }) {
     const options = optionsFrom(children)
     const [localValue, setLocalValue] = useState(() => String(defaultValue ?? options[0]?.value ?? ""))
@@ -36,7 +36,8 @@ export function WorkshopSelect({children, value, defaultValue, onValueChange, di
                 {triggerCaption && <span className="workshop-select-caption" aria-hidden="true">{triggerCaption}</span>}
                 <Select.Icon className="workshop-select-icon"><ChevronDown aria-hidden="true"/></Select.Icon>
             </Select.Trigger>
-            <Select.Portal><Select.Content className="workshop-select-menu workshop-scrollbar" position="popper" align="start" sideOffset={4} collisionPadding={8}>
+            <Select.Portal><Select.Content className={["workshop-select-menu workshop-scrollbar", menuClassName].filter(Boolean).join(" ")}
+                position="popper" align="start" sideOffset={4} collisionPadding={8}>
                 <Select.Viewport className="workshop-select-viewport workshop-scrollbar">
                     {options.map((option, index) => <Select.Item key={`${index}:${option.value}`} value={String(index)} textValue={option.text} disabled={option.disabled} className="workshop-select-option">
                         <Select.ItemText>{option.label}</Select.ItemText><Select.ItemIndicator className="workshop-select-check"><Check aria-hidden="true"/></Select.ItemIndicator>

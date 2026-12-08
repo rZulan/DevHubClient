@@ -422,7 +422,7 @@ export function WorkshopLayout() {
     return <ConnectionLightningProvider organizationId={activeOrganizationId} projectId={isPersistedOrganization ? project?.id : undefined}
         todoCalendarEnabled={project?.todoCalendarEnabled !== false}>
         <div className={cn("workshop-shell", (compactMembers || !membersOpen) && "members-collapsed")} data-page-fullscreen={pageFullscreen || undefined}>
-            <ResponsiveWorkshopPanel compact={compact} open={navigationOpen} onOpenChange={setNavigationOpen} title="Workshop navigation" side="left">
+            <ResponsiveWorkshopPanel compact={compact} open={navigationOpen} onOpenChange={setNavigationOpen} title="Zhimera" side="left">
             <aside className="workshop-sidebar">
                 <div className="workshop-org-header">
                     <DropdownMenu>
@@ -636,9 +636,9 @@ export function WorkshopLayout() {
                     </div>
                 </header>
 
-                {pageFullscreen ? <Button ref={exitFullscreenButton} type="button" variant="outline" className="workshop-fullscreen-exit"
-                    aria-keyshortcuts="Escape" title="Exit full screen (Esc)" onClick={() => setPageFullscreen(false)}>
-                    <Minimize aria-hidden="true"/> Exit full screen
+                {pageFullscreen ? <Button ref={exitFullscreenButton} type="button" variant="outline" size="icon" className="workshop-fullscreen-exit"
+                    aria-label="Exit full screen" aria-keyshortcuts="Escape" title="Exit full screen (Esc)" onClick={() => setPageFullscreen(false)}>
+                    <Minimize aria-hidden="true"/>
                 </Button> : <WorkshopStorageNotice organizationId={activeOrganizationId} persisted={isPersistedOrganization}/>}
                 <main className={cn("workshop-content", ["erd", "sdlc", "uml"].includes(activePath) && "workshop-content-canvas")}>
                     <WorkshopContentWidthContext value={contentWidth}>

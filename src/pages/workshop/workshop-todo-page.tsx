@@ -480,7 +480,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
     }
 
     return (
-        <div className="workshop-page workshop-board-page">
+        <div className="workshop-page workshop-board-page" style={{"--todo-column-count": columns.length} as CSSProperties}>
             <section className="workshop-page-heading workshop-todo-heading compact connection-node-anchor" ref={headingRef}>
                 <div className="workshop-todo-heading-main">
                     {selectedId &&
@@ -523,7 +523,6 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                             description="This TODO is no longer available in this project."/>
                         : selected ? (
                             <div className="workshop-board workshop-todo-board"
-                                 style={{"--todo-column-count": columns.length} as CSSProperties}
                                  data-dragging={draggedTask ? "" : undefined}
                                  onDragEnter={allowTaskDrop}
                                  onDragOver={allowTaskDrop}

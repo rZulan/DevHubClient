@@ -4,7 +4,7 @@ import {actionOutputTargets, nodeKey, nodeTool, sameNode, type ConnectionSummary
 export type Point = {x: number; y: number}
 type NodeTone = "source" | "connection" | "condition" | "action" | "muted"
 type Emphasis = "selected" | "dim"
-export type Vertex = Point & {id: string; label: string; detail?: string; tool?: string; tone?: NodeTone; roles?: string[]; open?: () => void; highlight?: () => void; emphasis?: Emphasis}
+export type Vertex = Point & {id: string; label: string; detail?: string; tool?: string; tone?: NodeTone; roles?: string[]; open?: () => void; focus?: () => void; highlight?: () => void; emphasis?: Emphasis}
 export type Edge = {from: Vertex; to: Vertex; tone?: NodeTone; emphasis?: Emphasis}
 export type Graph = {vertices: Vertex[]; edges: Edge[]; rootId?: string}
 const origin = {x: 0, y: 0}
@@ -19,15 +19,21 @@ export function projectVertex(node: ConnectionNode, id: string, position: Point)
         tool: nodeTool(node.reference.kind), tone: node.unavailable ? "muted" : undefined}
 }
 
-export function overviewGraph(source: ConnectionNode, connections: ConnectionSummary[], open: (id: string) => void): Graph {
+export function overviewGraph(source: ConnectionNode, connections: ConnectionSummary[], {open, focus}: {
+    open?: (id: string) => void; focus?: (node: ConnectionNode) => void
+}): Graph {
     const root = {...projectVertex(source, nodeKey(source.reference), origin), tone: "source"} satisfies Vertex
     const targets = new Map<string, {node: ConnectionNode; matches: ConnectionSummary[]}>()
     for (const connection of connections) {
+        if (!connection.nodes.some(node => sameNode(node.reference, source.reference))) continue
         for (const node of connection.nodes) {
             const id = nodeKey(node.reference)
             if (id === root.id) continue
             const target = targets.get(id)
-            if (target) target.matches.push(connection)
+            if (target) {
+                target.matches.push(connection)
+                if (target.node.unavailable && !node.unavailable) target.node = node
+            }
             else targets.set(id, {node, matches: [connection]})
         }
     }
@@ -39,21 +45,25 @@ export function overviewGraph(source: ConnectionNode, connections: ConnectionSum
         const [connection] = matches
         if (matches.length === 1) {
             leaf.detail = `${leaf.detail} · ${connection.title}`
-            leaf.open = () => open(connection.id)
+            if (open) leaf.open = () => open(connection.id)
         } else {
             leaf.detail = `${leaf.detail} · ${matches.length} connections`
         }
+        if (focus && !node.unavailable) leaf.focus = () => focus(node)
         return leaf
     })
     return {vertices: [root, ...leaves], edges: leaves.map(to => ({from: root, to, tone: "connection"})), rootId: root.id}
 }
 
-export function previewGraph(source: ConnectionNode, nodes: ConnectionNode[], catalog: ConnectionCapability[], rule?: ConnectionRule): Graph {
+export function previewGraph(source: ConnectionNode, nodes: ConnectionNode[], catalog: ConnectionCapability[], rule?: ConnectionRule,
+    focus?: (node: ConnectionNode) => void): Graph {
     const root = {...projectVertex(source, nodeKey(source.reference), origin), tone: "source"} satisfies Vertex
     const leaves = nodes.filter(node => !sameNode(node.reference, source.reference))
     const vertices: Vertex[] = [root, ...leaves.map((node, index) => {
         const angle = -.83 + turn * index / leaves.length
-        return projectVertex(node, nodeKey(node.reference), polar(angle, Math.max(143, leaves.length * 19) + index % 2 * 30))
+        const vertex = projectVertex(node, nodeKey(node.reference), polar(angle, Math.max(143, leaves.length * 19) + index % 2 * 30))
+        if (focus && !node.unavailable) vertex.focus = () => focus(node)
+        return vertex
     })]
     const membershipEdges = vertices.slice(1).map(to => ({from: root, to, tone: rule ? "muted" as const : undefined}))
     if (!rule) return {vertices, edges: membershipEdges, rootId: root.id}

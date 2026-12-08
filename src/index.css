@@ -202,12 +202,6 @@
     gap: .6rem;
 }
 
-.workshop-board.workshop-todo-board {
-    grid-template-columns: repeat(var(--todo-column-count, 3), max(15rem, calc((100% - 2 * var(--workshop-board-gap)) / 3)));
-    overflow-x: auto;
-    padding-bottom: .5rem;
-}
-
 .workshop-column-complete {
     color: var(--muted-foreground);
     font-size: 0.75rem;
@@ -12514,7 +12508,6 @@ body:has(.workshop-shell) :is([data-slot="dropdown-menu-content"], [data-slot="s
     .workshop-board-column > header strong { font-size: 14px; }
     .workshop-task-actions-trigger { display: inline-flex; min-width: 36px; min-height: 36px; }
     .workshop-board { grid-template-columns: repeat(3, minmax(min(78vw, 300px), 1fr)); }
-    .workshop-board.workshop-todo-board { grid-template-columns: repeat(var(--todo-column-count, 3), min(78vw, 300px)); }
     .workshop-widget-grid { gap: var(--dashboard-widget-gap, 16px); }
     .workshop-widget { min-width: 0; }
     .workshop-project-detail-actions, .workshop-dashboard-heading-actions { flex-wrap: wrap; }

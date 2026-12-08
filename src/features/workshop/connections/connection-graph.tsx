@@ -7,6 +7,7 @@ import {startGraphPull} from "./connection-graph-pull"
 import {graphFrame, graphScale, type GraphFrame, type GraphViewport} from "./connection-graph-viewport"
 
 const origin = {x: 0, y: 0}
+const defaultZoom = .75
 const pullSettleDuration = 260
 const recenterDuration = 780
 type Camera = {zoom: number; offset: Point; fit: GraphFrame | null}
@@ -15,7 +16,7 @@ type NodeDrag = {
     kind: "node"; startNode: Point; target: Point; center: Point; halfWidth: number; halfHeight: number
     pull: ReturnType<typeof startGraphPull>; releasedAt?: number
 }
-type Gesture = {pointer: number; start: Point; scale: number; moved: boolean} & (
+type Gesture = {pointer: number; buttonMask: number; start: Point; scale: number; moved: boolean} & (
     {kind: "pan"; offset: Point} |
     NodeDrag
 )
@@ -34,9 +35,9 @@ function GraphEdge({edge, positions}: {edge: Edge; positions: ReadonlyMap<string
     return <line {...style} x1={from.x} y1={from.y} x2={to.x} y2={to.y}/>
 }
 
-export function ConnectionGraph({graph, title, hideTitle, toolbar, legend, message, recenterOnDrop = true, onBackgroundClick}: {
+export function ConnectionGraph({graph, title, hideTitle, toolbar, legend, message, centerOnRoot, recenterOnDrop = true, onBackgroundClick}: {
     graph: Graph; title: string; hideTitle?: boolean; toolbar?: ReactNode; legend?: ReactNode; message?: ReactNode; recenterOnDrop?: boolean
-    onBackgroundClick?: () => void
+    centerOnRoot?: boolean; onBackgroundClick?: () => void
 }) {
     const titleId = useId()
     const svg = useRef<SVGSVGElement>(null)
@@ -44,16 +45,16 @@ export function ConnectionGraph({graph, title, hideTitle, toolbar, legend, messa
     const pullAnimation = useRef(0)
     const suppressClick = useRef(false)
     const [{position, positions}, setScene] = useState<Scene>(() => ({
-        position: {zoom: 1, offset: origin, fit: null},
+        position: {zoom: defaultZoom, offset: origin, fit: null},
         positions: new Map(),
     }))
     const camera = useRef(position)
     const [viewport, setViewport] = useState<GraphViewport>({width: 0, height: 0})
     const [dragging, setDragging] = useState(false)
-    const defaultFrame = useMemo(() => graphFrame(graph.vertices), [graph.vertices])
+    const root = graph.vertices.find(node => node.id === graph.rootId)
+    const defaultFrame = useMemo(() => graphFrame(graph.vertices, centerOnRoot ? root : undefined), [graph.vertices, centerOnRoot, root])
     const frame = position.fit ?? defaultFrame
     const vertices = useMemo(() => graph.vertices.map(node => ({...node, ...positions.get(node.id)})), [graph.vertices, positions])
-    const root = graph.rootId ? graph.vertices.find(node => node.id === graph.rootId) : undefined
     const width = frame.width / position.zoom
     const height = frame.height / position.zoom
     const left = frame.center.x + position.offset.x - width / 2
@@ -120,19 +121,22 @@ export function ConnectionGraph({graph, title, hideTitle, toolbar, legend, messa
     }, [zoom])
 
     function beginDrag(event: PointerEvent<SVGSVGElement>) {
-        if (!event.isPrimary || event.button !== 0) return
+        const middleButton = event.button === 1
+        if (!event.isPrimary || (event.button !== 0 && !middleButton)) return
+        if (middleButton) event.preventDefault()
         const viewport = event.currentTarget.getBoundingClientRect()
         const scale = graphScale(frame, viewport, position.zoom)
         if (!scale) return
         stopMotion()
         suppressClick.current = false
-        const id = (event.target as Element).closest("[data-graph-node]")?.getAttribute("data-graph-node")
+        const id = middleButton ? undefined : (event.target as Element).closest("[data-graph-node]")?.getAttribute("data-graph-node")
         const node = vertices.find(item => item.id === id)
-        const start = {pointer: event.pointerId, start: {x: event.clientX, y: event.clientY}, scale, moved: false}
+        const start = {pointer: event.pointerId, buttonMask: middleButton ? 4 : 1, start: {x: event.clientX, y: event.clientY}, scale, moved: false}
         drag.current = node ? {...start, kind: "node", startNode: node, target: node, pull: startGraphPull(graph, positions, node),
             center: {x: frame.center.x + position.offset.x, y: frame.center.y + position.offset.y},
             halfWidth: Math.max(0, viewport.width / 2 - 16) / scale, halfHeight: Math.max(0, viewport.height / 2 - 16) / scale,
         } : {...start, kind: "pan", offset: position.offset}
+        if (middleButton) event.currentTarget.setPointerCapture(event.pointerId)
     }
     function animatePull(gesture: NodeDrag) {
         if (pullAnimation.current) return
@@ -182,7 +186,7 @@ export function ConnectionGraph({graph, title, hideTitle, toolbar, legend, messa
     }
     function moveDrag(event: PointerEvent<SVGSVGElement>) {
         const gesture = drag.current
-        if (gesture?.pointer !== event.pointerId || !event.buttons) return
+        if (gesture?.pointer !== event.pointerId || !(event.buttons & gesture.buttonMask)) return
         const dx = event.clientX - gesture.start.x
         const dy = event.clientY - gesture.start.y
         if (!gesture.moved) {
@@ -216,7 +220,8 @@ export function ConnectionGraph({graph, title, hideTitle, toolbar, legend, messa
     function fit() {
         if (drag.current?.moved) return
         stopMotion()
-        commit({zoom: 1, offset: origin, fit: positions.size ? graphFrame(vertices) : null})
+        const center = centerOnRoot && root ? positions.get(root.id) ?? root : undefined
+        commit({zoom: defaultZoom, offset: origin, fit: positions.size ? graphFrame(vertices, center) : null})
     }
 
     return <section className="connection-graph" aria-labelledby={titleId} style={grid}>
@@ -225,9 +230,10 @@ export function ConnectionGraph({graph, title, hideTitle, toolbar, legend, messa
             {toolbar}
         </header>
         <svg ref={svg} className="connection-graph-canvas" data-dragging={dragging} viewBox={`${left} ${top} ${width} ${height}`}
-            role={vertices.some(node => node.open || node.highlight) ? "group" : "img"} aria-label={root ? `${title} for ${root.label}` : title}
+            role={vertices.some(node => node.open || node.focus || node.highlight) ? "group" : "img"} aria-label={root ? `${title} for ${root.label}` : title}
             onPointerDown={beginDrag} onPointerMove={moveDrag} onPointerUp={finishDrag} onPointerCancel={finishDrag}
             onLostPointerCapture={event => {if (event.target === event.currentTarget) finishDrag(event)}}
+            onAuxClick={event => {if (event.button === 1) event.preventDefault()}}
             onClickCapture={event => {
                 if (suppressClick.current && event.detail > 0) {suppressClick.current = false; event.stopPropagation()}
             }} onClick={onBackgroundClick && (event => {
@@ -237,7 +243,8 @@ export function ConnectionGraph({graph, title, hideTitle, toolbar, legend, messa
             {graph.edges.map((edge, index) => <GraphEdge key={index} edge={edge} positions={positions}/>)}
             {vertices.map((node, index) => {
                 const isRoot = node.id === graph.rootId
-                const activate = node.open ?? node.highlight
+                const activate = node.focus ?? node.open ?? node.highlight
+                const actionLabel = node.focus ? "View connections" : node.open ? "View connection" : "Highlight connections"
                 const radius = isRoot ? 9 : node.open ? 6 : 4.5
                 const name = node.label.length > 27 ? `${node.label.slice(0, 26)}…` : node.label
                 const label = !dense || node.tone === "source" || node.emphasis === "selected" || (node.open && vertices.length <= 85) || node.roles?.length
@@ -248,7 +255,7 @@ export function ConnectionGraph({graph, title, hideTitle, toolbar, legend, messa
                 return <g key={node.id} className="connection-graph-node" data-tone={node.tone} data-tool={node.tool}
                     data-graph-node={node.id} data-graph-control={activate ? "" : undefined} data-root={isRoot ? "" : undefined} data-emphasis={node.emphasis}
                     transform={`translate(${node.x} ${node.y})`} role={activate ? "button" : undefined}
-                    aria-label={activate ? `${node.open ? "View connection" : "Highlight connections"} for ${node.label}` : undefined} tabIndex={activate ? 0 : undefined}
+                    aria-label={activate ? `${actionLabel} for ${node.label}` : undefined} tabIndex={activate ? 0 : undefined}
                     onClick={activate} onKeyDown={activate && (event => {
                         if (event.key === "Enter" || event.key === " ") {event.preventDefault(); activate()}
                     })}>

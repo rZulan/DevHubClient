@@ -6,7 +6,8 @@ import {ArrowLeft, ArrowUpRight, ChevronDown, ChevronUp, Link2, Pencil, Plus, Se
 import {Button} from "@/components/ui/button"
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from "@/components/ui/dialog"
 import {Input} from "@/components/ui/input"
-import {useConnectionAccessQuery, useConnectionCatalogQuery, useConnectionNodesQuery, useDeleteConnectionMutation, useListConnectionsQuery, useSaveConnectionMutation, useValidateConnectionMutation, type ConnectionAnchor, type ConnectionCapability, type ConnectionDefinition, type ConnectionDraft, type ConnectionScope, type ConnectionValidation} from "./connections-api"
+import {WorkshopSelect} from "../workshop-select"
+import {useConnectionAccessQuery, useConnectionCatalogQuery, useConnectionNodesQuery, useDeleteConnectionMutation, useListConnectionsQuery, useSaveConnectionMutation, useValidateConnectionMutation, type ConnectionAnchor, type ConnectionCapability, type ConnectionDefinition, type ConnectionDraft, type ConnectionNode, type ConnectionScope, type ConnectionValidation} from "./connections-api"
 import {ConnectionEditor} from "./connection-editor"
 import {ConnectionGraph} from "./connection-graph"
 import {overviewGraph, previewGraph} from "./connection-graph-layout"
@@ -14,7 +15,7 @@ import {projectConnectionGraph, type ProjectMapSelection} from "./connection-pro
 import {connectionError} from "./connection-errors"
 import {ConnectionLoadError} from "./connection-load-error"
 import {useGetToolDocumentQuery} from "../tool-documents-api"
-import {anchorNode, connectionNodeLink, connectionPageLink, findCapability, findNode, isSdlcTodoConnected, newConnectionDraft, sameNode, sdlcTodoConnection, todoCalendarConnection, type ConnectionSummary} from "./connections-model"
+import {anchorNode, connectionNodeLink, connectionPageLink, findCapability, findNode, isSdlcTodoConnected, newConnectionDraft, nodeKey, sameNode, sdlcTodoConnection, todoCalendarConnection, type ConnectionSummary} from "./connections-model"
 import {TodoCalendarConnectionSettings} from "./todo-calendar-connection-settings"
 import "./connections.css"
 import "./connection-dialog.css"
@@ -50,12 +51,14 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
     onSelect?: (id: string | null) => void; onClose?: () => void
 }) {
     const navigate = useNavigate()
+    const [focusedNode, setFocusedNode] = useState<ConnectionNode | null>(null)
     const list = useListConnectionsQuery(scope, {refetchOnFocus: true, refetchOnMountOrArgChange: true})
     const access = useConnectionAccessQuery(scope)
     const catalog = useConnectionCatalogQuery(scope)
     const anchorLookup = useConnectionNodesQuery({...scope, kind: anchor?.kind,
         id: anchor?.id ?? undefined, parentId: anchor?.parentId ?? undefined, page: 1}, {skip: !anchor})
-    const showRoadmapConnection = !anchor || sdlcTodoConnection.nodes.some(node => sameNode(node.reference, anchor))
+    const roadmapAnchor = focusedNode?.reference ?? anchor
+    const showRoadmapConnection = !roadmapAnchor || sdlcTodoConnection.nodes.some(node => sameNode(node.reference, roadmapAnchor))
     const roadmap = useGetToolDocumentQuery(showRoadmapConnection ? {...scope, tool: "sdlc"} : skipToken,
         {refetchOnFocus: true, refetchOnMountOrArgChange: true})
     const sdlcTodoEnabled = isSdlcTodoConnected(roadmap.currentData?.document)
@@ -107,6 +110,7 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
     }, [onSelect])
     const open = useCallback((itemId: string | null) => {
         setSelectedNodeId(null)
+        setFocusedNode(null)
         setEditing(null)
         setPreviewRuleId("")
         setProblem("")
@@ -145,6 +149,7 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
     }, [anchor, clearMapSelection, hasMapSelection, showEditor])
     function create() {
         select(null)
+        setFocusedNode(null)
         setPreviewRuleId("")
         setConfirmRemove(false)
         setProblem("")
@@ -221,27 +226,36 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
             const action = <><Icon aria-hidden="true"/><span className="connection-overview-action-label" aria-hidden="true"><span>{label}</span></span></>
 
             return <ConnectionGraph key="overview" title="Source graph" hideTitle
-                graph={overviewGraph(source, [...linkedBuiltIns, ...connections], openConnection)}
+                graph={overviewGraph(source, [...linkedBuiltIns, ...connections], {open: openConnection})}
                 toolbar={hasSelection || writable
-                    ? <Button type="button" size="icon" className="connection-overview-action" aria-label={label} onClick={editConnections}>{action}</Button>
-                    : <Button size="icon" className="connection-overview-action" asChild>
+                    ? <Button type="button" variant="outline" size="icon" className="connection-overview-action" aria-label={label} onClick={editConnections}>{action}</Button>
+                    : <Button variant="outline" size="icon" className="connection-overview-action" asChild>
                         <Link to={connectionPageLink(scope)} aria-label={label} onClick={onClose}>{action}</Link>
                     </Button>}/>
         }
 
         const rule = draft.rules.find(item => item.id === previewRuleId)
+        const focusedGraph = focusedNode && overviewGraph(focusedNode, [
+            ...builtIns,
+            ...list.currentData.filter(connection => connection.id !== draft.id),
+            {...draft, id: draft.id ?? "", title: draft.title.trim() || "New connection"},
+        ], {focus: setFocusedNode})
         return <div className="connection-dialog-workspace">
             <div className="connection-dialog-sidebar">
                 <div className="connection-dialog-sidebar-heading">
-                    <Button type="button" variant="ghost" size="sm" disabled={saveResult.isLoading} onClick={() => setShowEditor(false)}><ArrowLeft/>All connections</Button>
+                    <Button type="button" variant="ghost" size="sm" disabled={saveResult.isLoading} onClick={() => {
+                        setFocusedNode(null)
+                        setShowEditor(false)
+                    }}><ArrowLeft/>All connections</Button>
                 </div>
                 <div className="connection-dialog-sidebar-body">
                     <div className="connection-dialog-picker">
                         <label className="connection-field"><span>Connection</span>
-                            <select disabled={saveResult.isLoading} value={draft.id ?? ""} onChange={event => open(event.target.value)}>
+                            <WorkshopSelect aria-label="Connection" menuClassName="connection-dialog-picker-menu"
+                                disabled={saveResult.isLoading} value={draft.id ?? ""} onValueChange={open}>
                                 {!draft.id && <option value="" disabled>New connection</option>}
                                 {connections.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
-                            </select>
+                            </WorkshopSelect>
                         </label>
                         {writable && <Button type="button" size="icon-sm" variant="outline" title="New connection" aria-label="New connection"
                             disabled={!draft.id || saveResult.isLoading} onClick={create}><Plus/></Button>}
@@ -250,7 +264,7 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
                     <fieldset className="connection-dialog-fields" disabled={saveResult.isLoading}>
                         <ConnectionEditor key={draft.id ?? "new"} scope={scope} draft={draft} catalog={capabilities} writable={writable} busy={saveResult.isLoading}
                             checking={validationResult.isLoading} problem={problem} anchor={anchor} onChange={updateDraft}
-                            ruleSelection={{rule, onSelect: setPreviewRuleId}} onSave={() => void saveDraft()} onCheck={() => void checkDraft()}/>
+                            ruleSelection={{rule, onSelect: id => {setFocusedNode(null); setPreviewRuleId(id)}}} onSave={() => void saveDraft()} onCheck={() => void checkDraft()}/>
                     </fieldset>
                     {validation && validation.draft === sourceDraft && <DraftValidation result={validation.result} draft={draft} catalog={capabilities}/>}
                     <div className="connection-editor-footer">
@@ -260,12 +274,14 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
                     </div>
                 </div>
             </div>
-            <ConnectionGraph key={draft.id ?? "new"} title={rule ? rule.title.trim() || "Rule preview" : "Connection preview"}
-                graph={previewGraph(source, draft.nodes, capabilities, rule)}
+            {focusedNode && focusedGraph ? <ConnectionGraph key={nodeKey(focusedNode.reference)} title="Connections" graph={focusedGraph} centerOnRoot recenterOnDrop={false}
+                toolbar={<Button type="button" variant="outline" size="sm" autoFocus onClick={() => setFocusedNode(null)}><ArrowLeft/>Back to preview</Button>}/>
+                : <ConnectionGraph key={draft.id ?? "new"} title={rule ? rule.title.trim() || "Rule preview" : "Connection preview"}
+                graph={previewGraph(source, draft.nodes, capabilities, rule, setFocusedNode)}
                 toolbar={rule && <Button type="button" variant="outline" size="sm" onClick={() => setPreviewRuleId("")}>Show all nodes</Button>}
                 message={draft.nodes.length < 2 && <p>Add a node to preview its link to {source.label}.</p>}
                 legend={rule ? <><span data-tone="source">Trigger</span><span data-tone="condition">Condition</span><span data-tone="action">Action</span></>
-                    : <><span data-tone="source">Source</span><span>{draft.nodes.length - 1} linked {draft.nodes.length === 2 ? "node" : "nodes"}</span></>}/>
+                    : <><span data-tone="source">Source</span><span>{draft.nodes.length - 1} linked {draft.nodes.length === 2 ? "node" : "nodes"}</span></>}/>}
         </div>
     }
 

@@ -51,15 +51,48 @@
 .workshop-shell[data-page-fullscreen] { grid-template-columns: minmax(0, 1fr); }
 .workshop-shell[data-page-fullscreen] > :is(.workshop-sidebar, .workshop-members, .workshop-messages-button),
 .workshop-shell[data-page-fullscreen] .workshop-main-column > .workshop-topbar { display: none; }
+.workshop-shell[data-page-fullscreen] .workshop-main-column {
+    --fullscreen-exit-size: 32px;
+    --fullscreen-exit-end: max(12px, env(safe-area-inset-right, 0px));
+    --fullscreen-exit-clearance: calc(var(--fullscreen-exit-end) + var(--fullscreen-exit-size) + 8px);
+    position: relative;
+}
 .workshop-shell[data-page-fullscreen] .workshop-notes-page {
     width: 100%;
     padding-inline: clamp(.75rem, 1.25vw, 1.5rem);
 }
 .workshop-fullscreen-exit {
-    align-self: flex-end;
-    min-height: 36px;
-    margin-block-start: max(8px, env(safe-area-inset-top, 0px));
-    margin-inline-end: max(12px, env(safe-area-inset-right, 0px));
+    position: absolute;
+    z-index: 36;
+    inset-block-start: max(6px, env(safe-area-inset-top, 0px));
+    inset-inline-end: var(--fullscreen-exit-end);
+    inline-size: var(--fullscreen-exit-size);
+    block-size: var(--fullscreen-exit-size);
+    background: var(--popover);
+    box-shadow: 0 2px 8px color-mix(in srgb, black 16%, transparent);
+}
+.workshop-fullscreen-exit:hover { background: var(--muted); }
+.workshop-shell[data-page-fullscreen] .workshop-content :is(.uml-editor-toolbar, .project-tool-header),
+.workshop-shell[data-page-fullscreen] .wiki-sidebar-collapsed .wiki-toolbar,
+.workshop-shell[data-page-fullscreen] .connections-page-map > .connection-graph .connection-graph-header,
+.workshop-shell[data-page-fullscreen] .sdlc-layout > .sdlc-inspector-panel:not(.is-collapsed) > .sdlc-inspector-heading,
+.workshop-shell[data-page-fullscreen] .sdlc-layout:not(:has(> .sdlc-inspector-panel)) .sdlc-canvas-toolbar {
+    padding-inline-end: var(--fullscreen-exit-clearance);
+}
+.workshop-shell[data-page-fullscreen] .sdlc-layout > .sdlc-inspector-panel.is-collapsed > .sdlc-inspector-heading {
+    padding-block-start: calc(var(--fullscreen-exit-size) + 12px);
+}
+.workshop-shell[data-page-fullscreen] .erd-workspace:has(.project-tool-header-shell[data-collapsed="true"]) .tool-panel-launcher-right {
+    inset-inline-end: var(--fullscreen-exit-clearance);
+}
+.workshop-shell[data-page-fullscreen] .workshop-content :is(.workshop-todo-heading, .bug-page-heading, .calendar-toolbar) {
+    padding-inline-end: calc(var(--fullscreen-exit-clearance) - .75rem);
+}
+@container workshop-main (width > 600px) {
+    .workshop-shell[data-page-fullscreen] .wiki-toolbar { padding-inline-end: var(--fullscreen-exit-clearance); }
+}
+@container workshop-main (width <= 600px) {
+    .workshop-shell[data-page-fullscreen] .wiki-sidebar { padding-inline-end: var(--fullscreen-exit-clearance); }
 }
 
 .workshop-dashboard-picker-slot:empty { display: none; }
@@ -141,6 +174,9 @@
     .workshop-shell .sdlc-workspace .sdlc-universe { flex: 1; height: auto; min-height: 0; }
     .workshop-shell .workshop-settings { grid-template-columns: minmax(0, 1fr); gap: 20px; }
     .workshop-shell .workshop-settings-sidebar { position: static; }
+    .workshop-shell[data-page-fullscreen] .workshop-settings-sidebar {
+        padding-inline-end: calc(var(--fullscreen-exit-clearance) - .75rem);
+    }
     .workshop-shell .workshop-settings-sidebar > header { display: none; }
     .workshop-shell .workshop-settings-links {
         display: flex;
@@ -227,7 +263,7 @@
 
 @media (pointer: coarse) {
     .workshop-history-buttons > button { min-width: 32px; min-height: 32px; }
-    .workshop-fullscreen-exit { min-height: 44px; }
+    .workshop-shell[data-page-fullscreen] .workshop-main-column { --fullscreen-exit-size: 44px; }
     .workshop-shell :is(.calendar-view-switch, .calendar-month-controls, .directory-segment) > button { min-height: 44px; }
     .workshop-shell .calendar-month-controls > button { min-width: 40px; }
     .workshop-shell .workshop-canvas-toolbar > button { min-width: 40px; min-height: 40px; }

@@ -1,13 +1,23 @@
 .workshop-content:has(.workshop-todo-board) { display: flex; flex-direction: column; overflow: hidden; }
+.workshop-page.workshop-board-page {
+    width: 100%;
+    max-width: 1216px;
+    padding-inline: clamp(1rem, 1.25vw, 1.5rem);
+}
+@media (width > 1920px) {
+    .workshop-page.workshop-board-page { max-width: 1400px; }
+}
 .workshop-page.workshop-board-page:has(> .workshop-todo-board) {
     flex: 1;
     height: 100%;
+    max-width: calc(4rem + 24rem * var(--todo-column-count));
     min-height: 0;
     overflow: hidden;
     padding-block: clamp(.75rem, 2dvh, 1.25rem);
 }
 .workshop-board-page:has(> .workshop-todo-board) > .workshop-page-heading,
 .workshop-board-page:has(> .workshop-todo-board) > [role=alert] { flex-shrink: 0; }
+.workshop-todo-heading { flex-wrap: wrap; }
 .workshop-todo-heading-main { display: flex; align-items: flex-start; gap: .4rem; }
 .workshop-todo-heading-details { min-width: 0; }
 .workshop-todo-heading-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-top: .55rem; }
@@ -25,14 +35,22 @@
         font-size: .75rem;
     }
 }
-.workshop-board.workshop-todo-board { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); overflow-y: hidden; }
+.workshop-board.workshop-todo-board {
+    flex: 1 1 0;
+    min-height: 0;
+    grid-template-columns: repeat(var(--todo-column-count), minmax(15rem, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: .5rem;
+}
 .workshop-shell[data-page-fullscreen] .workshop-board-page {
-    width: 100%;
     padding-inline: clamp(.75rem, 1.25vw, 1.5rem);
 }
-@media (width > 640px) {
-    .workshop-shell[data-page-fullscreen] .workshop-todo-board {
-        grid-template-columns: repeat(var(--todo-column-count, 3), minmax(15rem, 1fr));
+.workshop-shell[data-page-fullscreen] .workshop-board-page:has(> .workshop-todo-board) { max-width: none; }
+@media (max-width: 640px) {
+    .workshop-board.workshop-todo-board {
+        grid-template-columns: repeat(var(--todo-column-count), min(78vw, 300px));
     }
 }
 .workshop-todo-board > .workshop-board-column { min-height: 0; overflow: hidden; }

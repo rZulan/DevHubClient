@@ -7,10 +7,29 @@
 }
 
 .project-tool-nav-row > .project-tool-nav-lightning {
+    --connection-trigger-idle-opacity: 0;
     position: absolute;
     inset-inline-end: .25rem;
     inset-block-start: 50%;
     transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.project-tool-nav-row:has(:focus-visible) > .project-tool-nav-lightning {
+    pointer-events: auto;
+}
+
+@media (any-hover: hover) {
+    .project-tool-nav-row:hover > .project-tool-nav-lightning {
+        pointer-events: auto;
+    }
+}
+
+@media (hover: none) and (pointer: coarse) {
+    .project-tool-nav-row:has(> .workshop-nav-link[aria-current="page"]) > .project-tool-nav-lightning {
+        --connection-trigger-idle-opacity: .72;
+        pointer-events: auto;
+    }
 }
 
 @media (pointer: coarse) {

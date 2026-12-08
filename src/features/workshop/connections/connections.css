@@ -22,7 +22,7 @@
     border-radius: .45rem;
     background: transparent;
     color: var(--primary);
-    opacity: 0;
+    opacity: var(--connection-trigger-idle-opacity, 0);
     cursor: pointer;
     transition: opacity 120ms ease, background-color 120ms ease;
 }
@@ -35,10 +35,14 @@ button.connection-lightning-trigger > svg[aria-hidden] {
     opacity: 1;
     stroke-width: 1.5;
 }
-:where(:has(> .connection-lightning-trigger):hover) > .connection-lightning-trigger,
-:where(.connection-node-anchor:hover, .connection-node-anchor:has(:focus-visible)) .connection-lightning-trigger {opacity: .65}
-.connection-lightning-trigger:hover, .connection-lightning-trigger:focus-visible {opacity: 1; background: var(--muted)}
-.connection-lightning-trigger:focus-visible {outline: 2px solid var(--ring); outline-offset: 2px}
+:where(.connection-node-anchor:has(:focus-visible)) .connection-lightning-trigger {opacity: .65}
+.connection-lightning-trigger:focus-visible {opacity: 1; background: var(--muted); outline: 2px solid var(--ring); outline-offset: 2px}
+
+@media (any-hover: hover) {
+    :where(:has(> .connection-lightning-trigger):hover) > .connection-lightning-trigger,
+    :where(.connection-node-anchor:hover) .connection-lightning-trigger {opacity: .65}
+    .connection-lightning-trigger:hover {opacity: 1; background: var(--muted)}
+}
 
 .connections-page {display: grid; align-content: start; gap: 1.15rem; min-width: 0}
 .connections-page-navigation {display: grid; gap: 1.15rem; min-width: 0}
@@ -244,7 +248,7 @@ button.connection-lightning-trigger > svg[aria-hidden] {
 }
 
 @media (hover: none), (pointer: coarse) {
-    .connection-lightning-trigger {opacity: .72; min-width: 2rem; min-height: 2rem}
+    .connection-lightning-trigger {--connection-trigger-idle-opacity: .72; min-width: 2rem; min-height: 2rem}
 }
 
 @media (prefers-reduced-motion: reduce) {
