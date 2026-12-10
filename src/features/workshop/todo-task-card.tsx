@@ -1,4 +1,4 @@
-import {useRef, type DragEvent} from "react"
+import {useRef} from "react"
 import {ArrowDown, ArrowUp, ChevronsLeft, ChevronsRight, Copy, Pencil, Trash2, UserRound, CheckCircle2, GripHorizontal, Ellipsis} from "lucide-react"
 import {Card} from "@/components/ui/card"
 import {Button} from "@/components/ui/button"
@@ -10,18 +10,20 @@ import {todoDateLabel} from "./todo-schedule"
 import type {TodoTask, TodoColumn} from "./todo-api"
 import type {WorkshopMember} from "./workshop-types"
 
-export function TodoTaskCard({task, columns, members, userId, canManage, disabled, dragging, onEdit, onDuplicate, onDelete, onMove, onMoveUp, onMoveDown, onAssign, onError, onDragStart, onDragEnd}: {
-    task: TodoTask; columns: TodoColumn[]; members: WorkshopMember[]; userId?: string; canManage: boolean; disabled: boolean; dragging?: boolean
-    onEdit: () => void; onDuplicate: () => void; onDelete: () => void; onMove: (status: string) => void
+export function TodoTaskCard({task, columns, members, userId, canManage, disabled, onEdit, onDuplicate, onDelete, onMove, onMoveUp, onMoveDown, onAssign, onError}: {
+    task: TodoTask; columns: TodoColumn[]; members: WorkshopMember[]; userId?: string; canManage: boolean; disabled: boolean
+    onEdit: () => void | false; onDuplicate: () => void; onDelete: () => void | false; onMove: (status: string) => void
     onMoveUp?: () => void; onMoveDown?: () => void
     onAssign: (id: string, remove: boolean) => void; onError: (message: string) => void
-    onDragStart?: (event: DragEvent<HTMLDivElement>) => void; onDragEnd?: () => void
 }) {
     const ids = task.assigneeIds ?? (task.assigneeId ? [task.assigneeId] : [])
     const index = columns.findIndex(column => column.id === task.status), previous = columns[index - 1], next = columns[index + 1]
     const complete = columns.at(-1)
     const openingDialog = useRef(false)
-    function openDialog(action: () => void) {openingDialog.current = true; action()}
+    function openDialog(action: () => void | false) {
+        openingDialog.current = true
+        if (action() === false) openingDialog.current = false
+    }
     async function copy() {
         try {await navigator.clipboard.writeText([task.title, task.description].filter(Boolean).join("\n\n"))}
         catch {onError("The task could not be copied to the clipboard.")}
@@ -52,8 +54,7 @@ export function TodoTaskCard({task, columns, members, userId, canManage, disable
     }
     function closeMenu(event: Event) {if (openingDialog.current) {event.preventDefault(); openingDialog.current = false}}
     return <ContextMenu><ContextMenuTrigger asChild><Card tabIndex={0} aria-label={`Task: ${task.title}`}
-        id={`todo-task-${task.id}`} className={`ring-0 workshop-task connection-node-anchor${dragging ? " workshop-task-dragging" : ""}`} draggable={canManage && !disabled}
-        onDragStart={event => {if ((event.target as HTMLElement).closest("button, input, textarea")) {event.preventDefault(); return}; onDragStart?.(event)}} onDragEnd={onDragEnd}
+        id={`todo-task-${task.id}`} data-todo-task-id={task.id} className="ring-0 workshop-task connection-node-anchor"
         onDoubleClick={event => {if (canManage && !disabled && !(event.target as HTMLElement).closest("button, input, textarea")) onEdit()}}
         onKeyDown={event => {if (event.target === event.currentTarget && canManage && !disabled && (event.key === "Enter" || event.key === "F2")) {event.preventDefault(); onEdit()}}}>
         <div className="connection-node-heading workshop-task-heading">
@@ -68,9 +69,9 @@ export function TodoTaskCard({task, columns, members, userId, canManage, disable
         <WorkshopAssignees ids={ids} members={members} editable={canManage} disabled={disabled} subject={task.title}
             onAdd={id => onAssign(id, false)} onRemove={id => onAssign(id, true)}/>
         {canManage && <>
-            {previous && <Button aria-label={`Move ${task.title} to ${previous.name}`} title={`Move to ${previous.name}`} className="workshop-task-edge workshop-task-edge-left" disabled={disabled} variant="ghost" onClick={() => onMove(previous.id)}><ChevronsLeft/></Button>}
-            {next && <Button aria-label={`Move ${task.title} to ${next.name}`} title={`Move to ${next.name}`} className="workshop-task-edge workshop-task-edge-right" disabled={disabled} variant="ghost" onClick={() => onMove(next.id)}><ChevronsRight/></Button>}
-            <span className="workshop-task-drag-handle" title="Drag to reorder or move to another column" aria-hidden="true"><GripHorizontal/></span>
+            {previous && <Button aria-label={`Move ${task.title} to ${previous.name}`} data-tooltip={`Move to ${previous.name}`} className="workshop-task-edge workshop-task-edge-left" disabled={disabled} variant="ghost" onClick={() => onMove(previous.id)}><ChevronsLeft/></Button>}
+            {next && <Button aria-label={`Move ${task.title} to ${next.name}`} data-tooltip={`Move to ${next.name}`} className="workshop-task-edge workshop-task-edge-right" disabled={disabled} variant="ghost" onClick={() => onMove(next.id)}><ChevronsRight/></Button>}
+            <span className="workshop-task-drag-handle" data-tooltip="Drag to reorder or move to another column" aria-hidden="true"><GripHorizontal/></span>
         </>}
     </Card></ContextMenuTrigger>
         <ContextMenuContent onCloseAutoFocus={closeMenu}>{items()}</ContextMenuContent>

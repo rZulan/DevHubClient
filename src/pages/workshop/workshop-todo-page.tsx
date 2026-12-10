@@ -2,7 +2,7 @@ import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
 import {workshopQueryPending} from "@/features/workshop/workshop-query-pending"
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {WorkshopNoProject, WorkshopEmptyState} from "@/features/workshop/workshop-empty-state"
-import {Fragment, type CSSProperties, type DragEvent, type FormEvent, useEffect, useId, useLayoutEffect, useRef, useState} from "react"
+import {memo, type ComponentProps, type CSSProperties, type FormEvent, type RefObject, useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from "react"
 import {
     ArrowLeft,
     ArrowRight,
@@ -16,6 +16,7 @@ import {
     Settings2
 } from "lucide-react"
 import {useOutletContext, useSearchParams} from "react-router-dom"
+import {shallowEqual} from "react-redux"
 import {useAppDispatch, useAppSelector} from "@/app/hooks"
 import {useProjectToolUpdates} from "@/features/workshop/use-project-tool-updates"
 import {Button} from "@/components/ui/button"
@@ -26,6 +27,7 @@ import {Label} from "@/components/ui/label"
 import {Textarea} from "@/components/ui/textarea"
 import {WorkshopAssignees} from "@/features/workshop/workshop-assignees"
 import {TodoBoardSettings} from "@/features/workshop/todo-board-settings"
+import {useTodoBoardDrag} from "@/features/workshop/use-todo-board-drag"
 import {getTodoBoardProgress, TodoBoardProgress, TodoBoardProgressSummary} from "@/features/workshop/todo-board-progress"
 import {TodoTaskCard} from "@/features/workshop/todo-task-card"
 import {TodoTaskEditDialog, TodoTaskDeleteDialog} from "@/features/workshop/todo-task-dialogs"
@@ -53,23 +55,49 @@ import {
 import type {WorkshopOutletContext} from "@/layouts/workshop-layout"
 import "@/features/workshop/todo-board.css"
 
-type TaskPlacement = {columnId: string; position: number}
-
-function taskColumnAtPoint(board: HTMLElement, clientX: number, clientY: number) {
-    const column = document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>("[data-todo-column-id]")
-    return column && board.contains(column) ? column : null
+type TodoBoardTaskActions = {
+    edit: (task: TodoTask) => void
+    duplicate: (task: TodoTask) => void
+    remove: (task: TodoTask) => void
+    move: (task: TodoTask, status: string) => void
+    moveWithinColumn: (task: TodoTask, direction: -1 | 1) => void
+    assign: (task: TodoTask, memberId: string, remove: boolean) => void
 }
 
-function taskDropPosition(column: HTMLElement, taskId: string, clientY: number) {
-    let position = 0
-    for (const card of column.querySelectorAll(".workshop-task-list > .workshop-task")) {
-        if (card.id === `todo-task-${taskId}`) continue
-        const bounds = card.getBoundingClientRect()
-        if (clientY < bounds.top + bounds.height / 2) break
-        position++
+type TodoBoardTaskCardProps = Pick<ComponentProps<typeof TodoTaskCard>,
+    "task" | "columns" | "members" | "userId" | "canManage" | "disabled" | "onError"> & {
+    actions: RefObject<TodoBoardTaskActions | null>
+    canMoveUp: boolean
+    canMoveDown: boolean
+}
+
+const TodoBoardTaskCard = memo(function TodoBoardTaskCard({task, actions, canMoveUp, canMoveDown, ...props}: TodoBoardTaskCardProps) {
+    function openTaskDialog(action: "edit" | "remove") {
+        const current = actions.current
+        if (!current) return false
+        current[action](task)
     }
-    return position
-}
+
+    return <TodoTaskCard {...props} task={task}
+        onEdit={() => openTaskDialog("edit")}
+        onDelete={() => openTaskDialog("remove")}
+        onDuplicate={() => actions.current?.duplicate(task)}
+        onMove={status => actions.current?.move(task, status)}
+        onMoveUp={canMoveUp ? () => actions.current?.moveWithinColumn(task, -1) : undefined}
+        onMoveDown={canMoveDown ? () => actions.current?.moveWithinColumn(task, 1) : undefined}
+        onAssign={(memberId, remove) => actions.current?.assign(task, memberId, remove)}/>
+}, ({task: previousTask, ...previous}, {task: nextTask, ...next}) => {
+    if (!shallowEqual(previous, next)) return false
+    if (previousTask === nextTask) return true
+
+    // The optimistic cache update can recreate task objects without changing their data.
+    const {assigneeIds: previousAssignees, ...previousFields} = previousTask
+    const {assigneeIds: nextAssignees, ...nextFields} = nextTask
+    const sameAssignees = previousAssignees === nextAssignees ||
+        (previousAssignees != null && nextAssignees != null && previousAssignees.length === nextAssignees.length &&
+            previousAssignees.every((id, index) => id === nextAssignees[index]))
+    return sameAssignees && shallowEqual(previousFields, nextFields)
+})
 
 const formatDate = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
     year: "numeric",
@@ -96,7 +124,7 @@ function TodoTargetDate({todo, prefix = ""}: { todo: Todo; prefix?: string }) {
         : undefined
     const description = status === "overdue" ? "Overdue — unfinished tasks" : status === "completed" ? "All tasks completed" : undefined
 
-    return <span className="workshop-todo-date" data-status={status} title={description}>
+    return <span className="workshop-todo-date" data-status={status} data-tooltip={description}>
     <CalendarDays aria-hidden="true"/>
         {todo.targetDate ? todo.startDate ? todoDateLabel(todo) : `${prefix}${formatDate(todo.targetDate)}` : "No target date"}
         {description && <span className="sr-only"> — {description}</span>}
@@ -160,8 +188,19 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
         target?.focus({preventScroll: true})
     }, [linkedTask, linkedTaskExists, linkedColumn, linkedColumnExists])
     const columns = selected?.columns ?? defaultTodoColumns
+    const selectedTasks = selected?.tasks
+    const tasksByColumn = useMemo(() => {
+        const grouped = new Map<string, TodoTask[]>()
+        for (const task of selectedTasks ?? []) {
+            const tasks = grouped.get(task.status)
+            if (tasks) tasks.push(task)
+            else grouped.set(task.status, [task])
+        }
+        return grouped
+    }, [selectedTasks])
     const {isFetching, isError, refetch} = selectedId ? detail : list
-    const boardProgress = selected && !isError ? getTodoBoardProgress(selected.tasks, columns) : null
+    const boardProgress = useMemo(() =>
+        selectedTasks && !isError ? getTodoBoardProgress(selectedTasks, columns) : null, [selectedTasks, columns, isError])
     const initialLoading = selectedId ? workshopQueryPending(detail) : columnCount !== null && workshopQueryPending(list)
     const loadMoreRef = useRef<HTMLDivElement>(null)
     const {fetchNextPage, hasNextPage, isFetchingNextPage} = list
@@ -180,7 +219,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
     }, [selectedId, hasNextPage, isFetching, isError, fetchNextPage, todos.length])
     const [createTodo, {isLoading: creatingTodo}] = useCreateTodoMutation()
     const [createTask, {isLoading: creatingTask}] = useCreateTodoTaskMutation()
-    const [moveTask, {isLoading: movingTask}] = useMoveTodoTaskMutation()
+    const [moveTask, {isLoading: movingTask, originalArgs: movingTaskArgs}] = useMoveTodoTaskMutation()
     const [assignTask, {isLoading: assigningTask}] = useAssignTodoTaskMutation()
     const [updateTask, {isLoading: updatingTask}] = useUpdateTodoTaskMutation()
     const [deleteTask, {isLoading: deletingTask}] = useDeleteTodoTaskMutation()
@@ -188,148 +227,47 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
     const [dating, setDating] = useState<Todo | null>(null)
     const [editing, setEditing] = useState<{task: TodoTask; boardRevision: number} | null>(null)
     const [deleting, setDeleting] = useState<{task: TodoTask; boardRevision: number} | null>(null)
-    const members = [...organization.members].sort((a, b) => a.name.localeCompare(b.name))
+    const members = useMemo(() => [...organization.members].sort((a, b) => a.name.localeCompare(b.name)), [organization.members])
     const [creating, setCreating] = useState(false)
     const creationFormId = useId()
     const [customizing, setCustomizing] = useState(false)
     const [draftAssignees, setDraftAssignees] = useState<string[]>([])
     const [addingTo, setAddingTo] = useState<string | null>(null)
     const [error, setError] = useState("")
-    const [draggedTask, setDraggedTask] = useState<{id: string; todoId: string; boardRevision: number; height: number; origin: TaskPlacement} | null>(null)
-    const [dropTarget, setDropTarget] = useState<TaskPlacement | null>(null)
-    const dragPreviewPlacement = dropTarget ?? draggedTask?.origin
-    const dragPreviewCleanup = useRef<(() => void) | null>(null)
-    useEffect(() => () => dragPreviewCleanup.current?.(), [])
-
-    function previewTaskDrop(column: HTMLElement, taskId: string, clientY: number) {
-        const columnId = column.dataset.todoColumnId
-        if (!columnId) return
-        const position = taskDropPosition(column, taskId, clientY)
-        setDropTarget(current => current?.columnId === columnId && current.position === position ? current : {columnId, position})
-    }
-
-    function startDrag(event: DragEvent<HTMLDivElement>, task: TodoTask, position: number) {
-        const card = event.currentTarget
-        const board = card.closest<HTMLElement>(".workshop-todo-board")
-        if (!selected || !board) {event.preventDefault(); return}
-        dragPreviewCleanup.current?.()
-        const bounds = card.getBoundingClientRect()
-        const offsetX = event.clientX - bounds.left
-        const offsetY = event.clientY - bounds.top
-        const preview = card.cloneNode(true) as HTMLElement
-        preview.classList.remove("workshop-task-dragging")
-        preview.classList.add("workshop-task-drag-preview")
-        preview.inert = true
-        preview.setAttribute("aria-hidden", "true")
-        preview.removeAttribute("id")
-        preview.removeAttribute("draggable")
-        preview.style.width = bounds.width + "px"
-        preview.style.height = bounds.height + "px"
-        preview.style.left = bounds.left + "px"
-        preview.style.top = bounds.top + "px"
-        document.body.appendChild(preview)
-        const blank = document.createElement("canvas")
-        blank.width = blank.height = 1
-        event.dataTransfer.setDragImage(blank, 0, 0)
-        event.dataTransfer.setData("text/plain", task.id)
-        event.dataTransfer.effectAllowed = "move"
-        let dragX = event.clientX, dragY = event.clientY, lastTiltX = dragX
-        let scrollFrame: number | undefined, lastScrollTime: number | undefined
-
-        const scrollBoard = (time: number) => {
-            const elapsed = lastScrollTime === undefined ? 16 : Math.min(time - lastScrollTime, 32)
-            scrollFrame = lastScrollTime = undefined
-            if (!board.isConnected) {endDrag(); return}
-            if (board.scrollWidth <= board.clientWidth) return
-
-            const rect = board.getBoundingClientRect()
-            const edgeSize = Math.min(72, rect.width / 4)
-            const fromLeft = dragX - rect.left, fromRight = rect.right - dragX
-            const distance = Math.min(fromLeft, fromRight)
-            if (dragY < rect.top || dragY >= rect.top + board.clientHeight || distance >= edgeSize || distance < -edgeSize) return
-
-            const direction = fromLeft < fromRight ? -1 : 1
-            const speed = 100 + 800 * (1 - Math.max(0, distance) / edgeSize)
-            const previousScroll = board.scrollLeft
-            board.scrollLeft += direction * Math.max(1, speed * elapsed / 1000)
-            if (board.scrollLeft === previousScroll) return
-
-            // Drag events can be sparse while the pointer is still and columns move underneath it.
-            const column = taskColumnAtPoint(board, dragX, dragY)
-            if (column) previewTaskDrop(column, task.id, dragY)
-            else setDropTarget(null)
-            lastScrollTime = time
-            scrollFrame = requestAnimationFrame(scrollBoard)
-        }
-        const move = (pointer: globalThis.DragEvent) => {
-            dragX = pointer.clientX
-            dragY = pointer.clientY
-            preview.style.left = dragX - offsetX + "px"
-            preview.style.top = dragY - offsetY + "px"
-            const delta = dragX - lastTiltX
-            if (Math.abs(delta) >= 2) {
-                preview.style.setProperty("--drag-tilt", delta > 0 ? "2deg" : "-2deg")
-                lastTiltX = dragX
-            }
-            scrollFrame ??= requestAnimationFrame(scrollBoard)
-        }
-        const stopScrolling = () => {
-            if (scrollFrame !== undefined) cancelAnimationFrame(scrollFrame)
-            scrollFrame = lastScrollTime = undefined
-        }
-        const leaveDocument = (pointer: globalThis.DragEvent) => {
-            if (pointer.relatedTarget === null && (pointer.target === document.documentElement ||
-                pointer.clientX <= 0 || pointer.clientX >= window.innerWidth || pointer.clientY <= 0 || pointer.clientY >= window.innerHeight)) stopScrolling()
-        }
-        const cleanup = () => {
-            stopScrolling()
-            preview.remove()
-            document.removeEventListener("dragenter", move)
-            document.removeEventListener("dragover", move)
-            document.removeEventListener("dragleave", leaveDocument)
-            document.removeEventListener("drop", endDrag)
-            document.removeEventListener("dragend", endDrag)
-            dragPreviewCleanup.current = null
-        }
-        document.addEventListener("dragenter", move)
-        document.addEventListener("dragover", move)
-        document.addEventListener("dragleave", leaveDocument)
-        document.addEventListener("drop", endDrag)
-        document.addEventListener("dragend", endDrag)
-        dragPreviewCleanup.current = cleanup
-        setDraggedTask({id: task.id, todoId: selected.id, boardRevision: selected.boardRevision, height: bounds.height,
-            origin: {columnId: task.status, position}})
-    }
-
-    function endDrag() {
-        dragPreviewCleanup.current?.()
-        setDraggedTask(null)
-        setDropTarget(null)
-    }
-
     const saving = useRef(false)
     const canManage = hasWorkshopPermission(organization, userId ?? "current", "Manage tasks")
-    const busy = creatingTodo || creatingTask || movingTask || assigningTask || updatingTask || deletingTask || updatingDates
+    const editingBusy = creatingTodo || creatingTask || assigningTask || updatingTask || deletingTask || updatingDates
+    const busy = editingBusy || movingTask
+    const movingTaskId = movingTask ? movingTaskArgs?.taskId : undefined
 
-    function allowTaskDrop(event: DragEvent<HTMLDivElement>) {
-        if (!canManage || busy || !draggedTask || draggedTask.todoId !== selected?.id) return
-        const column = taskColumnAtPoint(event.currentTarget, event.clientX, event.clientY)
-        if (!column) return
-        event.preventDefault()
-        event.dataTransfer.dropEffect = "move"
-        previewTaskDrop(column, draggedTask.id, event.clientY)
-    }
+    const taskActions = useRef<TodoBoardTaskActions | null>(null)
+    useLayoutEffect(() => {
+        // Keep handlers stable for unchanged cards while applying the current board revision and save lock.
+        if (!selected || !canManage || busy || isFetching) {
+            taskActions.current = null
+            return
+        }
 
-    function dropTask(event: DragEvent<HTMLDivElement>) {
-        if (!canManage || busy || !draggedTask || draggedTask.todoId !== selected?.id) return
-        const column = taskColumnAtPoint(event.currentTarget, event.clientX, event.clientY)
-        const columnId = column?.dataset.todoColumnId
-        if (!column || !columnId) return
-        event.preventDefault()
-        const position = dropTarget?.columnId === columnId ? dropTarget.position : taskDropPosition(column, draggedTask.id, event.clientY)
-        endDrag()
-        void moveBoardTask(draggedTask.id, columnId, position, draggedTask.boardRevision)
-    }
+        taskActions.current = {
+            edit: task => setEditing({task, boardRevision: selected.boardRevision}),
+            remove: task => setDeleting({task, boardRevision: selected.boardRevision}),
+            duplicate: task => void duplicateTask(task),
+            move: (task, status) => void moveBoardTask(task.id, status),
+            moveWithinColumn: (task, direction) => {
+                const column = tasksByColumn.get(task.status)
+                const index = column?.findIndex(candidate => candidate.id === task.id) ?? -1
+                const position = index + direction
+                if (column && index >= 0 && position >= 0 && position < column.length) {
+                    void moveBoardTask(task.id, task.status, position)
+                }
+            },
+            assign: (task, id, remove) => void changeAssignee(task.id, id, remove),
+        }
+    })
+
+    const boardDrag = useTodoBoardDrag(selected, canManage && !busy && !isFetching, (taskId, todoId, columnId, position, revision) => {
+        if (selected?.id === todoId && canManage && !busy) void moveBoardTask(taskId, columnId, position, revision)
+    })
 
     function closeCreationDialog() {
         if (busy) return
@@ -484,7 +422,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
             <section className="workshop-page-heading workshop-todo-heading compact connection-node-anchor" ref={headingRef}>
                 <div className="workshop-todo-heading-main">
                     {selectedId &&
-                        <Button type="button" variant="ghost" size="icon" aria-label="Back to TODOs" title="Back to TODOs"
+                        <Button type="button" variant="ghost" size="icon" aria-label="Back to TODOs" data-tooltip="Back to TODOs"
                                 onClick={() => openTodo(null)}><ArrowLeft aria-hidden="true"/></Button>}
                     <div className="workshop-todo-heading-details">
                         <div className="workshop-todo-title-row">
@@ -523,49 +461,27 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                             description="This TODO is no longer available in this project."/>
                         : selected ? (
                             <div className="workshop-board workshop-todo-board"
-                                 data-dragging={draggedTask ? "" : undefined}
-                                 onDragEnter={allowTaskDrop}
-                                 onDragOver={allowTaskDrop}
-                                 onDrop={dropTask}
+                                 {...boardDrag}
+                                 onDragStart={event => event.preventDefault()}
                                  aria-busy={busy || isFetching}>
                                 {columns.map(({id, name}, columnIndex) => {
                                     const isComplete = columnIndex === columns.length - 1
                                     const Icon = isComplete ? CheckCircle2 : columnIndex === 0 ? Circle : Clock3
-                                    const tasks = selected.tasks.filter(t => t.status === id)
-                                    const preview = draggedTask?.todoId === selected.id && dragPreviewPlacement?.columnId === id ? dragPreviewPlacement : null
-                                    const insertBefore = preview ? tasks.filter(task => task.id !== draggedTask?.id)[preview.position]?.id : undefined
-                                    const dropSlot = preview && draggedTask && <div className="workshop-task-drop-slot" aria-hidden="true" style={{height: draggedTask.height}}/>
-                                    return <section
-                                        className={`workshop-board-column${dropTarget?.columnId === id ? " workshop-board-column-drop" : ""}`}
-                                        data-todo-column-id={id}
-                                        key={id}
-                                        onDragLeave={event => {
-                                            const next = event.relatedTarget ?? document.elementFromPoint(event.clientX, event.clientY)
-                                            if (!(next instanceof Node) || !event.currentTarget.contains(next)) {
-                                                setDropTarget(current => current?.columnId === id ? null : current)
-                                            }
-                                        }}>
+                                    const tasks = tasksByColumn.get(id) ?? []
+                                    return <section className="workshop-board-column" data-todo-column-id={id} key={id}>
                                         <header id={`todo-column-${id}`} tabIndex={-1} className="connection-node-anchor">
                                             <span><Icon/><strong>{name}</strong><b>{tasks.length}</b></span>{isComplete &&
                                             <small className="workshop-column-complete"
-                                                   title="Tasks in this column count as complete">Complete</small>}
+                                                   data-tooltip="Tasks in this column count as complete">Complete</small>}
                                             <ConnectionLightning node={{kind: "todo-column", id: id, parentId: selected.id, label: name}}/>
                                         </header>
                                         <div className="workshop-task-list" role="region" aria-label={`${name} tasks`} tabIndex={0}>
-                                            {tasks.map((task, index) => <Fragment key={task.id}>
-                                                {task.id === insertBefore && dropSlot}
-                                                <TodoTaskCard task={task} columns={columns} members={members} userId={userId}
-                                                    canManage={canManage} disabled={busy || isFetching} dragging={draggedTask?.id === task.id}
-                                                    onEdit={() => setEditing({task, boardRevision: selected.boardRevision})}
-                                                    onDelete={() => setDeleting({task, boardRevision: selected.boardRevision})}
-                                                    onDuplicate={() => void duplicateTask(task)} onMove={status => void moveBoardTask(task.id, status)}
-                                                    onMoveUp={index > 0 ? () => void moveBoardTask(task.id, id, index - 1) : undefined}
-                                                    onMoveDown={index < tasks.length - 1 ? () => void moveBoardTask(task.id, id, index + 1) : undefined}
-                                                    onAssign={(id, remove) => void changeAssignee(task.id, id, remove)} onError={setError}
-                                                    onDragStart={event => startDrag(event, task, index)} onDragEnd={endDrag}/>
-                                            </Fragment>)}
-                                            {!insertBefore && dropSlot}
-                                            {!tasks.length && !dropSlot && <p className="workshop-todo-empty-column">No tasks yet</p>}
+                                            {tasks.map((task, index) =>
+                                                <TodoBoardTaskCard key={task.id} task={task} columns={columns} members={members} userId={userId}
+                                                    canManage={canManage} disabled={editingBusy || task.id === movingTaskId}
+                                                    canMoveUp={index > 0} canMoveDown={index < tasks.length - 1}
+                                                    actions={taskActions} onError={setError}/>)}
+                                            {!tasks.length && <p className="workshop-todo-empty-column">No tasks yet</p>}
                                         </div>
                                         {canManage &&
                                             <Button className="workshop-add-task" disabled={busy} variant="ghost"

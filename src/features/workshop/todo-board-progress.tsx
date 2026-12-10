@@ -2,14 +2,23 @@ import type {CSSProperties} from "react"
 import type {TodoColumn, TodoTask} from "./todo-api"
 import "./todo-board-progress.css"
 
-const columnColors = ["#94a3b8", "#fbbf24", "#38bdf8", "#c4b5fd"]
 const formatShare = new Intl.NumberFormat(undefined, {style: "percent", maximumFractionDigits: 1})
+
+function getColumnColor(index: number, columnCount: number) {
+    if (index === columnCount - 1) return "var(--primary)"
+
+    const accentStrength = 45 + 55 * index / (columnCount - 1)
+    return `color-mix(in oklab, var(--primary) ${accentStrength}%, var(--muted))`
+}
 
 export function getTodoBoardProgress(tasks: readonly Pick<TodoTask, "status">[], columns: readonly TodoColumn[]) {
     const total = tasks.length
+    const counts = new Map<string, number>()
+    for (const {status} of tasks) counts.set(status, (counts.get(status) ?? 0) + 1)
+
     const segments = columns.map((column, index) => ({...column,
-        count: tasks.filter(task => task.status === column.id).length,
-        color: index === columns.length - 1 ? "#86efac" : columnColors[index % columnColors.length],
+        count: counts.get(column.id) ?? 0,
+        color: getColumnColor(index, columns.length),
     }))
     const completed = segments.at(-1)?.count ?? 0
     const percent = total ? Math.round(completed / total * 100) : 0

@@ -1,16 +1,18 @@
 .workshop-content:has(.workshop-todo-board) { display: flex; flex-direction: column; overflow: hidden; }
 .workshop-page.workshop-board-page {
+    --todo-page-max-width: 1216px;
     width: 100%;
-    max-width: 1216px;
+    max-width: var(--todo-page-max-width);
     padding-inline: clamp(1rem, 1.25vw, 1.5rem);
 }
 @media (width > 1920px) {
-    .workshop-page.workshop-board-page { max-width: 1400px; }
+    .workshop-page.workshop-board-page { --todo-page-max-width: 1400px; }
 }
 .workshop-page.workshop-board-page:has(> .workshop-todo-board) {
+    --todo-width-by-column-count: calc(4rem + 24rem * var(--todo-column-count));
     flex: 1;
     height: 100%;
-    max-width: calc(4rem + 24rem * var(--todo-column-count));
+    max-width: min(var(--todo-page-max-width), var(--todo-width-by-column-count));
     min-height: 0;
     overflow: hidden;
     padding-block: clamp(.75rem, 2dvh, 1.25rem);
@@ -38,7 +40,7 @@
 .workshop-board.workshop-todo-board {
     flex: 1 1 0;
     min-height: 0;
-    grid-template-columns: repeat(var(--todo-column-count), minmax(15rem, 1fr));
+    grid-template-columns: repeat(var(--todo-column-count), minmax(max(20rem, var(--todo-column-fill-width, 0px)), 1fr));
     grid-template-rows: minmax(0, 1fr);
     overflow-x: auto;
     overflow-y: hidden;
@@ -47,7 +49,14 @@
 .workshop-shell[data-page-fullscreen] .workshop-board-page {
     padding-inline: clamp(.75rem, 1.25vw, 1.5rem);
 }
-.workshop-shell[data-page-fullscreen] .workshop-board-page:has(> .workshop-todo-board) { max-width: none; }
+.workshop-shell[data-page-fullscreen] .workshop-board-page:has(> .workshop-todo-board) {
+    max-width: var(--todo-width-by-column-count);
+}
+@media (640px < width <= 1920px) {
+    .workshop-shell:not([data-page-fullscreen]) .workshop-todo-board {
+        --todo-column-fill-width: calc((100% - 2 * var(--workshop-board-gap)) / 3);
+    }
+}
 @media (max-width: 640px) {
     .workshop-board.workshop-todo-board {
         grid-template-columns: repeat(var(--todo-column-count), min(78vw, 300px));
@@ -64,11 +73,12 @@
     scrollbar-gutter: stable both-edges;
     padding-inline: .3rem;
 }
-.workshop-board.workshop-todo-board[data-dragging] { scroll-snap-type: none; }
+.workshop-board.workshop-todo-board:is([data-dragging], [data-panning]) { scroll-snap-type: none; }
+.workshop-todo-board[data-panning], .workshop-todo-board[data-panning] * { cursor: grabbing; user-select: none; }
+.workshop-todo-board[data-dragging] { cursor: grabbing; user-select: none; }
 .workshop-todo-board[data-dragging] .workshop-task-list { overflow-anchor: none; }
-/* Keep the list as the native drop target while the cards change position. */
-.workshop-todo-board[data-dragging] .workshop-task-list > *,
-.workshop-todo-board[data-dragging] .workshop-task-list > * * { pointer-events: none; }
+.workshop-todo-board .workshop-task-drag-handle { touch-action: none; }
+.workshop-task-list:has(> .workshop-task-drop-slot) > .workshop-todo-empty-column { display: none; }
 .workshop-todo-board .workshop-task-list > * { flex-shrink: 0; }
 .workshop-todo-board .workshop-task-list:focus { outline: none; }
 .workshop-board-column:has(> .workshop-task-list:focus-visible) > header strong { text-decoration: underline 2px; text-underline-offset: .25em; }

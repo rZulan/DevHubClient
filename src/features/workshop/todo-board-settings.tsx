@@ -1,5 +1,5 @@
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
-import {type FormEvent, useState} from "react"
+import {type FormEvent, useRef, useState} from "react"
 import {ArrowDown, ArrowUp, Plus, Trash2} from "lucide-react"
 import {Button} from "@/components/ui/button"
 import {Dialog, DialogContent, DialogHeader, DialogTitle} from "@/components/ui/dialog"
@@ -12,10 +12,17 @@ export function TodoBoardSettings({todo, organizationId, onClose}: {
     onClose: () => void
 }) {
     const [columns, setColumns] = useState<TodoColumn[]>(() => todo.columns.map(column => ({...column})))
+    const addedColumnId = useRef<string | null>(null)
     const [revision] = useState(todo.boardRevision)
     const [error, setError] = useState("")
     const [save, {isLoading}] = useConfigureTodoColumnsMutation()
     const removedTasks = todo.tasks.filter(task => !columns.some(column => column.id === task.status)).length
+
+    function addColumn() {
+        const id = `col_${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`
+        addedColumnId.current = id
+        setColumns(current => [...current, {id, name: "New column"}])
+    }
 
     function reorder(index: number, direction: number) {
         setColumns(current => {
@@ -52,7 +59,12 @@ export function TodoBoardSettings({todo, organizationId, onClose}: {
             <DialogHeader><DialogTitle>Customize board</DialogTitle></DialogHeader>
             <form onSubmit={submit} className="workshop-board-settings">
                 <ol>
-                    {columns.map((column, index) => <li key={column.id}>
+                    {columns.map((column, index) => <li key={column.id} ref={element => {
+                        if (element && column.id === addedColumnId.current) {
+                            element.scrollIntoView({block: "nearest"})
+                            addedColumnId.current = null
+                        }
+                    }}>
                         <span className="workshop-column-position">{index + 1}</span>
                         <div><Input aria-label={`Column ${index + 1} name`} required maxLength={50} value={column.name}
                                     disabled={isLoading}
@@ -63,21 +75,19 @@ export function TodoBoardSettings({todo, organizationId, onClose}: {
                             {index === columns.length - 1 && <small>Complete · rightmost column</small>}
                         </div>
                         <Button type="button" variant="ghost" size="icon" aria-label={`Move ${column.name} left`}
-                                title="Move left" disabled={isLoading || index === 0}
+                                data-tooltip="Move left" disabled={isLoading || index === 0}
                                 onClick={() => reorder(index, -1)}><ArrowUp/></Button>
                         <Button type="button" variant="ghost" size="icon" aria-label={`Move ${column.name} right`}
-                                title="Move right" disabled={isLoading || index === columns.length - 1}
+                                data-tooltip="Move right" disabled={isLoading || index === columns.length - 1}
                                 onClick={() => reorder(index, 1)}><ArrowDown/></Button>
                         <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${column.name}`}
-                                title="Remove column" disabled={isLoading || columns.length === 1}
+                                data-tooltip="Remove column" disabled={isLoading || columns.length === 1}
                                 onClick={() => setColumns(current => current.filter(item => item.id !== column.id))}><Trash2/></Button>
                     </li>)}
                 </ol>
-                <Button type="button" variant="outline" disabled={isLoading || columns.length >= 5}
-                        onClick={() => setColumns(current => [...current, {
-                            id: `col_${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`,
-                            name: "New column"
-                        }])}><Plus/> Add column ({columns.length}/5)</Button>
+                <Button type="button" variant="outline" disabled={isLoading} onClick={addColumn}>
+                    <Plus/> Add column
+                </Button>
                 {removedTasks > 0 &&
                     <p className="text-sm text-muted-foreground">{removedTasks} task{removedTasks === 1 ? "" : "s"} in
                         removed columns will move to the nearest remaining column. No tasks will be deleted.</p>}

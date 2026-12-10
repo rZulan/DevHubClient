@@ -10877,12 +10877,15 @@
 
 .workshop-task.workshop-task-drag-preview {
     position: fixed;
+    inset: 0 auto auto 0;
     z-index: 10000;
+    will-change: translate, rotate;
     pointer-events: none;
     margin: 0;
     opacity: .95;
-    transform: translateY(-3px) rotate(var(--drag-tilt, 0deg)) scale(1.01);
-    transition: transform 160ms ease-out;
+    transform: translateY(-3px) scale(1.01);
+    rotate: var(--drag-tilt, 0deg);
+    transition: rotate 160ms ease-out;
     border-color: var(--primary);
     box-shadow: 0 12px 28px rgb(0 0 0 / .2);
 }
@@ -10894,6 +10897,7 @@
 @media (prefers-reduced-motion: reduce) {
     .workshop-task.workshop-task-drag-preview {
         transform: none;
+        rotate: none;
         transition: none;
     }
 }
