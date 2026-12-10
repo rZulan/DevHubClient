@@ -1,4 +1,4 @@
-import {ArrowLeft, ArrowUpRight, Gauge, X} from "lucide-react"
+import {ArrowLeft, Gauge} from "lucide-react"
 import {
     type CSSProperties,
     memo,
@@ -19,6 +19,7 @@ import {Avatar, AvatarFallback, AvatarImage} from "@/components/ui/avatar"
 import {UserAvatar} from "@/components/user-avatar"
 import {getUserHandle, getUserInitials} from "@/features/auth/user-display"
 import {type DiscoveryProfile, useDiscoveryProfilesInfiniteQuery} from "@/features/discovery/discovery-api"
+import {DiscoveryMiniProfile, getDiscoveryDisplayName} from "@/features/discovery/discovery-profile-view"
 import {nextTravelerWave} from "@/features/discovery/traveler-schedule"
 
 const randomAt = (seed: number) => {
@@ -440,7 +441,7 @@ function TravelerStream({
                 return {
                     ...profile,
                     duration: 0.82 + randomAt(waveNumber * 7 + index + 13) * 0.42,
-                    fullName: `${profile.firstName} ${profile.lastName}`.trim() || profile.username,
+                    fullName: getDiscoveryDisplayName(profile),
                     x: Math.cos(angle) * distance * 80,
                     y: Math.sin(angle) * distance * 68,
                 }
@@ -665,48 +666,11 @@ function TravelerHoverOverlay({
                 className="discovery-profile-backdrop"
             />
             <div className="discovery-hover-content">
-                <TravelerProfileTablet onDismiss={onDismiss} traveler={traveler}/>
+                <DiscoveryMiniProfile onDismiss={onDismiss} profile={traveler}/>
                 <div aria-hidden="true" className="discovery-hover-avatar">
                     <UserAvatar className="size-full" draggable={false} user={traveler}/>
                 </div>
             </div>
-        </div>
-    )
-}
-
-function TravelerProfileTablet({
-                                   onDismiss,
-                                   traveler,
-                               }: {
-    onDismiss: () => void
-    traveler: Traveler
-}) {
-    return (
-        <div className="discovery-profile">
-            <div className="discovery-profile-rail discovery-profile-rail-top"/>
-            <div className="discovery-profile-screen">
-                <button
-                    aria-label="Close mini profile"
-                    className="discovery-profile-close"
-                    onClick={onDismiss}
-                    type="button"
-                >
-                    <X aria-hidden="true"/>
-                </button>
-                <div className="discovery-profile-status">
-                    <span>Traveler</span>
-                </div>
-                <p className="discovery-profile-name">{traveler.fullName}</p>
-                <p className="discovery-profile-handle">@{traveler.username}</p>
-                <Link
-                    aria-label={`Visit ${traveler.fullName}'s profile`}
-                    className="discovery-profile-visit"
-                    to={`/users/${encodeURIComponent(traveler.username)}`}
-                >
-                    Visit profile <ArrowUpRight aria-hidden="true"/>
-                </Link>
-            </div>
-            <div className="discovery-profile-rail discovery-profile-rail-bottom"/>
         </div>
     )
 }

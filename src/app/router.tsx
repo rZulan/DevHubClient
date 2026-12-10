@@ -241,6 +241,12 @@ export const router = createBrowserRouter([
                                         }),
                                     },
                                     {
+                                        path: "discovery",
+                                        lazy: async () => ({
+                                            Component: (await import("@/pages/account/discovery-settings-page")).DiscoverySettingsPage,
+                                        }),
+                                    },
+                                    {
                                         path: "account",
                                         lazy: async () => ({
                                             Component: (await import("@/pages/account/account-page")).AccountPage,
