@@ -41,6 +41,7 @@ export const ErdRelationshipLine = memo(function ErdRelationshipLine({connection
         {(["from", "to"] as const).map(end => {
             const port = route[end === "from" ? "source" : "target"]
             return <g key={end} className="erd-endpoint" role="button" tabIndex={0} aria-pressed={selected}
+                data-tooltip={selected && canEdit ? "Drag the circle to a table edge to reattach. Arrow keys choose an edge." : "Select relationship"}
                 aria-label={`${selected && canEdit ? "Reattach" : "Select"} ${end === "from" ? "left" : "right"} end of ${name}`} transform={`translate(${port.x} ${port.y}) rotate(${erdPortAngles[port.edge]})`}
                 onPointerDown={event => {
                     event.stopPropagation()
@@ -53,7 +54,6 @@ export const ErdRelationshipLine = memo(function ErdRelationshipLine({connection
                     const edge = ({ArrowLeft: "left", ArrowRight: "right", ArrowUp: "top", ArrowDown: "bottom"} as Record<string, ErdEdge>)[event.key]
                     if (edge && canEdit) {event.preventDefault(); event.stopPropagation(); onReattach?.(relation.id, end, {tableId: end === "from" ? from.id : to.id, anchor: {edge, offset: .5}})}
                 }}>
-                <title>{selected && canEdit ? "Drag the circle to a table edge to reattach. Arrow keys choose an edge." : "Select relationship"}</title>
                 {showNotations && <ErdEndSymbol end={end === "from" ? ends.leftEnd : ends.rightEnd}/>}
                 <rect className="erd-endpoint-hit" x="-5" y="-17" width="42" height="34" rx="5"/>
                 {selected && canEdit && <>

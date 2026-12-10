@@ -12132,7 +12132,9 @@
     .tool-layer-list svg { width: 13px; height: 13px; flex-shrink: 0; }
     .tool-layer-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .tool-layer-list small { margin-left: auto; color: var(--muted-foreground); }
-    .tool-canvas.workshop-ideation { flex: 1; min-width: 0; min-height: 0; width: auto; height: auto; outline: none; }
+    .tool-canvas.workshop-ideation { flex: 1; min-width: 0; min-height: 0; width: auto; height: auto; background-image: none; }
+    .tool-canvas-grid { position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(var(--workshop-canvas-dot) 1px, transparent 1px); }
+    .tool-canvas:is(.panning, .pan-preview) > :is(.tool-canvas-grid, .tool-world) { will-change: transform; }
     .tool-world { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
     .tool-node { position: absolute; touch-action: none; cursor: move; }
     .tool-node.locked { cursor: default; }

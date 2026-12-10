@@ -6,7 +6,6 @@ import {ErdConnections} from "@/features/workshop/erd-connections"
 import {useErdRoutePlan} from "@/features/workshop/use-erd-route-plan"
 import {saveCanvasView} from "@/features/workshop/canvas-view-storage"
 import {ErdTableOverview} from "@/features/workshop/erd-table-overview"
-import {isErdTableOverview} from "@/features/workshop/erd-table-detail"
 import {newField, tableHeight, type ErdDocument} from "@/features/workshop/tool-documents"
 import geometry from "./erd-dense-routing.json"
 import "@/index.css"
@@ -48,9 +47,9 @@ export function Preview() {
                     setDocument({...document, tables: document.tables.map(table => moved.has(table.id) ? {...table, x: moved.get(table.id)!.x, y: moved.get(table.id)!.y} : table)})
                     setMoves(count => count + 1)
                 }} renderConnections={(positions, viewport) => <ErdConnections document={document} plan={plan} positions={positions} viewport={viewport} selectedId={relation} onSelect={setRelation} canEdit showRelationships={!hidden}/>}
-                renderNode={(node, {zoom}) => {
+                renderNode={(node, {panning, zooming}) => {
                     const table = document.tables.find(table => table.id === node.id)!
-                    return isErdTableOverview(zoom, selected.includes(node.id)) ? <ErdTableOverview table={table}/> : <article className="erd-table"><header><strong>{table.name}</strong></header>{table.fields.map(field => <div className="erd-field-row" key={field.id}>{field.name}</div>)}</article>
+                    return panning || zooming ? <ErdTableOverview table={table}/> : <article className="erd-table"><header><strong>{table.name}</strong></header>{table.fields.map(field => <div className="erd-field-row" key={field.id}>{field.name}</div>)}</article>
                 }}>
                 <button onClick={() => {saveCanvasView("erd-drag-performance-preview", {zoom: .75, pan: {x: 140, y: 100}}); setRevision(value => value + 1)}}>Focus origin</button>
             </ToolCanvas>

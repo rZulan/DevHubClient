@@ -29,8 +29,8 @@ export function ErdRelationshipEndpoints({document, relation, canEdit, onChange}
                 event.preventDefault(); setActive(next)
                 event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next === "from" ? 0 : 1]?.focus()
             }}>
-                <small>{relationshipEndCounts[index ? ends.rightEnd : ends.leftEnd]}</small><strong title={tables[end]?.name}>{tables[end]?.name}</strong>
-                <code title={relationshipFieldIds(relation, end).map(id => tables[end]?.fields.find(field => field.id === id)?.name).join(", ")}>{relationshipFieldIds(relation, end).map(id => tables[end]?.fields.find(field => field.id === id)?.name).join(", ")}</code>
+                <small>{relationshipEndCounts[index ? ends.rightEnd : ends.leftEnd]}</small><strong data-tooltip={tables[end]?.name}>{tables[end]?.name}</strong>
+                <code data-tooltip={relationshipFieldIds(relation, end).map(id => tables[end]?.fields.find(field => field.id === id)?.name).join(", ")}>{relationshipFieldIds(relation, end).map(id => tables[end]?.fields.find(field => field.id === id)?.name).join(", ")}</code>
             </button>)}
             <svg className="erd-endpoint-connector" viewBox="0 -14 80 28" aria-label={`${relationshipEndCounts[ends.leftEnd]} to ${relationshipEndCounts[ends.rightEnd]}`} role="img"><path d="M0 0H80"/><ErdEndSymbol end={ends.leftEnd}/><g transform="translate(80 0) scale(-1 1)"><ErdEndSymbol end={ends.rightEnd}/></g></svg>
         </div>

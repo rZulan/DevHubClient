@@ -1,12 +1,25 @@
-import {useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent, type MouseEvent} from "react"
+import {useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent, type MouseEvent} from "react"
 import {Hand, Link2, MousePointer2, Redo2, Undo2} from "lucide-react"
 import {Button} from "@/components/ui/button"
 import {ZoomControls} from "./ideas/canvas-controls"
-import {canvasGridBackground, combinedBounds, fitBounds, zoomAt, type Bounds, type CanvasView} from "./canvas-view"
+import {canvasGridSpacing, combinedBounds, fitBounds, zoomAt, type Bounds, type CanvasView} from "./canvas-view"
 import {connectionTargetAt} from "./connection-drag"
 import {useCanvasTouch} from "./use-canvas-touch"
 import {canvasViewport, intersectsViewport} from "./canvas-visibility"
 import {readCanvasView, saveCanvasView} from "./canvas-view-storage"
+
+// Refresh culling within the 192px overscan so content is ready before it enters view.
+const panCullStep = 96
+const maxTranslatedGridTile = 128
+const panFollowMs = 15
+const maxPanLag = 24
+const wheelEaseMs = 140
+const zoomPreviewIdleMs = 250
+
+function interpolateView(from: CanvasView, to: CanvasView, progress: number): CanvasView {
+    const mix = (start: number, end: number) => start * (1 - progress) + end * progress
+    return {zoom: mix(from.zoom, to.zoom), pan: {x: mix(from.pan.x, to.pan.x), y: mix(from.pan.y, to.pan.y)}}
+}
 
 export type ToolCanvasNode = Bounds & {id: string; name?: string; locked?: boolean}
 export type NodePosition = {id: string; x: number; y: number; width: number; height: number}
@@ -24,7 +37,7 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
     undo, redo, canUndo, canRedo, onDelete, onDuplicate, onCopy, onPaste, fileDrop, children, emptyState, contentBounds, onConnect, fitViewKey, viewStorageKey, cullNodes = false, deferMoves = false, renderConnections, connectionHint = "Click to connect or drag to another table", label = "Design canvas"}: {
     nodes: ToolCanvasNode[]; selectedIds: string[]; onSelect: (ids: string[]) => void
     onMove: (positions: NodePosition[]) => void; onResize?: (id: string, width: number, height: number) => void
-    renderNode: (node: ToolCanvasNode, view: {zoom: number}) => ReactNode; connections?: ReactNode; canEdit: boolean
+    renderNode: (node: ToolCanvasNode, view: {zoom: number; panning: boolean; zooming: boolean}) => ReactNode; connections?: ReactNode; canEdit: boolean
     beginTransaction: () => void; endTransaction: () => void; undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean
     onDelete: () => void; onDuplicate?: (offset: number) => void; onCopy?: () => string; onPaste?: (text: string, offset: number) => boolean; children?: ReactNode
     fileDrop?: {hint: string; onDrop: (files: FileList) => void}
@@ -36,14 +49,18 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
     cullNodes?: boolean; deferMoves?: boolean; renderConnections?: (positions: NodePosition[], viewport?: Bounds) => ReactNode
     connectionHint?: string; label?: string
 }) {
-    const root = useRef<HTMLDivElement>(null)
+    const root = useRef<HTMLDivElement>(null), world = useRef<HTMLDivElement>(null), grid = useRef<HTMLDivElement>(null)
     const lastPaste = useRef({text: "", count: 0})
     const [savedView] = useState(() => readCanvasView(viewStorageKey))
     const [view, setView] = useState<CanvasView>(savedView ?? {zoom: .85, pan: {x: 50, y: 100}})
     const {zoom, pan} = view
-    useEffect(() => {saveCanvasView(viewStorageKey, view)}, [viewStorageKey, view])
+    const displayedView = useRef(view)
+    const previewViews = useRef(new WeakSet<CanvasView>())
+    const [reducedMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)"))
     const [hand, setHand] = useState(false), [space, setSpace] = useState(false), [snapping, setSnapping] = useState(true)
     const [panning, setPanning] = useState(false)
+    const [panPreviewing, setPanPreviewing] = useState(false)
+    const [zoomPreviewing, setZoomPreviewing] = useState(false)
     const [fileDragging, setFileDragging] = useState(false)
     const suppressPanClick = useRef(false)
     const [marquee, setMarquee] = useState<Bounds>()
@@ -51,60 +68,166 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
     const [viewportSize, setViewportSize] = useState({width: 0, height: 0})
     const [movePreview, setMovePreview] = useState<NodePosition[]>([])
     const latestMove = useRef<NodePosition[]>([]), moveFrame = useRef<number | undefined>(undefined)
-    const wheelView = useRef<{zoom: number; pan: {x: number; y: number}} | undefined>(undefined)
+    const panPreview = useRef<CanvasView | undefined>(undefined), panFrame = useRef<number | undefined>(undefined)
+    const previousPanFrameTime = useRef<number | undefined>(undefined)
+    const lastCulledPan = useRef(pan)
+    const wheelMotion = useRef<{from: CanvasView; target: CanvasView; start?: number} | undefined>(undefined)
     const wheelFrame = useRef<number | undefined>(undefined)
+    const zoomPreviewTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+    const gesture = useRef<{mode: "pan" | "move" | "resize" | "select" | "connect"; x: number; y: number; pan: typeof pan; nodes: ToolCanvasNode[]; id?: string; base: string[]; moved: boolean} | undefined>(undefined)
+    useEffect(() => {
+        if (!panning && !panPreview.current && !wheelMotion.current && !previewViews.current.has(view)) saveCanvasView(viewStorageKey, view)
+    }, [viewStorageKey, view, panning])
+    const updatePreviewView = useCallback((next: CanvasView) => {
+        // A delayed React effect can run after the animation has already ended.
+        previewViews.current.add(next)
+        setView(next)
+    }, [])
     const previewById = new Map(movePreview.map(node => [node.id, node]))
     const displayNodes = movePreview.length ? nodes.map(node => previewById.has(node.id) ? {...node, ...previewById.get(node.id)!} : node) : nodes
     const viewport = cullNodes ? canvasViewport({zoom, pan}, viewportSize) : undefined
+    const gridSpacing = canvasGridSpacing(zoom)
+    const translateGrid = gridSpacing <= maxTranslatedGridTile
+    const drawCanvas = useCallback((next: CanvasView) => {
+        displayedView.current = next
+        const {pan, zoom} = next
+        if (world.current) world.current.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`
+        if (!grid.current) return
+        const spacing = canvasGridSpacing(zoom)
+        if (spacing <= maxTranslatedGridTile) {
+            // A whole tile of extra background lets the layers move together without repainting the dot pattern.
+            const offset = (position: number) => ((position % spacing) + spacing) % spacing - spacing
+            grid.current.style.transform = `translate(${offset(pan.x)}px, ${offset(pan.y)}px)`
+        } else {
+            // At extreme zoom keep the grid layer bounded to the viewport.
+            grid.current.style.transform = ""
+            grid.current.style.backgroundPosition = `${pan.x - spacing / 2}px ${pan.y - spacing / 2}px`
+        }
+    }, [])
+    useLayoutEffect(() => {if (!panPreview.current) drawCanvas(view)}, [drawCanvas, view])
+
+    const finishPan = useCallback((settle = false, snapToTarget = false) => {
+        if (gesture.current?.mode === "pan") {gesture.current = undefined; setPanning(false)}
+        const target = panPreview.current
+        if (settle || !target) return
+        if (panFrame.current !== undefined) cancelAnimationFrame(panFrame.current)
+        panFrame.current = undefined; panPreview.current = undefined
+        previousPanFrameTime.current = undefined
+        setPanPreviewing(false)
+        const next = snapToTarget ? target : displayedView.current
+        setView({...next})
+    }, [])
+    const animatePan = useCallback(function animatePan(now: number) {
+        const target = panPreview.current
+        if (!target) return
+        const from = displayedView.current, distance = Math.hypot(target.pan.x - from.pan.x, target.pan.y - from.pan.y)
+        const elapsed = previousPanFrameTime.current === undefined ? 1000 / 60 : now - previousPanFrameTime.current
+        // Ease small movements while keeping fast drags close to the pointer.
+        const remaining = Math.min(maxPanLag, distance * Math.exp(-elapsed / panFollowMs))
+        const arrived = reducedMotion.matches || remaining < .5
+        const next = arrived ? target : interpolateView(from, target, 1 - remaining / distance)
+        drawCanvas(next)
+        previousPanFrameTime.current = arrived ? undefined : now
+        panFrame.current = arrived ? undefined : requestAnimationFrame(animatePan)
+        if (arrived && !gesture.current) {
+            panPreview.current = undefined
+            setPanPreviewing(false)
+            setView(target)
+            return
+        }
+        const previous = lastCulledPan.current
+        if (cullNodes && Math.max(Math.abs(next.pan.x - previous.x), Math.abs(next.pan.y - previous.y)) >= panCullStep) {
+            lastCulledPan.current = next.pan
+            updatePreviewView(next)
+        }
+    }, [cullNodes, drawCanvas, reducedMotion, updatePreviewView])
     function previewMove(positions: NodePosition[]) {
         latestMove.current = positions
         if (moveFrame.current === undefined) moveFrame.current = requestAnimationFrame(() => {moveFrame.current = undefined; setMovePreview(latestMove.current)})
     }
-    const gesture = useRef<{mode: "pan" | "move" | "resize" | "select" | "connect"; x: number; y: number; pan: typeof pan; nodes: ToolCanvasNode[]; id?: string; base: string[]; moved: boolean} | undefined>(undefined)
-    const touch = useCanvasTouch(root, view, setView, () => end())
-    useEffect(() => {
-        function release() {setSpace(false); if (gesture.current?.mode === "pan") {gesture.current = undefined; setPanning(false)}}
-        window.addEventListener("blur", release)
-        return () => window.removeEventListener("blur", release)
+    const finishZoomPreview = useCallback(() => {
+        clearTimeout(zoomPreviewTimer.current)
+        zoomPreviewTimer.current = undefined
+        setZoomPreviewing(false)
+    }, [])
+    const scheduleZoomPreviewEnd = useCallback(() => {
+        clearTimeout(zoomPreviewTimer.current)
+        zoomPreviewTimer.current = setTimeout(finishZoomPreview, zoomPreviewIdleMs)
+    }, [finishZoomPreview])
+    const showZoomPreview = useCallback(() => {
+        clearTimeout(zoomPreviewTimer.current)
+        zoomPreviewTimer.current = undefined
+        setZoomPreviewing(true)
     }, [])
     useEffect(() => () => {
         if (moveFrame.current !== undefined) cancelAnimationFrame(moveFrame.current)
+        if (panFrame.current !== undefined) cancelAnimationFrame(panFrame.current)
         if (wheelFrame.current !== undefined) cancelAnimationFrame(wheelFrame.current)
-        if (wheelView.current) saveCanvasView(viewStorageKey, wheelView.current)
+        clearTimeout(zoomPreviewTimer.current)
+        const target = panPreview.current ?? wheelMotion.current?.target
+        if (target) saveCanvasView(viewStorageKey, target)
     }, [viewStorageKey])
-    const cancelWheel = useCallback(() => {
+    const cancelZoom = useCallback(() => {
+        finishZoomPreview()
+        if (!wheelMotion.current) return
         if (wheelFrame.current !== undefined) cancelAnimationFrame(wheelFrame.current)
-        wheelFrame.current = undefined; wheelView.current = undefined
-    }, [])
+        wheelFrame.current = undefined; wheelMotion.current = undefined
+        setView({...displayedView.current})
+    }, [finishZoomPreview])
+    const touch = useCanvasTouch(root, () => displayedView.current, next => {
+        const current = displayedView.current
+        if (next.zoom === current.zoom && next.pan.x === current.pan.x && next.pan.y === current.pan.y) return
+        showZoomPreview()
+        setView(next)
+    }, () => {cancelZoom(); end()}, scheduleZoomPreviewEnd)
+    useEffect(() => {
+        function release() {setSpace(false); finishPan(); cancelZoom()}
+        window.addEventListener("blur", release)
+        return () => window.removeEventListener("blur", release)
+    }, [cancelZoom, finishPan])
     const changeZoom = useCallback((next: number, anchor?: {x: number; y: number}) => {
-        if (!Number.isFinite(next) || next <= 0) return
-        cancelWheel()
+        const current = displayedView.current
+        if (!Number.isFinite(next) || next <= 0 || next === current.zoom) return
         const width = root.current?.clientWidth ?? 1
         if (!Number.isFinite(width / next)) return
         const position = anchor ?? {x: width / 2, y: (root.current?.clientHeight ?? 1) / 2}
-        setView(current => {
-            if (next === current.zoom) return current
-            const nextPan = zoomAt(current.zoom, current.pan, next, position)
-            return Number.isFinite(nextPan.x) && Number.isFinite(nextPan.y) ? {zoom: next, pan: nextPan} : current
-        })
-    }, [cancelWheel])
+        const nextPan = zoomAt(current.zoom, current.pan, next, position)
+        if (!Number.isFinite(nextPan.x) || !Number.isFinite(nextPan.y)) return
+        cancelZoom()
+        finishPan()
+        showZoomPreview()
+        scheduleZoomPreviewEnd()
+        setView({zoom: next, pan: nextPan})
+    }, [cancelZoom, finishPan, scheduleZoomPreviewEnd, showZoomPreview])
+    const animateWheel = useCallback(function animateWheel(now: number) {
+        const motion = wheelMotion.current
+        if (!motion) return
+        motion.start ??= now - 1000 / 60
+        const time = reducedMotion.matches ? 1 : Math.min(1, (now - motion.start) / wheelEaseMs)
+        if (time === 1) {
+            wheelFrame.current = undefined; wheelMotion.current = undefined
+            scheduleZoomPreviewEnd()
+            setView(motion.target)
+        } else {
+            // Interpolating translation and scale together keeps the cursor anchor fixed.
+            updatePreviewView(interpolateView(motion.from, motion.target, 1 - (1 - time) ** 3))
+            wheelFrame.current = requestAnimationFrame(animateWheel)
+        }
+    }, [reducedMotion, scheduleZoomPreviewEnd, updatePreviewView])
     const wheel = useEffectEvent((event: WheelEvent) => {
         event.preventDefault()
         if (gesture.current || !root.current || root.current.querySelector("[data-connection-dragging=true]")) return
         const rect = root.current.getBoundingClientRect()
         const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? root.current.clientHeight : 1)
-        const current = wheelView.current ?? {zoom, pan}, next = current.zoom * Math.exp(-delta * .0015)
-        if (!Number.isFinite(next) || next <= 0) return
+        const current = wheelMotion.current?.target ?? displayedView.current, next = current.zoom * Math.exp(-delta * .0015)
+        if (!Number.isFinite(next) || next <= 0 || next === current.zoom) return
         const nextPan = zoomAt(current.zoom, current.pan, next, {x: event.clientX - rect.left, y: event.clientY - rect.top})
         if (!Number.isFinite(nextPan.x) || !Number.isFinite(nextPan.y) || !Number.isFinite(root.current.clientWidth / next)) return
-        wheelView.current = {zoom: next, pan: nextPan}
-        // Trackpads can send several wheel events per frame. Accumulate every
-        // delta, but reconcile the visible diagram only once before painting.
-        if (wheelFrame.current === undefined) wheelFrame.current = requestAnimationFrame(() => {
-            const view = wheelView.current
-            wheelFrame.current = undefined; wheelView.current = undefined
-            if (view) setView(view)
-        })
+        finishPan()
+        showZoomPreview()
+        // Keep the accumulated destination as new wheel input redirects the motion.
+        wheelMotion.current = {from: displayedView.current, target: {zoom: next, pan: nextPan}}
+        if (wheelFrame.current === undefined) wheelFrame.current = requestAnimationFrame(animateWheel)
     })
     useEffect(() => {
         const canvas = root.current
@@ -112,12 +235,15 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
         canvas.addEventListener("wheel", wheel, {passive: false})
         return () => canvas.removeEventListener("wheel", wheel)
     }, [])
-    const fit = useCallback(() => {
+    const fit = useCallback((fromControl = false) => {
         if (!root.current) return
-        cancelWheel()
+        cancelZoom()
+        finishPan()
         const viewport = {width: root.current.clientWidth, height: root.current.clientHeight}
-        setView(fitBounds(combinedBounds([...nodes, ...(contentBounds ?? [])]), viewport))
-    }, [cancelWheel, contentBounds, nodes])
+        const next = fitBounds(combinedBounds([...nodes, ...(contentBounds ?? [])]), viewport)
+        if (fromControl && next.zoom !== displayedView.current.zoom) {showZoomPreview(); scheduleZoomPreviewEnd()}
+        setView(next)
+    }, [cancelZoom, contentBounds, finishPan, nodes, scheduleZoomPreviewEnd, showZoomPreview])
     const fitResizedView = useEffectEvent(() => {if (nodes.length) fit()})
     const previousFitKey = useRef(fitViewKey)
     useEffect(() => {
@@ -136,6 +262,7 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
             canvasWidth = canvas.clientWidth; canvasHeight = canvas.clientHeight
             if (initialized || savedView) {
                 if ((dx || dy) && !gesture.current && !canvas.querySelector("[data-connection-dragging=true]")) {
+                    finishPan(); cancelZoom()
                     setView(current => ({...current, pan: {x: current.pan.x + dx, y: current.pan.y + dy}}))
                 }
                 return
@@ -145,10 +272,11 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
         })
         observer.observe(root.current)
         return () => observer.disconnect()
-    }, [hasNodes, cullNodes, savedView])
+    }, [cancelZoom, finishPan, hasNodes, cullNodes, savedView])
     function start(event: PointerEvent, node?: ToolCanvasNode, resize = false) {
         if (gesture.current || event.button !== 0 && event.button !== 1) return
-        cancelWheel()
+        finishPan(); cancelZoom()
+        const {pan} = displayedView.current
         event.stopPropagation(); event.preventDefault(); root.current?.focus({preventScroll: true})
         const panning = hand || space || event.button === 1 || event.pointerType === "touch" && !node
         let ids = selectedIds
@@ -161,7 +289,8 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
         if (!root.current) return
         root.current.setPointerCapture(event.pointerId)
         gesture.current = {mode: panning ? "pan" : resize ? "resize" : node ? "move" : "select", x: event.clientX, y: event.clientY,
-            pan, nodes: nodes.filter(item => ids.includes(item.id) && !item.locked), id: node?.id, base: event.shiftKey ? selectedIds : [], moved: false}
+            pan, nodes: panning ? [] : nodes.filter(item => ids.includes(item.id) && !item.locked), id: node?.id, base: event.shiftKey ? selectedIds : [], moved: false}
+        if (panning) lastCulledPan.current = pan
         setPanning(panning); suppressPanClick.current = panning
         if (!panning && !node && !event.shiftKey) onSelect([])
         if (!panning && node) beginTransaction()
@@ -169,7 +298,7 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
     function startConnection(event: PointerEvent<HTMLButtonElement>, node: ToolCanvasNode) {
         if (event.defaultPrevented || gesture.current || event.button !== 0 || !canEdit || !onConnect || !root.current) return
         event.stopPropagation(); event.preventDefault()
-        cancelWheel()
+        cancelZoom()
         root.current.focus({preventScroll: true}); root.current.setPointerCapture(event.pointerId)
         const button = event.currentTarget.getBoundingClientRect()
         const point = worldPoint({clientX: button.left + button.width / 2, clientY: button.top + button.height / 2})
@@ -178,11 +307,21 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
     }
     function worldPoint(event: Pick<PointerEvent, "clientX" | "clientY">) {
         const rect = root.current!.getBoundingClientRect()
+        const {pan, zoom} = displayedView.current
         return {x: (event.clientX - rect.left - pan.x) / zoom, y: (event.clientY - rect.top - pan.y) / zoom}
     }
     function move(event: PointerEvent) {
         const drag = gesture.current
         if (!drag) return
+        if (drag.mode === "pan") {
+            if (!panPreview.current) {
+                if (event.clientX === drag.x && event.clientY === drag.y) return
+                setPanPreviewing(true)
+            }
+            panPreview.current = {zoom, pan: {x: drag.pan.x + event.clientX - drag.x, y: drag.pan.y + event.clientY - drag.y}}
+            if (panFrame.current === undefined) panFrame.current = requestAnimationFrame(animatePan)
+            return
+        }
         const dx = (event.clientX - drag.x) / zoom, dy = (event.clientY - drag.y) / zoom
         if (drag.mode === "connect" && drag.id && root.current) {
             drag.moved ||= Math.hypot(event.clientX - drag.x, event.clientY - drag.y) >= 4
@@ -192,8 +331,7 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
             return
         }
         drag.moved ||= Math.abs(dx) + Math.abs(dy) > 2
-        if (drag.mode === "pan") setView(current => ({...current, pan: {x: drag.pan.x + dx * zoom, y: drag.pan.y + dy * zoom}}))
-        else if (drag.mode === "move" && drag.moved) {
+        if (drag.mode === "move" && drag.moved) {
             const first = drag.nodes[0]
             if (!first) return
             const snapX = snapping && !event.altKey ? Math.round((first.x + dx) / 8) * 8 - first.x : dx
@@ -214,6 +352,12 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
     }
     function end(event?: PointerEvent) {
         const drag = gesture.current
+        if (drag?.mode === "pan") {
+            const released = event?.type === "pointerup"
+            if (released) move(event)
+            finishPan(released && !reducedMotion.matches, released)
+            return
+        }
         if (deferMoves && drag?.mode === "move") {
             if (event?.type === "pointerup") move(event)
             if (moveFrame.current !== undefined) {cancelAnimationFrame(moveFrame.current); moveFrame.current = undefined}
@@ -246,18 +390,20 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
         <Button size="sm" variant={snapping ? "secondary" : "ghost"} aria-pressed={snapping} onClick={() => setSnapping(value => !value)}>Snap {snapping ? "on" : "off"}</Button>
         {children}
     </div>, [canEdit, canRedo, canUndo, children, handActive, redo, snapping, undo])
-    const zoomControls = useMemo(() => <ZoomControls zoom={zoom} onZoom={changeZoom} onFit={fit}/>, [zoom, changeZoom, fit])
-    return <div className={`tool-canvas workshop-ideation ${handActive ? "hand-tool" : ""} ${panning ? "panning" : ""}`} ref={root} tabIndex={0} aria-label={label}
+    const zoomControls = useMemo(() => <ZoomControls zoom={zoom} onZoom={changeZoom} onFit={() => fit(true)}/>, [zoom, changeZoom, fit])
+    return <div className={`tool-canvas workshop-ideation ${handActive ? "hand-tool" : ""} ${panning ? "panning" : ""} ${panPreviewing ? "pan-preview" : ""}`} ref={root} tabIndex={0} aria-label={label}
                 {...touch}
                 onPointerDownCapture={event => {
                     if (!event.currentTarget.contains(event.target as Node)) return
                     suppressPanClick.current = false
                     touch.onPointerDownCapture?.(event)
-                    if (event.defaultPrevented || gesture.current || (event.target as Element).closest(".tool-canvas-actions, .workshop-zoom-control")) return
+                    const target = event.target as Element
+                    if (event.defaultPrevented || gesture.current || target.closest(".workshop-zoom-control")) return
+                    finishPan(); cancelZoom()
+                    if (target.closest(".tool-canvas-actions")) return
                     if (event.button === 1 || event.button === 0 && (hand || space)) start(event)
                 }}
                 onClickCapture={blockPanClick} onDoubleClickCapture={blockPanClick}
-                style={{"--canvas-pan-x": `${pan.x}px`, "--canvas-pan-y": `${pan.y}px`, "--canvas-zoom": zoom, ...canvasGridBackground(zoom, pan)} as CSSProperties}
                 onPointerDown={event => {if (!(event.target as HTMLElement).closest("button, input, textarea, select, a, [contenteditable=true]")) start(event)}} onPointerMove={move} onPointerUp={end} onPointerCancel={() => end()} onLostPointerCapture={() => end()}
                 onAuxClick={event => {if (event.button === 1) event.preventDefault()}}
                 onDragOver={fileDrop && (event => {
@@ -300,10 +446,10 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
                     if (event.defaultPrevented) return
                     const modified = event.ctrlKey || event.metaKey, key = event.key.toLowerCase()
                     if (event.code === "Space") {event.preventDefault(); setSpace(true)}
-                    if (event.key === "Escape") {end(); onSelect([]); setHand(false)}
+                    if (event.key === "Escape") {end(); finishPan(); cancelZoom(); onSelect([]); setHand(false)}
                     if (!modified && !event.altKey && key === "h") setHand(true)
                     if (!modified && !event.altKey && key === "v") setHand(false)
-                    if (event.key === "0" && (event.ctrlKey || event.metaKey)) {event.preventDefault(); fit()}
+                    if (event.key === "0" && (event.ctrlKey || event.metaKey)) {event.preventDefault(); fit(true)}
                     if (modified && ["+", "=", "-"].includes(event.key)) {event.preventDefault(); changeZoom(zoom * (event.key === "-" ? 1 / 1.2 : 1.2)); return}
                     if (modified && key === "a") {event.preventDefault(); if (!gesture.current) onSelect(nodes.map(node => node.id)); return}
                     if (!canEdit) return
@@ -319,13 +465,16 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
                             y: node.y + (event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0)})))
                     }
                 }} onKeyUp={event => {if (event.code === "Space") setSpace(false)}}>
+        <div ref={grid} className="tool-canvas-grid" aria-hidden="true" style={{backgroundSize: `${gridSpacing}px ${gridSpacing}px`,
+            backgroundPosition: translateGrid ? `${-gridSpacing / 2}px ${-gridSpacing / 2}px` : undefined,
+            right: translateGrid ? -gridSpacing : 0, bottom: translateGrid ? -gridSpacing : 0}}/>
         {actions}
-        <div className="tool-world" style={{transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`}}>
+        <div ref={world} className="tool-world">
             {renderConnections ? renderConnections(movePreview, viewport) : connections}
             {displayNodes.filter(node => !cullNodes || selectedIds.includes(node.id) || intersectsViewport(node, viewport)).map(node => <div key={node.id} className={`tool-node ${selectedIds.includes(node.id) ? "selected" : ""} ${node.locked ? "locked" : ""} ${connection?.targetId === node.id ? "connection-target" : ""}`}
                 style={{left: node.x, top: node.y, width: node.width, height: node.height}} onPointerDown={event => start(event, node)}>
-                {renderNode(node, {zoom})}
-                {onConnect && canEdit && <button type="button" className="tool-connect-handle" aria-label={`Connect ${node.name ?? "table"}`} title={connectionHint}
+                {renderNode(node, {zoom, panning: panPreviewing, zooming: zoomPreviewing})}
+                {onConnect && canEdit && <button type="button" className="tool-connect-handle" aria-label={`Connect ${node.name ?? "table"}`} data-tooltip={connectionHint}
                     onPointerDown={event => startConnection(event, node)} onClick={event => {if (event.detail === 0) onConnect(node.id, "")}}><Link2 aria-hidden="true"/></button>}
                 {canEdit && onResize && !node.locked && selectedIds.includes(node.id) && <button type="button" aria-label="Resize selected layer" className="tool-resize-handle" onPointerDown={event => start(event, node, true)}/>}
             </div>)}

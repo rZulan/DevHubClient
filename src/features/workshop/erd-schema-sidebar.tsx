@@ -23,7 +23,6 @@ export function ErdSchemaSidebar({document, canEdit, collapsed, onToggle, select
     const drag = useRef<{x: number; width: number} | null>(null)
     const [draft, setDraft] = useState<SqlDraft | null>(null)
     const [error, setError] = useState(""), [notice, setNotice] = useState("")
-    const [warnings, setWarnings] = useState<string[] | null>(null)
     const [sqlTheme, setSqlTheme] = useState(() => {
         try {return localStorage.getItem(sqlThemeStorageKey) || noteCodeTheme.id}
         catch {return noteCodeTheme.id}
@@ -47,20 +46,19 @@ export function ErdSchemaSidebar({document, canEdit, collapsed, onToggle, select
 
     function change(next: string) {
         setDraft(next === generated.source ? null : {source: next, base: draft?.base ?? version})
-        setError(""); setNotice(""); setWarnings(null)
+        setError(""); setNotice("")
     }
-    function apply(acceptWarnings = false) {
+    function apply() {
         if (!canEdit || !draft || stale) return
         setError(""); setNotice("")
         try {
-            const result = prepareErdSql(source, document)
-            if (result.warnings.length && !acceptWarnings) {setWarnings(result.warnings); return}
-            onApply(result.document)
-            setDraft(null); setWarnings(null)
-            setNotice(`Applied SQL · ${result.document.tables.length} ${result.document.tables.length === 1 ? "table" : "tables"}`)
-        } catch (failure) {setWarnings(null); setError(failure instanceof Error ? failure.message : "Could not apply SQL.")}
+            const {document: next} = prepareErdSql(source, document)
+            onApply(next)
+            setDraft(null)
+            setNotice(`Applied SQL · ${next.tables.length} ${next.tables.length === 1 ? "table" : "tables"}`)
+        } catch (failure) {setError(failure instanceof Error ? failure.message : "Could not apply SQL.")}
     }
-    function useDiagramSql() {setDraft(null); setWarnings(null); setError(""); setNotice("")}
+    function useDiagramSql() {setDraft(null); setError(""); setNotice("")}
     function changeSqlTheme(theme: string) {
         setSqlTheme(theme)
         try {localStorage.setItem(sqlThemeStorageKey, theme)} catch { /* Keep the selection for this session when storage is unavailable. */ }
@@ -80,12 +78,11 @@ export function ErdSchemaSidebar({document, canEdit, collapsed, onToggle, select
             <Tabs.Content value="sql" className="erd-schema-tab erd-schema-code">
                 {stale && <WorkshopToast variant="warning">The diagram changed. Your SQL draft is kept. <button type="button" onClick={useDiagramSql}>Use current diagram SQL</button></WorkshopToast>}
                 {generated.error && !dirty && <WorkshopToast variant="error">{generated.error}</WorkshopToast>}
-                <SqlSourceEditor source={source} theme={sqlTheme} onThemeChange={changeSqlTheme} readOnly={!canEdit} onChange={change} onApply={() => apply(warnings !== null)}/>
+                <SqlSourceEditor source={source} theme={sqlTheme} onThemeChange={changeSqlTheme} readOnly={!canEdit} onChange={change} onApply={apply}/>
                 {error && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}
-                {warnings && <WorkshopToast variant="warning" title="Review SQL notes before applying" duration={Infinity}><ul>{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul></WorkshopToast>}
                 {notice && <WorkshopToast variant="success" onDismiss={() => setNotice("")}>{notice}</WorkshopToast>}
                 <footer className="erd-schema-table-actions">
-                    <Button size="sm" disabled={!canEdit || !dirty || stale} onClick={() => apply(warnings !== null)}><Check/>{warnings ? "Apply with notes" : "Apply SQL"}</Button>
+                    <Button size="sm" disabled={!canEdit || !dirty || stale} onClick={apply}><Check/>Apply SQL</Button>
                 </footer>
             </Tabs.Content>
         <div className="erd-schema-resizer" role="separator" tabIndex={0} aria-label="Resize schema sidebar" aria-orientation="vertical" aria-valuemin={280} aria-valuemax={resizeLimit()} aria-valuenow={Math.min(width, resizeLimit())}
@@ -128,7 +125,7 @@ function SqlSourceEditor({source, theme, onThemeChange, readOnly, onChange, onAp
         {themeLoadError && <WorkshopToast variant="info">Editor themes could not load. Your SQL is still available.</WorkshopToast>}
         <div className="erd-sql-source" data-theme={palette.id} style={{background: palette.background, color: palette.foreground, colorScheme: palette.type, "--erd-sql-ink": palette.foreground, "--erd-sql-paper": palette.background} as CSSProperties}>
         <DropdownMenu>
-            <DropdownMenuTrigger asChild><button type="button" className="erd-sql-theme-button" aria-label="SQL editor theme" title={`Theme: ${palette.label}`} disabled={!themes}><Palette size={16}/></button></DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild><button type="button" className="erd-sql-theme-button" aria-label="SQL editor theme" data-tooltip={`Theme: ${palette.label}`} disabled={!themes}><Palette size={16}/></button></DropdownMenuTrigger>
             <DropdownMenuContent className="erd-sql-theme-menu" align="end">
                 <DropdownMenuLabel>Editor theme</DropdownMenuLabel>
                 <DropdownMenuRadioGroup value={selectedTheme} onValueChange={onThemeChange}>

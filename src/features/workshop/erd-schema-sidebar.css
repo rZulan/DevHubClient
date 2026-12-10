@@ -24,7 +24,7 @@
 .erd-schema-tables .tool-layer-list > button > small { flex-shrink: 0; color: var(--muted-foreground); }
 .erd-sql-theme-button { position: absolute; z-index: 1; top: 8px; right: 22px; display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid color-mix(in srgb, var(--erd-sql-ink) 18%, transparent); border-radius: 6px; background: var(--erd-sql-paper); color: var(--erd-sql-ink); cursor: pointer; }
 .erd-sql-theme-button:hover, .erd-sql-theme-button[data-state="open"] { background: color-mix(in srgb, var(--erd-sql-ink) 10%, var(--erd-sql-paper)); }
-.erd-sql-theme-button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.erd-sql-theme-button:focus-visible { background: color-mix(in srgb, var(--erd-sql-ink) 30%, var(--erd-sql-paper)); outline: none; }
 .erd-sql-theme-button:disabled { opacity: .6; cursor: default; }
 .erd-sql-theme-menu { width: 240px; max-height: min(360px, var(--radix-dropdown-menu-content-available-height)); }
 .erd-sql-source { position: relative; flex: 1; min-width: 0; min-height: 180px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
@@ -32,7 +32,6 @@
 .erd-sql-source > pre { overflow: hidden; pointer-events: none; }
 .erd-sql-source code { font: inherit; }
 .erd-sql-source > textarea { overflow: auto; resize: none; color: transparent; -webkit-text-fill-color: transparent; caret-color: var(--erd-sql-ink); background: transparent; outline: none; }
-.erd-sql-source:focus-within { border-color: var(--ring); box-shadow: 0 0 0 1px var(--ring); }
 .erd-sql-source > textarea::selection { background: #80808066; }
 .erd-sql-source > textarea::placeholder { -webkit-text-fill-color: #969696; color: #969696; }
 .erd-sql-error, .erd-sql-conflict { flex-shrink: 0; max-height: 100px; overflow: auto; color: var(--destructive); font-size: 12px; line-height: 1.6; white-space: pre-line; }
@@ -47,3 +46,6 @@
 .workshop-drawer .erd-schema-sidebar:not(.erd-panel-collapsed) { width: 100%; min-width: 0; max-width: none; }
 .workshop-drawer .erd-schema-resizer { display: none; }
 @media (max-height: 620px) { .erd-sql-source { min-height: 100px; } }
+@media (forced-colors: active) {
+    .erd-sql-theme-button:focus-visible, .erd-sql-source > textarea:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+}

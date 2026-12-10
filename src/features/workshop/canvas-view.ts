@@ -2,7 +2,7 @@ export type Bounds = { x: number; y: number; width: number; height: number; rota
 export type CanvasView = {zoom: number; pan: {x: number; y: number}}
 
 /** Thin the world grid in powers of two before its dots get closer than 16 screen pixels. */
-export function canvasGridBackground(zoom: number, pan: {x: number; y: number}, baseSpacing = 24) {
+export function canvasGridSpacing(zoom: number, baseSpacing = 24) {
     const scale = Number.isFinite(zoom) && zoom > 0 ? zoom : 1
     const projected = baseSpacing * scale
     let spacing = projected
@@ -10,7 +10,11 @@ export function canvasGridBackground(zoom: number, pan: {x: number; y: number}, 
         const level = Math.ceil(Math.log2(16) - Math.log2(projected))
         spacing = Math.max(16, level <= 1023 ? projected * 2 ** level : 2 ** (Math.log2(projected) + level))
     }
-    if (!Number.isFinite(spacing)) spacing = baseSpacing
+    return Number.isFinite(spacing) ? spacing : baseSpacing
+}
+
+export function canvasGridBackground(zoom: number, pan: {x: number; y: number}, baseSpacing = 24) {
+    const spacing = canvasGridSpacing(zoom, baseSpacing)
     return {
         backgroundSize: `${spacing}px ${spacing}px`,
         // A radial gradient's center is half a tile from its origin. Keep a dot at world (0, 0).

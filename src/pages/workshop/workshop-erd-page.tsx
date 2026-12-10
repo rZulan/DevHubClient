@@ -38,7 +38,6 @@ import {ErdSchemaSidebar} from "@/features/workshop/erd-schema-sidebar"
 import {copyErdTables, insertErdTables, readErdClipboard} from "@/features/workshop/erd-clipboard"
 import {ErdJunctionDialog} from "@/features/workshop/erd-junction-dialog"
 import {ErdTableOverview} from "@/features/workshop/erd-table-overview"
-import {isErdTableOverview} from "@/features/workshop/erd-table-detail"
 import "@/features/workshop/erd-table-card.css"
 
 export function WorkshopErdPage() {
@@ -228,7 +227,7 @@ function ErdEditor() {
     }
     const renderedTables = useMemo(() => new Map(document.tables.map(table => [table.id, <div key={table.id} className="erd-table-card"><article className="erd-table">
                         <header className="connection-node-anchor">
-                            <Database/><strong><ErdEditableName name={table.name} label={`Rename table ${table.name}`} canEdit={canEdit} onChange={name => updateTable(table.id, {name})}/></strong>
+                            <strong><ErdEditableName name={table.name} label={`Rename table ${table.name}`} canEdit={canEdit} onChange={name => updateTable(table.id, {name})}/></strong>
                             <span className="erd-table-card-meta">
                                 <small>{table.fields.length} columns</small>
                                 <ConnectionLightning node={{kind: "erd-table", id: table.id, label: table.name}}/>
@@ -238,7 +237,7 @@ function ErdEditor() {
                             <span className="erd-field-key">{item.primary ? <KeyRound/> : renderIndex.foreignKeys.get(table.id)?.has(item.id) ? <Link2/> : null}</span>
                             <ErdEditableName name={item.name} label={`Rename column ${table.name}.${item.name}`} canEdit={canEdit} onChange={name => setDocument(current => ({...current, tables: current.tables.map(value => value.id === table.id ? {...value, fields: value.fields.map(column => column.id === item.id ? {...column, name} : column)} : value)}))}/>
                             <span className="erd-table-card-meta">
-                                <small title={item.autoIncrement ? "Generated ID" : undefined}>{erdDisplayType(item)}{item.autoIncrement ? " ↗" : ""}</small>
+                                <small data-tooltip={item.autoIncrement ? "Generated ID" : undefined}>{erdDisplayType(item)}{item.autoIncrement ? " ↗" : ""}</small>
                                 {item.nullable && <i>?</i>}
                                 <ConnectionLightning node={{kind: "erd-column", id: item.id, parentId: table.id, label: `${table.name}.${item.name}`}}/>
                             </span>
@@ -248,22 +247,22 @@ function ErdEditor() {
     const overviewTables = useMemo(() => new Map(document.tables.map(table => [table.id, <ErdTableOverview key={table.id} table={table}/>])), [document.tables])
     return <section ref={workspace} className="project-tool-workspace erd-workspace">
         <ToolDocumentHeader title="Entity relationship diagram" projectName={project!.name} {...editor} canWrite={canWrite} persisted={isPersistedOrganization} onSave={() => void editor.save()} onRetry={editor.retry} onReload={editor.reload} tool="erd" document={document} exporting={exporting} exportItems={<>
-            <DropdownMenuItem title={schemaIssues.length ? "Resolve schema issues before exporting SQL" : `Export ${erdDialectLabels[dialect]} SQL`} disabled={!document.tables.length || !!schemaIssues.length} onSelect={() => {setExportError(""); try {downloadFile(erdSql(document), `schema-${dialect}.sql`, "text/plain")} catch (error) {setExportError(error instanceof Error ? error.message : "Could not export SQL.")}}}><FileCode/>Export as SQL</DropdownMenuItem>
+            <DropdownMenuItem data-tooltip={schemaIssues.length ? "Resolve schema issues before exporting SQL" : `Export ${erdDialectLabels[dialect]} SQL`} disabled={!document.tables.length || !!schemaIssues.length} onSelect={() => {setExportError(""); try {downloadFile(erdSql(document), `schema-${dialect}.sql`, "text/plain")} catch (error) {setExportError(error instanceof Error ? error.message : "Could not export SQL.")}}}><FileCode/>Export as SQL</DropdownMenuItem>
             <DropdownMenuItem disabled={!document.tables.length} onSelect={() => void exportPng()}><ImageDown/>Export as PNG</DropdownMenuItem>
         </>}>
             <label className="erd-database-target">Database<WorkshopSelect aria-label="Database target" disabled={!canEdit} value={dialect} onValueChange={selectedValue => setDocument(current => ({...current, dialect: selectedValue as ErdDialect}))}>{erdDialects.map(value => <option key={value} value={value}>{erdDialectLabels[value]}</option>)}</WorkshopSelect></label>
-            <Button size="sm" variant="outline" className="erd-auto-arrange" role="switch" aria-label="Auto arrange" aria-checked={autoArrange} disabled={!canEdit} title={autoArrange ? "Auto arrange is on. Tables rearrange after dropping or updating them." : "Auto arrange is off. Keep tables in their manual positions."} onClick={() => {
+            <Button size="sm" variant="outline" className="erd-auto-arrange" role="switch" aria-label="Auto arrange" aria-checked={autoArrange} disabled={!canEdit} data-tooltip={autoArrange ? "Auto arrange is on. Tables rearrange after dropping or updating them." : "Auto arrange is off. Keep tables in their manual positions."} onClick={() => {
                 const enabled = !autoArrange
                 setAutoArrange(enabled)
                 try {localStorage.setItem(autoArrangeKey, String(enabled))} catch { /* Keep the preference for this session when storage is unavailable. */ }
                 if (enabled) {applyDocument(arrangeErd); setArrangement(value => value + 1)}
             }}><LayoutGrid/> Auto arrange<span className="erd-auto-arrange-track" aria-hidden="true"><i/></span></Button>
-            <Button size="sm" variant={hideNotations ? "secondary" : "outline"} role="switch" aria-label="Hide notations" aria-checked={hideNotations} title="Hide cardinality symbols while keeping relationship lines visible" onClick={() => {
+            <Button size="sm" variant={hideNotations ? "secondary" : "outline"} role="switch" aria-label="Hide notations" aria-checked={hideNotations} data-tooltip="Hide cardinality symbols while keeping relationship lines visible" onClick={() => {
                 const hidden = !hideNotations
                 setHideNotations(hidden)
                 try {localStorage.setItem(hideNotationsKey, String(hidden))} catch { /* Keep the view preference for this session. */ }
             }}><EyeOff/>Hide notations<span className="text-xs text-muted-foreground" aria-hidden="true">{hideNotations ? "On" : "Off"}</span></Button>
-            <Button size="sm" variant={hideRelationships ? "secondary" : "outline"} role="switch" aria-label="Hide relationships" aria-checked={hideRelationships} title="Hide relationship lines and cardinality symbols" onClick={() => {
+            <Button size="sm" variant={hideRelationships ? "secondary" : "outline"} role="switch" aria-label="Hide relationships" aria-checked={hideRelationships} data-tooltip="Hide relationship lines and cardinality symbols" onClick={() => {
                 const hidden = !hideRelationships
                 setHideRelationships(hidden)
                 try {localStorage.setItem(hideRelationshipsKey, String(hidden))} catch { /* Keep the view preference for this session. */ }
@@ -296,7 +295,7 @@ function ErdEditor() {
                     })
                     return changed ? {...current, tables} : current
                 })}
-                renderNode={(node, {zoom}) => isErdTableOverview(zoom, selectedIds.includes(node.id)) ? overviewTables.get(node.id) : renderedTables.get(node.id)}
+                renderNode={(node, {panning, zooming}) => panning || zooming ? overviewTables.get(node.id) : renderedTables.get(node.id)}
                 renderConnections={(positions, viewport) => <ErdConnections document={document} plan={routePlan} showNotations={!hideNotations} showRelationships={!hideRelationships} positions={positions} viewport={viewport} canEdit={canEdit} selectedId={selectedRelationId} onSelect={selectRelation} onReattach={reattach}/>}>
                 <Button size="sm" variant="secondary" disabled={!canEdit} onClick={addTable}><Plus/> Table</Button>
                 {canEdit && relationshipSource && document.relationships.length < 2000 && <Button size="sm" variant="outline" onClick={() => setConnecting({fromId: relationshipSource, toId: ""})}>Add relationship</Button>}

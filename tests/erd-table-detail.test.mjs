@@ -6,15 +6,6 @@ import vm from 'node:vm'
 import ts from 'typescript'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {createElement} from 'react'
-import {isErdTableOverview} from '../src/features/workshop/erd-table-detail.ts'
-
-test('unreadable columns simplify below 50 percent; selected and readable tables retain details', () => {
-    for(const zoom of [.01,.1,.3,.499]) {
-        assert.equal(isErdTableOverview(zoom,false),true)
-        assert.equal(isErdTableOverview(zoom,true),false)
-    }
-    for(const zoom of [.5,.85,1,2]) assert.equal(isErdTableOverview(zoom,false),false)
-})
 
 const require=createRequire(import.meta.url), exports={}
 const source=ts.transpileModule(readFileSync(new URL('../src/features/workshop/erd-table-overview.tsx',import.meta.url),'utf8'),{

@@ -55,7 +55,7 @@ export function ErdImportDialog({canEdit, tableCount, dialect, onImport, ref}: {
                 }}/>
                 <div className="erd-import-file-picker">
                     <Button type="button" size="sm" variant="outline" className="shrink-0" aria-describedby={filenameId} disabled={busy || !canEdit} onClick={() => fileInput.current?.click()}>Choose file</Button>
-                    <span id={filenameId} className="min-w-0 truncate" title={file?.name}>{file?.name ?? "No file chosen"}</span>
+                    <span id={filenameId} className="min-w-0 truncate" data-tooltip={file?.name}>{file?.name ?? "No file chosen"}</span>
                 </div>
             </div>
             {busy && <p className="erd-import-reading" role="status"><LoaderCircle className="animate-spin"/> Reading file…</p>}

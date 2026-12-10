@@ -51,7 +51,7 @@ export function ErdTableProperties({table, field, tab, onTabChange, canEdit, rel
                 <label>Table name<input maxLength={150} value={table.name} onChange={event => onUpdateTable({name: event.target.value || "table"})}/></label>
                 <ErdTableConstraints key={table.id} table={table} onChange={onUpdateTable}/>
                 <details className="erd-properties-disclosure"><summary>Position on canvas</summary><div><div className="tool-property-grid"><label>X position<input type="number" value={Math.round(table.x)} onChange={event => onUpdateTable({x: Number(event.target.value)})}/></label><label>Y position<input type="number" value={Math.round(table.y)} onChange={event => onUpdateTable({y: Number(event.target.value)})}/></label></div></div></details>
-                <Button size="sm" variant="ghost" className="tool-delete erd-properties-delete" title="Deletes this table and its relationships" onClick={onDeleteTable}>Delete table</Button>
+                <Button size="sm" variant="ghost" className="tool-delete erd-properties-delete" data-tooltip="Deletes this table and its relationships" onClick={onDeleteTable}>Delete table</Button>
             </fieldset>}
             {tab === "relationships" && relationships}
         </div>

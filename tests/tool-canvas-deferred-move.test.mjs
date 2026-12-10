@@ -15,17 +15,19 @@ const source = ts.transpileModule(readFileSync(new URL('../src/features/workshop
     compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX},
 }).outputText
 
-function canvas(deferMoves = true, overrides = {}, runEffects = false) {
-    const states = [], frames = new Map(), commits = [], history = [], effects = [], cleanups = [], observers = []
+function canvas(deferMoves = true, overrides = {}, runEffects = false, reducedMotion = true) {
+    const states = [], frames = new Map(), timers = new Map(), commits = [], history = [], layouts = [], effects = [], cleanups = [], observers = []
     const nodes = [{id: 'table', x: 0, y: 0, width: 300, height: 100}]
     let cursor = 0, frameId = 0, selected = [], effectEventCursor = 0, wheelHandler
-    function useMemo(create, deps) {
+    let now = 0, timerId = 0
+    function memoize(create, deps) {
         const index = cursor++, previous = states[index]
         if (!previous || deps.some((dep, i) => !Object.is(dep, previous.deps[i]))) states[index] = {deps, value: create()}
         return states[index].value
     }
     const react = {
-        useMemo, useCallback: (callback, deps) => useMemo(() => callback, deps),
+        useMemo: memoize, useCallback: (callback, deps) => memoize(() => callback, deps),
+        useLayoutEffect: (callback, deps) => {memoize(() => layouts.push(callback), deps)},
         useState(initial) {const index = cursor++; if (!(index in states)) states[index] = typeof initial === 'function' ? initial() : initial; return [states[index], next => {states[index] = typeof next === 'function' ? next(states[index]) : next}]},
         useRef(initial) {const index = cursor++; return states[index] ??= {current: initial}},
         useEffect(callback, deps) {
@@ -35,7 +37,8 @@ function canvas(deferMoves = true, overrides = {}, runEffects = false) {
         }, useEffectEvent: callback => {if(effectEventCursor++===0) wheelHandler=callback; return callback},
     }
     const exports = {}
-    vm.runInNewContext(source, {exports, window: {addEventListener() {}, removeEventListener() {}}, ResizeObserver: class {
+    vm.runInNewContext(source, {exports, window: {addEventListener() {}, removeEventListener() {}, matchMedia: () => ({matches: reducedMotion})},
+        setTimeout(callback, delay) {timers.set(++timerId, {callback, at: now + delay}); return timerId}, clearTimeout: id => timers.delete(id), ResizeObserver: class {
         constructor(callback) {this.callback = callback}
         observe() {observers.push(this); this.callback()}
         disconnect() {observers.splice(observers.indexOf(this), 1)}
@@ -52,6 +55,11 @@ function canvas(deferMoves = true, overrides = {}, runEffects = false) {
     }})
     const root = {clientWidth: 1000, clientHeight: 800, focus() {}, addEventListener() {}, removeEventListener() {}, setPointerCapture() {}, querySelector: () => null,
         contains: target => !target.portaled, getBoundingClientRect: () => ({left: 0, top: 0})}
+    const world = {style: {}}
+    function transform() {
+        render()
+        return world.style.transform.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi).map(Number)
+    }
     const event = (x, type = 'pointermove', y = 100) => ({type, button: 0, pointerId: 1, clientX: x, clientY: y, preventDefault() {}, stopPropagation() {}})
     function all(node, result = []) {
         if (Array.isArray(node)) node.forEach(child => all(child, result))
@@ -64,6 +72,8 @@ function canvas(deferMoves = true, overrides = {}, runEffects = false) {
         const result = exports.ToolCanvas({nodes, selectedIds: selected, onSelect: ids => {selected = ids}, onMove: moves => commits.push(moves),
             renderNode: () => null, canEdit: true, deferMoves, beginTransaction: () => history.push('begin'), endTransaction: () => history.push('end'), ...overrides})
         result.props.ref.current = root
+        all(result).find(node => node.props.className === 'tool-world').props.ref.current = world
+        layouts.splice(0).forEach(layout => layout())
         effects.splice(0).forEach(effect => effect())
         return result
     }
@@ -94,10 +104,14 @@ function canvas(deferMoves = true, overrides = {}, runEffects = false) {
         },
         keyUpSpace() {render().props.onKeyUp({code: 'Space'})},
         isPanning() {return render().props.className.split(' ').includes('panning')},
-        pan() {const s = render().props.style; return [parseFloat(s['--canvas-pan-x']), parseFloat(s['--canvas-pan-y'])]},
-        zoom() {return render().props.style['--canvas-zoom']},
+        pan() {return transform().slice(0, 2)},
+        zoom() {return transform()[2]},
         wheel(deltaY) {render(); wheelHandler({deltaY,deltaMode:0,clientX:500,clientY:400,preventDefault(){}})},
-        flush() {const callbacks = [...frames.values()]; frames.clear(); callbacks.forEach(callback => callback())},
+        flush(elapsed = 1000 / 60) {
+            now += elapsed
+            const callbacks = [...frames.values()]; frames.clear(); callbacks.forEach(callback => callback(now))
+            for (const [id, timer] of timers) if (timer.at <= now) {timers.delete(id); timer.callback()}
+        },
         previewX() {return all(render()).find(node => node.props.className?.startsWith('tool-node ')).props.style.left},
         key(key, options = {}) {
             const event = {key, code: key === ' ' ? 'Space' : '', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, repeat: false, defaultPrevented: false, target: {closest: () => options.editing ? {} : null}, preventDefault() {this.defaultPrevented = true}, ...options}
@@ -146,7 +160,7 @@ test('middle-mouse panning captures child gestures, shows dragging state, and ne
     const c = canvas()
     assert.deepEqual(c.capture({button: 1}), {prevented: true, stopped: true})
     assert.equal(c.isHand(), true); assert.equal(c.isPanning(), true)
-    c.move(185)
+    c.move(185); c.flush()
     assert.deepEqual(c.pan(), [135, 100])
     assert.equal(c.commits.length, 0); assert.equal(c.history.length, 0)
     assert.deepEqual(c.selection(), [])
@@ -186,6 +200,31 @@ test('middle-mouse panning highlights Hand and reuses both controls during point
     assert.equal(c.controls().zoom, zoomed.zoom)
 })
 
+test('panning draws the latest pointer each frame and saves only the final view', t => {
+    const storage = canvasStorage(t), key = 'batched-pan-view'
+    viewStorage.saveCanvasView(key, {zoom: 1, pan: {x: 0, y: 0}})
+    const write = storage.setItem, writes = []
+    storage.setItem = (key, value) => {writes.push(JSON.parse(value)); write(key, value)}
+    const viewports = []
+    const c = canvas(true, {viewStorageKey: key, cullNodes: true, renderConnections: (_, viewport) => {viewports.push(viewport); return null}}, true)
+    c.render(); c.render(); writes.length = 0
+    c.capture({button: 1})
+    c.move(150); c.move(175)
+    assert.equal(c.frames.size, 1)
+    assert.deepEqual(c.pan(), [0, 0])
+    c.flush()
+    assert.deepEqual(c.pan(), [75, 0])
+    assert.equal(viewports.at(-1).x, -192, 'existing overscan covers the short pan')
+    c.move(300); c.flush()
+    assert.deepEqual(c.pan(), [200, 0])
+    assert.equal(viewports.at(-1).x, -392, 'a wider pan refreshes visible tables and relationships')
+    assert.deepEqual(writes, [])
+    c.release(315)
+    assert.deepEqual(c.pan(), [215, 0])
+    assert.deepEqual(writes, [{zoom: 1, pan: {x: 215, y: 0}}])
+    assert.equal(c.frames.size, 0)
+})
+
 test('wheel zoom accumulates every delta in one frame while preserving the pointer anchor', () => {
     const c=canvas(), before=c.pan(), zoom=c.zoom()
     c.wheel(80); c.wheel(40); c.wheel(-20)
@@ -199,6 +238,74 @@ test('wheel zoom accumulates every delta in one frame while preserving the point
     assert.ok(Math.abs((400-before[1])/zoom-(400-after[1])/c.zoom())<1e-9)
     c.wheel(20); c.capture({button:1})
     assert.equal(c.frames.size,0,'starting a gesture cancels a pending zoom')
+})
+
+test('pan eases toward the pointer and settles exactly at release', t => {
+    canvasStorage(t)
+    const key = 'eased-pan-view', original = {zoom: 1, pan: {x: 0, y: 0}}
+    viewStorage.saveCanvasView(key, original)
+    let previewing
+    const c = canvas(true, {viewStorageKey: key, renderNode: (_node, {panning}) => {previewing = panning; return null}}, true, false)
+    c.capture({button: 1}); c.render()
+    assert.equal(previewing, false, 'pressing without moving keeps the detailed node')
+    c.move(200); c.flush()
+    assert.ok(c.pan()[0] >= 76 && c.pan()[0] < 100, 'the first frame follows closely and leaves a short transition')
+    assert.equal(previewing, true)
+    c.release(215)
+    assert.equal(c.isPanning(), false)
+    assert.equal(previewing, true, 'the preview stays active until the camera settles')
+    assert.deepEqual(viewStorage.readCanvasView(key), original, 'the animation does not save an intermediate view')
+    c.flush(); assert.ok(c.pan()[0] > 76 && c.pan()[0] < 115)
+    c.flush(120)
+    assert.deepEqual(c.pan(), [115, 0])
+    assert.equal(previewing, false)
+    assert.deepEqual(viewStorage.readCanvasView(key), {zoom: 1, pan: {x: 115, y: 0}})
+    assert.equal(c.frames.size, 0)
+})
+
+test('wheel easing keeps the pointer anchored and accumulates input while animating', () => {
+    const c = canvas(true, {}, false, false), [x, y] = c.pan(), zoom = c.zoom()
+    function verifyAnchor() {
+        const [nextX, nextY] = c.pan()
+        assert.ok(Math.abs((500 - x) / zoom - (500 - nextX) / c.zoom()) < 1e-9)
+        assert.ok(Math.abs((400 - y) / zoom - (400 - nextY) / c.zoom()) < 1e-9)
+    }
+    c.wheel(120); c.flush(32)
+    assert.ok(c.zoom() < zoom && c.zoom() > zoom * Math.exp(-120 * .0015))
+    verifyAnchor()
+    c.wheel(120); c.flush(); c.flush(150)
+    assert.ok(Math.abs(c.zoom() - zoom * Math.exp(-240 * .0015)) < 1e-12)
+    verifyAnchor()
+    c.wheel(120); c.flush(32)
+    const intermediate = c.zoom()
+    c.capture({button: 1}); c.flush()
+    assert.equal(c.zoom(), intermediate, 'a new drag starts from the displayed view')
+    assert.equal(c.frames.size, 0)
+})
+
+test('wheel and discrete zoom previews end even at a low zoom level', () => {
+    let previewing
+    const c = canvas(true, {renderNode: (_node, {zooming}) => {previewing = zooming; return null}}, false, false)
+    c.wheel(600); c.flush(); c.render()
+    assert.equal(previewing, true)
+    c.flush(150)
+    assert.ok(c.zoom() < .5)
+    assert.equal(previewing, true, 'the preview lingers after the eased zoom')
+    c.flush(200)
+    c.wheel(-50); c.flush(); c.flush(100); c.render()
+    assert.equal(previewing, true, 'new wheel input cancels the pending restore')
+    c.flush(50); c.flush(250); c.render()
+    assert.equal(previewing, false)
+
+    c.controls().zoom.props.onZoom(.25); c.render()
+    assert.equal(previewing, true)
+    c.flush(200)
+    c.controls().zoom.props.onZoom(.2); c.render()
+    c.flush(200); c.render()
+    assert.equal(previewing, true, 'each discrete step extends the preview')
+    c.flush(60)
+    assert.equal(c.zoom(), .2)
+    assert.equal(previewing, false)
 })
 
 test('node renderers receive the current zoom for readable detail transitions', () => {
