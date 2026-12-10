@@ -268,7 +268,7 @@ function InlineDashboardTextRow({row, label, displayRow, active, openOnDoubleCli
                                    if (control) { event.preventDefault(); format({[control.key]: !pressed(control.key)}) }
                                }
                            }}/> : <button ref={editButton} type="button" aria-label={`Edit ${label.toLowerCase()}: ${displayRow.text}`}
-                                title={openOnDoubleClick ? `Double-click to edit ${label.toLowerCase()}` : undefined}
+                                data-tooltip={openOnDoubleClick ? `Double-click to edit ${label.toLowerCase()}` : undefined}
                                 onClick={event => { if (!openOnDoubleClick || event.detail === 0) onOpen() }}
                                 onDoubleClick={openOnDoubleClick ? onOpen : undefined}><DashboardRichText row={displayRow}/></button>}
         </div>
@@ -285,7 +285,7 @@ function InlineDashboardTextRow({row, label, displayRow, active, openOnDoubleCli
                 <div className="dashboard-text-toolbar-buttons" role="group" aria-label="Text style">
                     {characterControls.map(({key, label, icon: Icon}) =>
                         <Button key={key} ref={key === "bold" ? firstControl : undefined} type="button" size="icon-xs" variant="ghost"
-                                title={label} aria-label={label} aria-pressed={pressed(key)} onMouseDown={event => event.preventDefault()}
+                                data-tooltip={label} aria-label={label} aria-pressed={pressed(key)} onMouseDown={event => event.preventDefault()}
                                 onKeyDown={event => {
                                     if (key === "bold" && event.key === "Tab" && event.shiftKey) {
                                         event.preventDefault()
@@ -295,7 +295,7 @@ function InlineDashboardTextRow({row, label, displayRow, active, openOnDoubleCli
                 </div>
                 <div className="dashboard-text-toolbar-buttons" role="group" aria-label="Text alignment">
                     {textAlignments.map(({value, label, icon: Icon}) =>
-                        <Button key={value} type="button" size="icon-xs" variant="ghost" title={label} aria-label={label}
+                        <Button key={value} type="button" size="icon-xs" variant="ghost" data-tooltip={label} aria-label={label}
                                 aria-pressed={alignment === value} onMouseDown={event => event.preventDefault()}
                                 onClick={() => onChange({align: value})}><Icon aria-hidden="true"/></Button>)}
                 </div>
@@ -309,10 +309,10 @@ function InlineDashboardTextRow({row, label, displayRow, active, openOnDoubleCli
                     {fontUnavailable && <option value={fontValue} disabled>Imported font unavailable</option>}
                 </WorkshopSelect>
                 <div className="dashboard-text-toolbar-buttons" role="group" aria-label="Text color">
-                    <input aria-label="Text color" title="Text color" type="color" className="dashboard-text-color"
+                    <input aria-label="Text color" data-tooltip="Text color" type="color" className="dashboard-text-color"
                            value={common("color") ?? (typeof document !== "undefined" && document.documentElement.classList.contains("dark") ? "#f4f4f5" : "#171717")}
                            onChange={event => format({color: event.target.value}, false)}/>
-                    <Button type="button" size="icon-xs" variant="ghost" aria-label="Reset text color" title="Reset text color"
+                    <Button type="button" size="icon-xs" variant="ghost" aria-label="Reset text color" data-tooltip="Reset text color"
                             onMouseDown={event => event.preventDefault()} onClick={() => format({color: undefined})}><RotateCcw aria-hidden="true"/></Button>
                 </div>
                 <input ref={fileInput} type="file" hidden accept=".woff2,.woff,.otf,.ttf" onChange={event => {
@@ -320,9 +320,9 @@ function InlineDashboardTextRow({row, label, displayRow, active, openOnDoubleCli
                     event.currentTarget.value = ""
                     void importFont(file)
                 }}/>
-                <Button type="button" size="icon-xs" variant="ghost" aria-label="Import font file" title="Import a font file to this browser"
+                <Button type="button" size="icon-xs" variant="ghost" aria-label="Import font file" data-tooltip="Import a font file to this browser"
                         disabled={importing} onClick={() => fileInput.current?.click()}><Upload aria-hidden="true"/></Button>
-                <Button type="button" size="icon-xs" variant="ghost" aria-label={`Finish editing ${label.toLowerCase()}`} title="Done" onClick={finish}><Check aria-hidden="true"/></Button>
+                <Button type="button" size="icon-xs" variant="ghost" aria-label={`Finish editing ${label.toLowerCase()}`} data-tooltip="Done" onClick={finish}><Check aria-hidden="true"/></Button>
                 {fontNotice && <small className="dashboard-text-font-notice" role="status">{fontNotice}</small>}
                 {teamControl}
             </Popover.Content>
@@ -485,7 +485,7 @@ function DashboardImageEditor({variant, settings, context, appearance, onApply, 
                     <span><strong>Drop an image or browse</strong><small>PNG, JPEG or WebP · up to 10 MB</small></span>
                 </button>
                 {reading && <small role="status">Preparing image…</small>}
-                {uploaded && !reading && <small className="dashboard-image-editor-filename" title={filename}>{filename || "Uploaded image"}</small>}
+                {uploaded && !reading && <small className="dashboard-image-editor-filename" data-tooltip={filename}>{filename || "Uploaded image"}</small>}
                 {fileError && <small className="dashboard-image-editor-error" role="alert">{fileError}</small>}
             </div>
             <div className="dashboard-image-editor-fields">
@@ -539,7 +539,7 @@ export function DashboardImageWidget({widget, context, editing, onContentChange}
         <DashboardImageFrame {...{variant, url}} fit={dashboardImageFit(settings.fit)} alt={typeof settings.alt === "string" ? settings.alt : ""} caption={captionContent}/>
         {editing && <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button type="button" size="icon-sm" variant="secondary" className="dashboard-widget-config" aria-label="Edit image" title="Edit image"><Pencil/></Button>
+                <Button type="button" size="icon-sm" variant="secondary" className="dashboard-widget-config" aria-label="Edit image" data-tooltip="Edit image"><Pencil/></Button>
             </DialogTrigger>
             <DialogContent className="dashboard-widget-settings dashboard-image-dialog"
                 onDragOver={event => { if (event.dataTransfer.types.includes("Files")) event.preventDefault() }}

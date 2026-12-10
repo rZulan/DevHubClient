@@ -89,7 +89,7 @@ function ActivityCalendar({dates, now, unit}: {dates: (string | null | undefined
                     const count = counts.get(day) ?? 0
                     const label = `${localDate(day)}, ${count} finished`
                     return <span key={day} className="dashboard-activity-cell" data-level={Math.min(count, 4)} data-future={day > today || undefined}
-                        role={day <= today ? "img" : undefined} aria-label={day <= today ? label : undefined} title={day <= today ? label : undefined}/>
+                        role={day <= today ? "img" : undefined} aria-label={day <= today ? label : undefined} data-tooltip={day <= today ? label : undefined}/>
                 })}
             </div>
         </div>
@@ -101,7 +101,7 @@ type ListRow = {id: string; name: string; detail: string; to?: string}
 function WidgetList({items, empty = "Nothing to show yet."}: {items: ListRow[]; empty?: string}) {
     if (!items.length) return <p className="dashboard-widget-empty">{empty}</p>
     return <ul className="dashboard-info-list">{items.map(item => {
-        const content = <><span title={item.name}>{item.name}</span><small>{item.detail}</small></>
+        const content = <><span data-tooltip={item.name}>{item.name}</span><small>{item.detail}</small></>
         return <li key={item.id}>{item.to ? <Link to={item.to}>{content}</Link> : <div>{content}</div>}</li>
     })}</ul>
 }
@@ -113,8 +113,8 @@ function OrgTodoList({items}: {items: OrgTodoRow[]}) {
     return <ul className="dashboard-org-todos">{items.map(({id, name, project, finished, to}) => {
         const content = <>
             <span className="dashboard-org-todo-details">
-                <strong title={name}>{name}</strong>
-                {project && <small title={project}>{project}</small>}
+                <strong data-tooltip={name}>{name}</strong>
+                {project && <small data-tooltip={project}>{project}</small>}
             </span>
             <span className="dashboard-org-todo-status" data-finished={finished || undefined}>
                 {finished ? "Finished" : "Pending"}
@@ -133,7 +133,7 @@ function DashboardDataFrame({title, subtitle, settings, graph, variant, children
     title?: string; subtitle?: string; settings?: ReactNode; graph: boolean; variant?: "org-todos"; children: ReactNode
 }) {
     return <div className="dashboard-widget-face dashboard-data-widget" data-graph={graph || undefined} data-variant={variant}>
-        <header><h3>{title}</h3>{subtitle && <small title={subtitle}>{subtitle}</small>}</header>
+        <header><h3>{title}</h3>{subtitle && <small data-tooltip={subtitle}>{subtitle}</small>}</header>
         {settings}
         <div className="dashboard-data-body">{children}</div>
     </div>

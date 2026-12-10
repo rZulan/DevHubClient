@@ -10,8 +10,8 @@ export function DashboardQuickAction({category, title, description, to, onClick}
     </>
     return <section className="workshop-dashboard-section">
         <div className="workshop-quick-actions workshop-single-quick-action">{to
-            ? <Link to={to} title={description ? `${title} — ${description}` : title}>{content}</Link>
-            : <button type="button" onClick={onClick} title={description ? `${title} — ${description}` : title}>{content}</button>}
+            ? <Link to={to} data-tooltip={description ? `${title} — ${description}` : title}>{content}</Link>
+            : <button type="button" onClick={onClick} data-tooltip={description ? `${title} — ${description}` : title}>{content}</button>}
         </div>
     </section>
 }

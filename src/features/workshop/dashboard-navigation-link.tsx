@@ -24,7 +24,7 @@ export function DashboardNavigationLink({label, underConstruction, switchDisable
         </NavLink>
         <button type="button" role="switch" aria-label="Personal dashboard" aria-checked={personal}
             className="workshop-dashboard-nav-switch" data-view={view} disabled={switchDisabled}
-            title={switchDisabled ? "Save or discard dashboard changes to switch" : `${personal ? "Personal" : "Org"} Dashboard · Switch to ${personal ? "Org" : "Personal"}`}
+            data-tooltip={switchDisabled ? "Save or discard dashboard changes to switch" : `${personal ? "Personal" : "Org"} Dashboard · Switch to ${personal ? "Org" : "Personal"}`}
             onClick={() => {
                 if (switchDisabled) return
                 const next = personal ? "organization" : "personal"

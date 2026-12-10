@@ -60,7 +60,7 @@ export function DashboardWidgetAppearanceControl({widget, title, onChange}: {
     return <Popover.Root>
         <Popover.Trigger asChild>
             <Button type="button" size="icon-xs" variant="ghost" className="dashboard-widget-config dashboard-widget-appearance-trigger"
-                title={`Style ${title}`} aria-label={`Style ${title}`}><SlidersHorizontal aria-hidden="true"/></Button>
+                data-tooltip={`Style ${title}`} aria-label={`Style ${title}`}><SlidersHorizontal aria-hidden="true"/></Button>
         </Popover.Trigger>
         <Popover.Portal>
             <Popover.Content className="dashboard-widget-appearance-panel" aria-label="Widget appearance" align="end" sideOffset={8} collisionPadding={8}>

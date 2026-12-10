@@ -6099,9 +6099,40 @@
         box-shadow: 0 0 0 3px color-mix(in oklab, #22c55e 15%, transparent);
     }
 
-    .workshop-dashboard-heading-actions > [data-slot="button"] {
-        gap: .4rem;
-        cursor: pointer;
+    .workshop-dashboard-manage {
+        grid-template-columns: calc(2rem - 2px) minmax(0, var(--dashboard-manage-label, 0fr));
+        inline-size: max-content;
+    }
+
+    .workshop-dashboard-manage > svg {
+        justify-self: center;
+    }
+
+    .workshop-dashboard-manage > span {
+        min-inline-size: 0;
+        overflow: hidden;
+        opacity: var(--dashboard-manage-opacity, 0);
+    }
+
+    .workshop-dashboard-manage > span > span {
+        display: block;
+        padding-inline-end: .625rem;
+    }
+
+    .workshop-dashboard-manage:focus-visible {
+        --dashboard-manage-label: 1fr;
+        --dashboard-manage-opacity: 1;
+    }
+
+    @media (hover: hover) {
+        .workshop-dashboard-manage:enabled:hover {
+            --dashboard-manage-label: 1fr;
+            --dashboard-manage-opacity: 1;
+        }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .workshop-dashboard-manage > span { transition: opacity .15s ease; }
     }
 
     .workshop-dashboard-heading-actions svg {

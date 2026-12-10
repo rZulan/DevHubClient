@@ -4,6 +4,7 @@ import {ExternalLink, PanelRightOpen, Search} from "lucide-react"
 import {CaretRightIcon} from "@phosphor-icons/react/dist/csr/CaretRight"
 import {Button} from "@/components/ui/button"
 import {Input} from "@/components/ui/input"
+import {TooltipHost} from "@/components/ui/tooltip-host"
 import {colorSchemeAttribute} from "./appearance/color-schemes"
 import {dashboardCategories, dashboardWidgetCatalog, type DashboardCatalogItem} from "./dashboard-widget-catalog"
 import {dashboardPlaceholders} from "./dashboard-placeholders"
@@ -226,12 +227,13 @@ function PickerContent({newSection, projectName, fits, full, onAdd, onDragOver, 
                     style={{"--preview-width": item.defaultWidth, "--preview-ratio": `${item.defaultWidth} / ${item.defaultHeight}`} as CSSProperties}>
             <div className="dashboard-picker-preview-face" inert aria-hidden="true"><WidgetPreview item={item} projectName={projectName}/></div>
             <button type="button" className="dashboard-picker-preview-hit" aria-label={`Add ${title(item)}, ${item.description}`}
-                    title={fits(item) ? label : `${label}. Drag to a larger space.`} disabled={full} {...dragEvents(item)}/>
+                    data-tooltip={fits(item) ? label : `${label}. Drag to a larger space.`} disabled={full} {...dragEvents(item)}/>
         </div>
     }
     const heading = newSection ? "Add a section" : "Widgets"
     const Surface = separateWindow ? "main" : "section"
     return createPortal(<Surface className={`dashboard-picker-surface ${separateWindow ? "dashboard-picker-window" : "dashboard-picker-docked"}`} aria-labelledby="widget-palette-title">
+        {separateWindow && <TooltipHost ownerDocument={mount.ownerDocument}/>}
         <header className="dashboard-picker-header">
             <div className="dashboard-picker-heading">
                 <h2 id="widget-palette-title">{heading}</h2>
@@ -239,7 +241,7 @@ function PickerContent({newSection, projectName, fits, full, onAdd, onDragOver, 
                     <Button type="button" size="sm" variant="ghost" autoFocus={!separateWindow} onClick={onSwitchMode}>
                         {separateWindow ? <><PanelRightOpen/> Dock</> : <><ExternalLink/> Pop out</>}
                     </Button>
-                    {!separateWindow && <Button type="button" size="icon-sm" variant="ghost" aria-label="Collapse widget picker" title="Collapse widget picker" onClick={onCollapse}>
+                    {!separateWindow && <Button type="button" size="icon-sm" variant="ghost" aria-label="Collapse widget picker" data-tooltip="Collapse widget picker" onClick={onCollapse}>
                         <CaretRightIcon aria-hidden="true" className="size-3.5" weight="bold"/>
                     </Button>}
                 </div>

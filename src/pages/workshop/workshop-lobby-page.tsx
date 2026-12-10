@@ -923,9 +923,14 @@ function DashboardContent({personal}: {personal: boolean}) {
                 </div>
                 <div className="workshop-dashboard-heading-actions">
                     <Badge variant="outline"><i/> {onlineMembers.length} online</Badge>
-                    {canManageDashboard && !isEditing &&
-                        <Button onClick={beginEditing} disabled={dashboardLoading || !!dashboardError} type="button" variant="outline"><Settings2/> Manage
-                            Dashboard</Button>}
+                    {canManageDashboard && !isEditing && (
+                        <Button aria-label="Manage Dashboard" onClick={beginEditing} disabled={dashboardLoading || !!dashboardError}
+                                className="workshop-dashboard-manage grid gap-0 px-0 transition-[grid-template-columns,background-color,border-color,color,box-shadow] duration-200 motion-reduce:transition-none"
+                                type="button" variant="outline">
+                            <Settings2 aria-hidden="true"/>
+                            <span aria-hidden="true"><span>Manage Dashboard</span></span>
+                        </Button>
+                    )}
                 </div>
             </section>
 
@@ -1025,7 +1030,7 @@ function DashboardContent({personal}: {personal: boolean}) {
                                                     const dx = event.key === 'ArrowRight' ? columnsPerResizeStep : event.key === 'ArrowLeft' ? -columnsPerResizeStep : 0
                                                     const dy = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
                                                     applyWidgetPlacements(resizeWidgetPlacements(section.layout, widget.id, placement, template, direction, dx, dy))
-                                                }} title="Drag to resize; arrow keys adjust size" type="button"/>)}
+                                                }} data-tooltip="Drag to resize; arrow keys adjust size" type="button"/>)}
                                         </>}
                                         <DashboardWidgetContent context={widgetContext} editing={isEditing}
                                                                 onContentChange={(content) => setDraftWidgets((current) => current.map((candidate) => candidate.id === widget.id ? {

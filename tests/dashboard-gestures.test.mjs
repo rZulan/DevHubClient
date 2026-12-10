@@ -81,7 +81,7 @@ function dashboard(saved, options = {}) {
     return result
   }
   const all = () => nodes(render())
-  const manage = all().find(node => node.props.onClick && [node.props.children].flat().some(child => typeof child === 'string' && child.trim() === 'Manage Dashboard'))
+  const manage = all().find(node => node.props['aria-label'] === 'Manage Dashboard')
   if (options.autoEdit !== false) {
     assert.ok(manage, 'manage dashboard button available')
     manage.props.onClick()
@@ -109,7 +109,7 @@ test('regular members can save their personal layout without publishing the orga
   assert.ok(d.personalCached().savedAtUtc)
   d.switchView('organization')
   assert.ok(d.widget('org-note'))
-  assert.equal(d.all().some(node => node.props.onClick && [node.props.children].flat().some(child => typeof child === 'string' && child.trim() === 'Manage Dashboard')), false)
+  assert.equal(d.all().some(node => node.props['aria-label'] === 'Manage Dashboard'), false)
   d.switchView('personal')
   assert.ok(d.widget('default-info-personal-tasks'))
   assert.equal(d.widget('org-note'), undefined)
@@ -264,7 +264,7 @@ test('saved dashboards omit retired widgets while keeping the placement and cont
 test('a failed personal load cannot be overwritten with the default layout', () => {
   const d = dashboard(undefined, {personal: true, personalError: {status: 500}, autoEdit: false})
   assert.ok(d.all().some(node => node.props.title === 'Could not load dashboard'))
-  const manage = d.all().find(node => node.props.onClick && [node.props.children].flat().some(child => typeof child === 'string' && child.trim() === 'Manage Dashboard'))
+  const manage = d.all().find(node => node.props['aria-label'] === 'Manage Dashboard')
   assert.equal(manage.props.disabled, true)
   manage.props.onClick()
   assert.equal(d.all().some(node => node.props.children === 'Save personal dashboard'), false)
@@ -552,7 +552,7 @@ test('changing the widget gap previews it, and only save updates the active dash
   assert.equal(gap(), '8px')
   d.all().find(node => node.props.children === 'Discard').props.onClick()
   assert.equal(gap(), '12px')
-  d.all().find(node => [node.props.children].flat().some(child => typeof child === 'string' && child.trim() === 'Manage Dashboard')).props.onClick()
+  d.all().find(node => node.props['aria-label'] === 'Manage Dashboard').props.onClick()
   slider().props.onChange({currentTarget: {valueAsNumber: 10}})
   d.all().find(node => node.props.children === 'Save personal dashboard').props.onClick()
   await new Promise(setImmediate)

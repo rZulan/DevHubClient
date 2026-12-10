@@ -12,5 +12,5 @@ export function DashboardWidgetLink({type, project}: {type: DashboardWidgetType;
     const to = key === "project" ? (project ? `../projects/${encodeURIComponent(project.id)}` : "../projects")
         : `../${key}${project && key !== "teams" && key !== "org-chart" ? `?${new URLSearchParams({project: project.id})}` : ""}`
     return variant === "card" ? <DashboardQuickAction category="Quick link" title={title} to={to}/>
-        : <Link to={to} className="dashboard-link-chip" title={title}><Icon aria-hidden="true"/><span>{title}</span><ArrowRight aria-hidden="true"/></Link>
+        : <Link to={to} className="dashboard-link-chip" data-tooltip={title}><Icon aria-hidden="true"/><span>{title}</span><ArrowRight aria-hidden="true"/></Link>
 }
