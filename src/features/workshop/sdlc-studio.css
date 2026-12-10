@@ -47,7 +47,6 @@
 .sdlc-workspace .sdlc-universe:has(.sdlc-viewport) { overflow: clip; }
 /* Let the roadmap cross the inner viewport, with clipping only at the map's outer edge. */
 .sdlc-workspace .sdlc-viewport { overflow: visible; }
-.sdlc-viewport:focus { outline: none; }
 .sdlc-universe:has(.sdlc-viewport:focus-visible) .sdlc-zoom-controls output { text-decoration: underline 2px; text-underline-offset: .25em; }
 .sdlc-workspace .sdlc-canvas-toolbar, .sdlc-canvas-footer { z-index: 1; flex-shrink: 0; }
 .sdlc-canvas-footer {
@@ -272,7 +271,6 @@
 .sdlc-review-dialog > ul { display: grid; gap: 11px; font-size: 12px; color: var(--muted-foreground); }
 .sdlc-review-dialog li { display: flex; gap: 9px; align-items: flex-start; line-height: 1.7; }
 .sdlc-review-dialog li svg { width: 13px; height: 13px; margin-top: 3px; flex-shrink: 0; }
-.sdlc-review-dialog [data-slot=dialog-footer] { margin: 0; padding: 0; background: none; border: 0; flex-wrap: wrap; }
 .sdlc-review-blocker { display: flex; align-items: flex-start; gap: 9px; color: var(--destructive); font-size: 12px; line-height: 1.8; padding: 12px; border-radius: 7px; background: color-mix(in oklab, var(--destructive) 7%, var(--background)); overflow-wrap: anywhere; }
 .sdlc-review-blocker > svg { width: 15px; height: 15px; flex-shrink: 0; margin-top: 3px; }
 .sdlc-review-dialog li > span { flex: 1; font-size: 12px; color: var(--foreground); }

@@ -79,8 +79,8 @@ export function IterativeTornado({ref, cycles, phases, currentPhase, completed, 
                 return <g key={item.key} className={`tornado-phase ${selected ? "selected" : ""} ${item.current ? "current" : ""} ${item.done ? "completed" : ""}`}
                     style={{...colorStyle(item.layer.hue), ...(blocked ? {color: "var(--destructive)"} : {})}} transform={`translate(${projected.x} ${projected.y})`} data-cycle={item.layer.cycle} data-phase={phase} data-depth={item.depth.toFixed(3)}
                     role="button" tabIndex={chosenLayer ? 0 : -1} aria-label={`Iteration ${item.layer.cycle}, ${phases[phase].title}, ${state}`} aria-pressed={selected}
+                    data-tooltip={`Iteration ${item.layer.cycle} · ${phases[phase].title} · ${state}`}
                     onClick={() => choose(item.layer.cycle, phase)} onKeyDown={event => {if (event.key === "Enter" || event.key === " ") {event.preventDefault(); event.stopPropagation(); choose(item.layer.cycle, phase)}}}>
-                    <title>Iteration {item.layer.cycle} · {phases[phase].title} · {state}</title>
                     <circle className="tornado-hit-target" r={hitRadius}/>
                     {selected && <circle className="tornado-selected-ring" r={starSize + 4}/>}
                     <g className={`tornado-star-glow ${phase % 2 ? "alternate" : ""}`} transform={`scale(${starSize / 24})`}><circle className="tornado-star-halo" r="42" fill={`url(#${starId}-halo-${item.layer.cycle})`}/><use href={`#${starId}`}/></g>
@@ -101,9 +101,9 @@ export function IterativeTornado({ref, cycles, phases, currentPhase, completed, 
         <div className="tornado-toolbar" role="group" aria-label="3D tornado controls">
             <button type="button" aria-pressed={navigation.mode === "orbit"} onClick={() => navigation.setMode("orbit")}><Orbit/>Orbit</button>
             <button type="button" aria-pressed={navigation.mode === "pan"} onClick={() => navigation.setMode("pan")}><Move/>Pan</button>
-            <button type="button" aria-label="Front view" title="Front view" onClick={() => navigation.preset("front")}><View/></button>
-            <button type="button" aria-label="Top view" title="Top view" onClick={() => navigation.preset("top")}><ScanEye/></button>
-            <button type="button" aria-label="Reset 3D view" title="Reset 3D view (Home)" onClick={navigation.reset}><RotateCcw/></button>
+            <button type="button" aria-label="Front view" data-tooltip="Front view" onClick={() => navigation.preset("front")}><View/></button>
+            <button type="button" aria-label="Top view" data-tooltip="Top view" onClick={() => navigation.preset("top")}><ScanEye/></button>
+            <button type="button" aria-label="Reset 3D view" data-tooltip="Reset 3D view (Home)" onClick={navigation.reset}><RotateCcw/></button>
         </div>
         <div className="tornado-layer-legend" role="group" aria-label="Iteration layers">
             {legendCycles.map(number => <button type="button" key={number} style={colorStyle(tornadoHue(number))} aria-label={`View iteration ${number} layer`} aria-pressed={number === selectedCycle}

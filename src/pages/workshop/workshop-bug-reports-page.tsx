@@ -132,7 +132,7 @@ function BugReportsInbox() {
                             <option value="">All categories</option>
                             {categories.map(category => <option key={category.id} value={category.id}>{category.name}{category.archived ? " (archived)" : ""}</option>)}
                         </WorkshopSelect>
-                        <Button variant="outline" size="icon" aria-label="Refresh bug reports" title="Refresh reports" disabled={inbox.isFetching} onClick={() => void inbox.refetch()}>
+                        <Button variant="outline" size="icon" aria-label="Refresh bug reports" data-tooltip="Refresh reports" disabled={inbox.isFetching} onClick={() => void inbox.refetch()}>
                             <RefreshCw className={inbox.isFetching ? "animate-spin" : ""}/>
                         </Button>
                     </div>

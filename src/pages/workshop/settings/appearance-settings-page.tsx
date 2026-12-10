@@ -261,7 +261,7 @@ function SchemeCard({
                     <strong>{scheme.name}{isDefault && <em>Default</em>}</strong>
                     <span className="workshop-scheme-swatches" aria-label={`${scheme.name} colors`}>
             {paletteFields.map(({key, label}) => <i key={key} style={{background: scheme[mode][key]}}
-                                                    title={`${label} ${scheme[mode][key]}`}/>)}
+                                                    data-tooltip={`${label} ${scheme[mode][key]}`}/>)}
           </span>
                 </div>
                 {isActive

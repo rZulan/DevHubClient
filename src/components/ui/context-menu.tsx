@@ -21,7 +21,7 @@ export function ContextMenuItem({
     variant?: "default" | "destructive"
 }) {
     return <ContextMenuPrimitive.Item data-slot="context-menu-item" data-inset={inset} data-variant={variant}
-                                      className={cn("relative flex cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-45 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10", className)} {...props} />
+                                      className={cn("relative flex select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-45 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10", className)} {...props} />
 }
 
 export function ContextMenuCheckboxItem({
@@ -31,7 +31,7 @@ export function ContextMenuCheckboxItem({
                                             ...props
                                         }: React.ComponentProps<typeof ContextMenuPrimitive.CheckboxItem>) {
     return <ContextMenuPrimitive.CheckboxItem data-slot="context-menu-checkbox-item"
-                                              className={cn("relative flex cursor-default select-none items-center gap-2 rounded-md py-1.5 pr-2 pl-8 text-sm outline-hidden focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-45", className)}
+                                              className={cn("relative flex select-none items-center gap-2 rounded-md py-1.5 pr-2 pl-8 text-sm outline-hidden focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-45", className)}
                                               checked={checked} {...props}>
         <span
             className="absolute left-2 flex size-4 items-center justify-center"><ContextMenuPrimitive.ItemIndicator><CheckIcon
@@ -83,7 +83,7 @@ export const ContextMenuSubTrigger = React.forwardRef<React.ElementRef<typeof Co
         return () => {cancelAnimationFrame(frame); window.removeEventListener("resize", update); window.removeEventListener("scroll", update, true)}
     }, [setSide])
     return <ContextMenuPrimitive.SubTrigger ref={trigger} data-slot="context-menu-sub-trigger" data-submenu-side={side}
-                                     className={cn("flex cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden focus:bg-accent data-[state=open]:bg-accent data-disabled:pointer-events-none data-disabled:opacity-45", className)} {...props}>{children}<ChevronRightIcon
+                                     className={cn("flex select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden focus:bg-accent data-[state=open]:bg-accent data-disabled:pointer-events-none data-disabled:opacity-45", className)} {...props}>{children}<ChevronRightIcon
         className="context-menu-submenu-arrow ml-auto size-3.5 shrink-0" aria-hidden="true" style={{transform: side === "left" ? "rotate(180deg)" : undefined}}/></ContextMenuPrimitive.SubTrigger>
 })
 

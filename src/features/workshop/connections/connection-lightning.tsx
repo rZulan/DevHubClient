@@ -46,7 +46,7 @@ export function ConnectionLightning({node, scope, className}: {
     return <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger asChild><button type="button" className={cn("connection-lightning-trigger", className)} aria-label={`Connections for ${node.label}`}
             aria-description={hasConnection ? "Has a connection" : undefined}
-            title={`Connections for ${node.label}`} onClick={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()}
+            data-tooltip={`Connections for ${node.label}`} onClick={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()}
             onKeyDown={event => {if (event.key === "Enter" || event.key === " ") event.stopPropagation()}}><Zap aria-hidden="true" fill={hasConnection ? "currentColor" : "none"}/></button></DialogTrigger>
         {open && <DialogContent className="connection-dialog" overlayClassName="connection-dialog-overlay"
             onClick={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}

@@ -273,7 +273,7 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
                                 {sidebarConnections.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
                             </WorkshopSelect>
                         </label>
-                        {writable && <Button type="button" size="icon-sm" variant="outline" title="New connection" aria-label="New connection"
+                        {writable && <Button type="button" size="icon-sm" variant="outline" data-tooltip="New connection" aria-label="New connection"
                             disabled={!activeId || saveResult.isLoading} onClick={create}><Plus/></Button>}
                     </div>
                     {notice && <p className="connection-notice" role="status">{notice}</p>}

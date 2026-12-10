@@ -7,6 +7,13 @@
 
 @custom-variant dark (&:is(.dark *));
 
+[data-slot="dialog-content"]:has(
+    > [data-slot="dialog-footer"][data-layout="panel"],
+    > form > [data-slot="dialog-footer"][data-layout="panel"]
+) {
+    padding-block-end: 0;
+}
+
 :root {
     --background: oklch(0.93 0 0);
     --foreground: oklch(0.145 0 0);
@@ -166,6 +173,15 @@
 
     body {
         @apply min-h-svh bg-background font-sans text-foreground antialiased;
+    }
+
+    :where(
+        button, select, summary, a[href],
+        input:is([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="file"], [type="color"]),
+        [role="button"], [role="link"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"],
+        [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]
+    ):where(:not(:disabled, [aria-disabled="true"], [data-disabled])) {
+        cursor: pointer;
     }
 }
 
@@ -363,6 +379,10 @@
 .workshop-board-settings ol {
     display: grid;
     gap: .65rem;
+    max-height: 50dvh;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding: 3px;
 }
 
 .workshop-board-settings li {
@@ -2136,15 +2156,12 @@
         background: rgba(124, 58, 237, .22);
     }
 
-    .workshop-section-action svg, .workshop-owner-only svg {
+    .workshop-section-action svg {
         width: .64rem;
         height: .64rem;
     }
 
     .workshop-owner-only {
-        display: inline-flex;
-        align-items: center;
-        gap: .3rem;
         color: #5e697b;
         font-size: 0.75rem;
     }
@@ -4046,6 +4063,15 @@
         background-size: 22px 22px;
         touch-action: none;
         user-select: none;
+    }
+
+    :is(.workshop-ideation, .sdlc-viewport):focus {
+        outline: none;
+    }
+
+    :is(.uml-editor:has(.workshop-ideation:focus-visible), .tool-canvas:focus-visible) .workshop-zoom-value {
+        text-decoration: underline 2px;
+        text-underline-offset: .25em;
     }
 
     .dark .workshop-ideation {
@@ -12311,6 +12337,11 @@
 .workshop-project-select [data-slot="select-trigger"] {
     background-image: var(--workshop-gradient-switch, none);
     color: var(--workshop-gradient-switch-text, var(--secondary-foreground));
+}
+
+.workshop-project-select-menu {
+    --accent: color-mix(in oklab, var(--popover-foreground) 10%, transparent);
+    --accent-foreground: var(--popover-foreground);
 }
 
 .workshop-topbar-actions .workshop-icon-button {

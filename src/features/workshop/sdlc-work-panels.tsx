@@ -30,7 +30,7 @@ function SdlcDateControl({subject, value, iconOnly = false, onChange}: {
     return <Popover.Root open={open} onOpenChange={next => {if (next) setDraft(value ?? ""); setOpen(next)}}>
         <Popover.Trigger asChild>
             <Button type="button" variant="ghost" size={iconOnly ? "icon-xs" : "xs"} className="sdlc-date-trigger"
-                aria-label={action} title={action}>
+                aria-label={action} data-tooltip={action}>
                 <CalendarDays aria-hidden="true"/>{!iconOnly && (value ? sdlcDateLabel(value) : "Set date")}
             </Button>
         </Popover.Trigger>
@@ -98,7 +98,7 @@ export function SdlcPhasePlan({phase, work, members, canEdit, canManageDeliverab
                 <h4>Deliverables</h4>
                 {!!items.length && <small aria-label={`${done} of ${items.length} deliverables complete`}>{done} / {items.length}</small>}
                 {canManageDeliverables && <Button type="button" variant="ghost" size="icon-xs" aria-label="Add deliverable"
-                    title="Add deliverable" aria-expanded={adding && canAdd} disabled={!canAdd} onClick={() => adding ? closeAdd() : setAdding(true)}><Plus/></Button>}
+                    data-tooltip="Add deliverable" aria-expanded={adding && canAdd} disabled={!canAdd} onClick={() => adding ? closeAdd() : setAdding(true)}><Plus/></Button>}
             </div>
             {items.length ? <ul className="sdlc-deliverable-checklist">{items.map(item => {
                 const checked = work?.checked?.includes(item) ?? false
@@ -107,11 +107,11 @@ export function SdlcPhasePlan({phase, work, members, canEdit, canManageDeliverab
                     <div className="sdlc-deliverable-description">
                         <label><Checkbox aria-label={`Deliverable: ${item}`} disabled={!canEdit} checked={checked}
                             onCheckedChange={value => toggleDeliverable(item, value === true)}/><span>{item}</span></label>
-                        {target && <time dateTime={target} title="Target date">{sdlcDateLabel(target)}</time>}
+                        {target && <time dateTime={target} data-tooltip="Target date">{sdlcDateLabel(target)}</time>}
                     </div>
                     {canEdit && <SdlcDateControl subject={item} value={target} iconOnly onChange={date => changeDeliverableDate(item, date)}/>}
                     {canManageDeliverables && <Button type="button" variant="ghost" size="icon-xs" className="sdlc-remove-deliverable" aria-label={`Remove deliverable: ${item}`}
-                        title="Remove deliverable" onClick={() => changeDeliverables(items.filter(value => value !== item), item)}><X/></Button>}
+                        data-tooltip="Remove deliverable" onClick={() => changeDeliverables(items.filter(value => value !== item), item)}><X/></Button>}
                 </li>
             })}</ul> : <p className="sdlc-deliverable-empty">No deliverables yet.</p>}
             {adding && canAdd && <form className="sdlc-deliverable-form" onSubmit={event => {
@@ -150,7 +150,7 @@ export function SdlcOverview({title, phases, work, notes, selected, current, com
                         {assignees.length ? <span className="sdlc-overview-assignees">{assignees.map(id => {
                             const member = members.find(candidate => candidate.id === id)
                             const name = member?.nickname || member?.name || "Former member"
-                            return <span className="sdlc-overview-assignee" key={id} title={name}>
+                            return <span className="sdlc-overview-assignee" key={id} data-tooltip={name}>
                                 <Avatar size="sm" aria-hidden="true"><AvatarImage src={member?.avatarUrl} alt="" draggable={false}/><AvatarFallback>{member?.initials ?? "?"}</AvatarFallback></Avatar>
                                 <span>{name}</span>
                             </span>
@@ -170,7 +170,7 @@ export function SdlcCompletionDialog({phase, work, open, onClose, onConfirm}: {p
     const readiness = sdlcReadiness(phase, work)
     return <Dialog open={open} onOpenChange={value => {if (!value) onClose()}}><DialogContent className="sdlc-review-dialog"><DialogHeader><DialogTitle>Complete {phase.title}?</DialogTitle><DialogDescription>{readiness.blocked ? "Clear the blocker once it’s resolved, then review the phase again." : "Some deliverables have not been checked. Review them before recording this phase as complete."}</DialogDescription></DialogHeader>
         {readiness.blocked ? <p className="sdlc-review-blocker"><Flag/>{work?.blocker || "This phase needs attention."}</p> : <ul>{readiness.missing.map(item => <li key={item}><Circle/>{item}</li>)}</ul>}
-        <DialogFooter><Button variant="outline" onClick={onClose}>Review phase</Button><Button onClick={onConfirm}>{readiness.blocked ? "Clear blocker" : "Complete anyway"}<Check/></Button></DialogFooter>
+        <DialogFooter inset className="flex-wrap"><Button variant="outline" onClick={onClose}>Review phase</Button><Button onClick={onConfirm}>{readiness.blocked ? "Clear blocker" : "Complete anyway"}<Check/></Button></DialogFooter>
     </DialogContent></Dialog>
 }
 

@@ -126,7 +126,7 @@ export function ProjectToolsNavigation({userId, organizationId, projectId, isPer
             </button>
             <Popover.Root open={menuOpen} onOpenChange={changeMenuOpen}>
                 <Popover.Trigger asChild>
-                    <button className="project-tools-settings" aria-label={`${title} settings`} title="Show, hide and arrange pages" type="button"><Settings2/></button>
+                    <button className="project-tools-settings" aria-label={`${title} settings`} data-tooltip="Show, hide and arrange pages" type="button"><Settings2/></button>
                 </Popover.Trigger>
                 <Popover.Portal><Popover.Content aria-label={`${title} settings`} side="right" align="start" sideOffset={10} className="project-tools-menu z-50 rounded-lg border bg-popover text-popover-foreground shadow-xl"
                     onEscapeKeyDown={event => {if (gesture.current || keyboardDrag) {event.preventDefault(); cancelDrag(); setAnnouncement("Arrangement cancelled.")}}}>
@@ -137,7 +137,7 @@ export function ProjectToolsNavigation({userId, organizationId, projectId, isPer
                         const label = projectToolLabels[id]
                         return <div className={cn("project-tool-option", previewOrder && pointerDrag?.id === id && "drop-target", keyboardDrag === id && "keyboard-dragging")}
                             data-tool-id={id} key={id} style={previewOrder && {order: previewOrder.indexOf(id)}}>
-                            <button type="button" className="project-tool-drag-handle" aria-label={`Arrange ${label}`} aria-describedby={helpId} aria-pressed={keyboardDrag === id} title="Drag to arrange" onPointerDown={event => startDrag(event, id)}
+                            <button type="button" className="project-tool-drag-handle" aria-label={`Arrange ${label}`} aria-describedby={helpId} aria-pressed={keyboardDrag === id} data-tooltip="Drag to arrange" onPointerDown={event => startDrag(event, id)}
                                 onKeyDown={event => {
                                     if (event.key === " " || event.key === "Enter") {
                                         event.preventDefault()

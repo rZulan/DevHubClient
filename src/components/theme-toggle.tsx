@@ -11,6 +11,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {type Theme, useTheme} from "@/components/theme-provider"
+import {Tooltip} from "@/components/ui/tooltip"
 
 const themeOptions = [
     {value: "system", label: "System", Icon: Monitor},
@@ -22,19 +23,17 @@ export function ThemeToggle() {
     const {theme, setTheme} = useTheme()
     const selectedTheme = themeOptions.find((option) => option.value === theme)!
     const SelectedIcon = selectedTheme.Icon
+    const label = `Theme: ${selectedTheme.label}`
 
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button
-                    aria-label={`Theme: ${selectedTheme.label}`}
-                    size="icon-sm"
-                    title={`Theme: ${selectedTheme.label}`}
-                    variant="ghost"
-                >
-                    <SelectedIcon/>
-                </Button>
-            </DropdownMenuTrigger>
+            <Tooltip label={label}>
+                <DropdownMenuTrigger asChild>
+                    <Button aria-label={label} size="icon-sm" variant="ghost">
+                        <SelectedIcon/>
+                    </Button>
+                </DropdownMenuTrigger>
+            </Tooltip>
             <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Appearance</DropdownMenuLabel>
                 <DropdownMenuSeparator/>

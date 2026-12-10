@@ -227,7 +227,7 @@ function SdlcRoadmap({editor, userId, canWrite, onReinitialize}: {
                             <span>{model.title}</span>
                             <span className="workshop-select-caption"><Layers aria-hidden="true"/>SDLC model</span>
                             {canWrite && <Button type="button" className="sdlc-reinitialize" size="icon-xs" variant="ghost"
-                                aria-label="Reinitialize roadmap" title="Reinitialize roadmap"
+                                aria-label="Reinitialize roadmap" data-tooltip="Reinitialize roadmap"
                                 disabled={!canEdit || editor.status !== "saved"} onClick={onReinitialize}><RotateCcw/></Button>}
                         </div>
                         <WorkshopSelect className="sdlc-control-trigger sdlc-phase-control" aria-label={phaseControlLabel} triggerCaption={<><LocateFixed/>{phaseControlLabel}</>}
@@ -243,7 +243,7 @@ function SdlcRoadmap({editor, userId, canWrite, onReinitialize}: {
                         </WorkshopSelect>}
                     </div>
                     <div className="flex items-center gap-1 connection-node-anchor">
-                        <span className="sdlc-map-label" title={model.summary}><span/>{releaseView ? activeRelease!.completed ? "Release complete" : `Release · ${iterativeReleasePhases[activeRelease!.currentPhase].title}` : active.completed ? `${cycleName} complete` : document.model === "agile" ? `Focus · ${phases[active.currentPhase].title}` : `Phase ${String(active.currentPhase + 1).padStart(2, "0")} / ${String(phases.length).padStart(2, "0")}`}</span>
+                        <span className="sdlc-map-label" data-tooltip={model.summary}><span/>{releaseView ? activeRelease!.completed ? "Release complete" : `Release · ${iterativeReleasePhases[activeRelease!.currentPhase].title}` : active.completed ? `${cycleName} complete` : document.model === "agile" ? `Focus · ${phases[active.currentPhase].title}` : `Phase ${String(active.currentPhase + 1).padStart(2, "0")} / ${String(phases.length).padStart(2, "0")}`}</span>
                         <ConnectionLightning node={{kind: "sdlc-model", id: document.model, label: model.title}}/>
                         {!archive && model.cycle && <ConnectionLightning node={{kind: releaseView ? "sdlc-release" : "sdlc-cycle", id: String(cycle), parentId: document.model, label: releaseView ? "Release path" : cycleName}}/>}
                     </div>
@@ -288,7 +288,8 @@ function SdlcRoadmap({editor, userId, canWrite, onReinitialize}: {
                             if (link.kind === "feedback" && document.model === "waterfall" && selected !== 3) return null
                             return <Fragment key={`${link.from}-${link.to}-${link.kind}`}>
                                 <path d={link.path} data-from={phases[link.from].id} data-to={phases[link.to].id} data-kind={link.kind}
-                                    className={`sdlc-link sdlc-link-${link.kind} ${highlighted ? "selected" : ""} ${upcoming ? "upcoming" : ""}`}><title>{phases[link.from].title} → {phases[link.to].title}{link.label ? ` · ${link.label}` : ""}</title></path>
+                                    data-tooltip={`${phases[link.from].title} → ${phases[link.to].title}${link.label ? ` · ${link.label}` : ""}`}
+                                    className={`sdlc-link sdlc-link-${link.kind} ${highlighted ? "selected" : ""} ${upcoming ? "upcoming" : ""}`}/>
                                 {(link.kind === "flow" || link.kind === "optional") && (link.segments ?? [link.path]).map(path =>
                                     <SdlcEnergyStream key={path} path={path} optional={link.kind === "optional"} completed={completed} upcoming={upcoming} straight={isAgile}/>)}
                             </Fragment>
@@ -336,11 +337,11 @@ function SdlcRoadmap({editor, userId, canWrite, onReinitialize}: {
                             <strong>{progress}%</strong>
                         </div>
                     </div>
-                    {!overview && <div className="sdlc-navigation"><div className="sdlc-zoom-controls" role="group" aria-label="Roadmap view"><button type="button" aria-label="Zoom out" disabled={isIterative ? tornadoZoom <= .45 : navigation.camera.zoom <= .2} onClick={() => isIterative ? tornado.current?.zoom(1 / 1.2) : navigation.zoom(1 / 1.2)}><Minus/></button><output aria-label="Roadmap zoom">{Math.round((isIterative ? tornadoZoom : navigation.camera.zoom) * 100)}%</output><button type="button" aria-label="Zoom in" disabled={isIterative ? tornadoZoom >= 5 : navigation.camera.zoom >= 2} onClick={() => isIterative ? tornado.current?.zoom(1.2) : navigation.zoom(1.2)}><Plus/></button><button type="button" aria-label="Fit roadmap" title="Fit roadmap (Home)" onClick={() => isIterative ? tornado.current?.fit() : navigation.fit()}><Maximize/></button></div><p id="sdlc-navigation-help">{isIterative ? "Drag to orbit · Shift-drag to pan · Scroll to zoom" : "Drag to pan · Scroll to zoom"}<span className="sr-only">. Focus the canvas and use arrow keys to {isIterative ? "rotate, Shift and arrow keys to pan" : "pan"}, plus or minus to zoom, and Home to {isIterative ? "reset the 3D view" : "fit the roadmap"}.</span></p></div>}
+                    {!overview && <div className="sdlc-navigation"><div className="sdlc-zoom-controls" role="group" aria-label="Roadmap view"><button type="button" aria-label="Zoom out" disabled={isIterative ? tornadoZoom <= .45 : navigation.camera.zoom <= .2} onClick={() => isIterative ? tornado.current?.zoom(1 / 1.2) : navigation.zoom(1 / 1.2)}><Minus/></button><output aria-label="Roadmap zoom">{Math.round((isIterative ? tornadoZoom : navigation.camera.zoom) * 100)}%</output><button type="button" aria-label="Zoom in" disabled={isIterative ? tornadoZoom >= 5 : navigation.camera.zoom >= 2} onClick={() => isIterative ? tornado.current?.zoom(1.2) : navigation.zoom(1.2)}><Plus/></button><button type="button" aria-label="Fit roadmap" data-tooltip="Fit roadmap (Home)" onClick={() => isIterative ? tornado.current?.fit() : navigation.fit()}><Maximize/></button></div><p id="sdlc-navigation-help">{isIterative ? "Drag to orbit · Shift-drag to pan · Scroll to zoom" : "Drag to pan · Scroll to zoom"}<span className="sr-only">. Focus the canvas and use arrow keys to {isIterative ? "rotate, Shift and arrow keys to pan" : "pan"}, plus or minus to zoom, and Home to {isIterative ? "reset the 3D view" : "fit the roadmap"}.</span></p></div>}
                 </footer>
             </div>
             <ResponsiveWorkshopPanel compact={compact} open={inspectorOpen} onOpenChange={setInspectorOpen} title="Phase details" side="right"><div className={`sdlc-inspector-panel ${!compact && inspectorCollapsed ? "is-collapsed" : ""}`}>
-                <div className="sdlc-inspector-heading"><strong>Phase details</strong><button type="button" aria-label={`${inspectorCollapsed ? "Expand" : "Collapse"} phase details`} title={`${inspectorCollapsed ? "Expand" : "Collapse"} phase details`}
+                <div className="sdlc-inspector-heading"><strong>Phase details</strong><button type="button" aria-label={`${inspectorCollapsed ? "Expand" : "Collapse"} phase details`} data-tooltip={`${inspectorCollapsed ? "Expand" : "Collapse"} phase details`}
                     aria-expanded={compact || !inspectorCollapsed} aria-controls={inspectorId} onClick={() => compact ? setInspectorOpen(false) : setInspectorCollapsed(value => !value)}>{inspectorCollapsed && !compact ? <ChevronLeft/> : <ChevronRight/>}</button></div>
                 {inspectorCollapsed && !compact && <span className="sdlc-inspector-rail-label" aria-hidden="true">Phase details</span>}
             <aside ref={inspectorBody} id={inspectorId} hidden={!compact && inspectorCollapsed} className="sdlc-phase-inspector tool-inspector" aria-label="Roadmap phase details">

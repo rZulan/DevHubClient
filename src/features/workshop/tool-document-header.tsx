@@ -20,10 +20,10 @@ export function ToolDocumentHeader({title, projectName, status, error, canWrite,
         {children}
         {exportItems ? <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="ghost" disabled={exporting}>{exporting ? <LoaderCircle className="animate-spin"/> : <Download/>}{exporting ? "Exporting…" : "Export"}<ChevronDown/></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-44">{exportItems}<DropdownMenuSeparator/><DropdownMenuItem onSelect={() => downloadFile(JSON.stringify(document, null, 2), `${tool}-draft.json`, "application/json")}><FileJson/>Export draft (JSON)</DropdownMenuItem></DropdownMenuContent>
-        </DropdownMenu> : <Button size="sm" variant="ghost" title="Download document as JSON" onClick={() => downloadFile(JSON.stringify(document, null, 2), `${tool}-draft.json`, "application/json")}><Download/> Draft</Button>}
+        </DropdownMenu> : <Button size="sm" variant="ghost" data-tooltip="Download document as JSON" onClick={() => downloadFile(JSON.stringify(document, null, 2), `${tool}-draft.json`, "application/json")}><Download/> Draft</Button>}
         {canWrite && <Button size="sm" variant="secondary" disabled={["loading", "load-error", "saving", "conflict"].includes(status)} onClick={onSave}><Save/> Save</Button>}
     </div></header>
-    <button type="button" className="project-tool-header-toggle" aria-label={toggleLabel} title={toggleLabel} aria-expanded={!collapsed} aria-controls={headerId} onClick={() => setCollapsed(value => !value)}><ChevronUp aria-hidden="true"/></button>
+    <button type="button" className="project-tool-header-toggle" aria-label={toggleLabel} data-tooltip={toggleLabel} aria-expanded={!collapsed} aria-controls={headerId} onClick={() => setCollapsed(value => !value)}><ChevronUp aria-hidden="true"/></button>
     </div>
     {error && <WorkshopToast variant="error"><span>{error}</span>
         {status === "conflict" ? <Button size="sm" variant="outline" onClick={onReload}>Discard draft & reload</Button> : <Button size="sm" variant="outline" onClick={onRetry}>Retry</Button>}

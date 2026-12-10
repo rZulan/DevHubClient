@@ -255,11 +255,11 @@ export function ConnectionGraph({graph, title, hideTitle, toolbar, legend, messa
                 return <g key={node.id} className="connection-graph-node" data-tone={node.tone} data-tool={node.tool}
                     data-graph-node={node.id} data-graph-control={activate ? "" : undefined} data-root={isRoot ? "" : undefined} data-emphasis={node.emphasis}
                     transform={`translate(${node.x} ${node.y})`} role={activate ? "button" : undefined}
-                    aria-label={activate ? `${actionLabel} for ${node.label}` : undefined} tabIndex={activate ? 0 : undefined}
+                    aria-label={activate ? `${actionLabel} for ${node.label}` : node.label} tabIndex={activate ? 0 : undefined}
+                    data-tooltip={[node.label, node.detail, ...(node.roles ?? [])].filter(Boolean).join(" · ")}
                     onClick={activate} onKeyDown={activate && (event => {
                         if (event.key === "Enter" || event.key === " ") {event.preventDefault(); activate()}
                     })}>
-                    <title>{[node.label, node.detail, ...(node.roles ?? [])].filter(Boolean).join(" · ")}</title>
                     <circle className="connection-graph-hit-area" r={16} fill="transparent"/>
                     <circle className="connection-graph-dot" r={radius}/>
                     {Boolean(label) && <text className="connection-graph-label" x={labelX} y={labelY} textAnchor={anchor}>{name}</text>}
@@ -272,9 +272,9 @@ export function ConnectionGraph({graph, title, hideTitle, toolbar, legend, messa
         <footer className="connection-graph-footer">
             {legend && <div className="connection-graph-legend">{legend}</div>}
             <div className="connection-graph-tools" aria-label="Graph zoom">
-                <Button type="button" size="icon-sm" variant="ghost" aria-label="Zoom out" title="Zoom out" onClick={() => zoom(1 / 1.25)}><Minus/></Button>
-                <Button type="button" size="icon-sm" variant="ghost" aria-label="Zoom in" title="Zoom in" onClick={() => zoom(1.25)}><Plus/></Button>
-                <Button type="button" size="icon-sm" variant="ghost" aria-label="Fit graph" title="Fit graph" onClick={fit}><Maximize/></Button>
+                <Button type="button" size="icon-sm" variant="ghost" aria-label="Zoom out" data-tooltip="Zoom out" onClick={() => zoom(1 / 1.25)}><Minus/></Button>
+                <Button type="button" size="icon-sm" variant="ghost" aria-label="Zoom in" data-tooltip="Zoom in" onClick={() => zoom(1.25)}><Plus/></Button>
+                <Button type="button" size="icon-sm" variant="ghost" aria-label="Fit graph" data-tooltip="Fit graph" onClick={fit}><Maximize/></Button>
             </div>
         </footer>
     </section>

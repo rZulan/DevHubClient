@@ -155,7 +155,7 @@ export function ChatDialog({organizationId, currentUserId, members}: ChatDialogP
                     void refetch()
                 }}
                 size="icon"
-                title="Messages (drag to move)"
+                data-tooltip="Messages (drag to move)"
                 type="button"
             >
                 <MessageCircle/>
@@ -489,7 +489,7 @@ function ConversationView({
                     )
                     const senderName = sender?.name ?? (mine ? "You" : "Member")
                     const senderAvatar = (
-                        <Avatar className="chat-message-avatar" title={senderName}>
+                        <Avatar className="chat-message-avatar" data-tooltip={senderName}>
                             {sender?.avatarUrl && <AvatarImage alt={senderName} src={sender.avatarUrl}/>}
                             <AvatarFallback>{initials(senderName)}</AvatarFallback>
                         </Avatar>

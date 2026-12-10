@@ -31,7 +31,7 @@ export function WorkshopSelect({children, value, defaultValue, onValueChange, di
             if (!option || option.disabled) return
             setLocalValue(option.value); onValueChange?.(option.value)
         }}>
-            <Select.Trigger id={id} title={title} aria-label={ariaLabel} data-workshop-select="" className={["workshop-select-trigger", className].filter(Boolean).join(" ")}>
+            <Select.Trigger id={id} data-tooltip={title} aria-label={ariaLabel} data-workshop-select="" className={["workshop-select-trigger", className].filter(Boolean).join(" ")}>
                 <Select.Value placeholder="Choose…">{options[selectedIndex]?.label}</Select.Value>
                 {triggerCaption && <span className="workshop-select-caption" aria-hidden="true">{triggerCaption}</span>}
                 <Select.Icon className="workshop-select-icon"><ChevronDown aria-hidden="true"/></Select.Icon>

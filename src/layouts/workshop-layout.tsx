@@ -45,7 +45,9 @@ import {
 } from "@/components/ui/dropdown-menu"
 import {Input} from "@/components/ui/input"
 import {Label} from "@/components/ui/label"
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select"
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select"
+import {Tooltip} from "@/components/ui/tooltip"
+import {TooltipHost} from "@/components/ui/tooltip-host"
 import {
     ContextMenu,
     ContextMenuContent,
@@ -126,7 +128,7 @@ const pageTitles: Record<string, string> = {
     "project-detail": "Project details",
     teams: "Teams",
     "org-chart": "Organization chart",
-    settings: "Organization settings",
+    settings: "Settings",
 }
 const connectableTools: Record<string, string> = {
     todo: "todo", calendar: "calendar", "bug-reports": "bug-reports", sdlc: "sdlc", erd: "erd",
@@ -422,6 +424,7 @@ export function WorkshopLayout() {
     return <ConnectionLightningProvider organizationId={activeOrganizationId} projectId={isPersistedOrganization ? project?.id : undefined}
         todoCalendarEnabled={project?.todoCalendarEnabled !== false}>
         <div className={cn("workshop-shell", (compactMembers || !membersOpen) && "members-collapsed")} data-page-fullscreen={pageFullscreen || undefined}>
+            <TooltipHost key={location.pathname}/>
             <ResponsiveWorkshopPanel compact={compact} open={navigationOpen} onOpenChange={setNavigationOpen} title="Zhimera" side="left">
             <aside className="workshop-sidebar">
                 <div className="workshop-org-header">
@@ -442,9 +445,12 @@ export function WorkshopLayout() {
                                 </DropdownMenuItem>
                             ))}
                             <DropdownMenuSeparator/>
-                            <DropdownMenuItem
-                                onSelect={() => navigate(`/workshop/${activeOrganizationId}/settings`)}><Settings/> Organization
-                                settings</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => navigate(`/workshop/${activeOrganizationId}/settings`)}>
+                                <Settings aria-hidden="true"/> Settings
+                            </DropdownMenuItem>
+                            <DropdownMenuItem asChild>
+                                <NavLink to="connections"><Workflow aria-hidden="true"/> Connections</NavLink>
+                            </DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => navigate("/workshop?choose=1")}><Building2/> Organization
                                 Selector</DropdownMenuItem>
                             <DropdownMenuItem disabled={!canInvite}
@@ -463,7 +469,6 @@ export function WorkshopLayout() {
                         organizationId={activeOrganizationId} projectId={project?.id} isPersistedOrganization={isPersistedOrganization}
                         category={category} expanded={projectGroupsOpen[category.id] ?? true}
                         onToggle={() => setProjectGroupsOpen(current => ({...current, [category.id]: !current[category.id]}))}/>)}
-                    <NavLink className={({isActive}) => cn("workshop-nav-link", isActive && "active")} to="connections"><Workflow aria-hidden="true"/>Connections</NavLink>
                     <div className={cn("workshop-nav-group workshop-projects-group", projectsOpen && "open")}>
                         <div className="workshop-projects-heading">
                             <NavLink
@@ -499,7 +504,7 @@ export function WorkshopLayout() {
                                                     isActive && "active",
                                                     isCurrent && "current",
                                                 )}
-                                                title={`${candidate.name}${isCurrent ? " — current project" : ""}`}
+                                                data-tooltip={`${candidate.name}${isCurrent ? " — current project" : ""}`}
                                                 to={`projects/${candidate.id}`}
                                             >
                                                 <span className="workshop-construction-label"><span className="workshop-project-name">{candidate.name}</span><UnderConstructionIndicator/></span>
@@ -510,7 +515,7 @@ export function WorkshopLayout() {
                                             <ContextMenuLabel className="workshop-project-context-header">
                                                 <span><FolderSimpleIcon weight="duotone"/></span>
                                                 <span>
-                                                    <strong title={candidate.name}>{candidate.name}</strong>
+                                                    <strong data-tooltip={candidate.name}>{candidate.name}</strong>
                                                     <small>{isCurrent ? "Current project" : "Project actions"}</small>
                                                 </span>
                                             </ContextMenuLabel>
@@ -584,11 +589,13 @@ export function WorkshopLayout() {
 
             <section ref={mainColumn} className="workshop-main-column">
                 <header className="workshop-topbar">
-                    {compact && <Button variant="outline" size="icon" className="workshop-navigation-toggle" aria-label="Open workshop navigation" aria-expanded={navigationOpen} onClick={() => setNavigationOpen(true)}><Menu aria-hidden="true"/></Button>}
+                    {compact && <Tooltip label="Open workshop navigation">
+                        <Button variant="outline" size="icon" className="workshop-navigation-toggle" aria-label="Open workshop navigation" aria-expanded={navigationOpen} onClick={() => setNavigationOpen(true)}><Menu aria-hidden="true"/></Button>
+                    </Tooltip>}
                     <div className="workshop-topbar-title connection-node-anchor">
                         <div className="workshop-topbar-heading">
                             <WorkshopHistoryButtons/>
-                            <h1 className="workshop-construction-label" title={pageTitles[activePath] ?? "Workshop"}><span>{pageTitles[activePath] ?? "Workshop"}</span>{constructionPages.has(activePath) && <UnderConstructionIndicator/>}
+                            <h1 className="workshop-construction-label" data-tooltip={pageTitles[activePath] ?? "Workshop"}><span>{pageTitles[activePath] ?? "Workshop"}</span>{constructionPages.has(activePath) && <UnderConstructionIndicator/>}
                                 {connectableTools[activePath] && <ConnectionLightning key={`${project?.id}:${activePath}`}
                                     node={{kind: connectableTools[activePath], label: pageTitles[activePath]}}
                                     scope={{organizationId: activeOrganizationId, projectId: project?.id, isPersistedOrganization}}/>}
@@ -606,45 +613,56 @@ export function WorkshopLayout() {
                                 <SelectTrigger
                                     aria-label="Current project"
                                     className="w-full min-w-0 border-0 bg-secondary text-secondary-foreground dark:bg-secondary dark:hover:bg-secondary [&_[data-slot=select-value]]:min-w-0 [&_[data-slot=select-value]]:flex-1 [&_[data-slot=select-value]]:text-left"
-                                    title={project?.name}
+                                    data-tooltip={project?.name}
                                 >
                                     <SelectValue placeholder="No project yet"/>
                                 </SelectTrigger>
                                 <SelectContent position="popper" align="start"
-                                               className="w-(--radix-select-trigger-width) min-w-0 p-1">
-                                    {visibleProjects.map((candidate) => (
-                                        <SelectItem className="py-2 [&>span:last-child]:min-w-0" key={candidate.id}
-                                                    value={candidate.id}>
-                                            <span className="truncate" title={candidate.name}>{candidate.name}</span>
-                                        </SelectItem>
-                                    ))}
+                                               className="workshop-project-select-menu w-(--radix-select-trigger-width) min-w-0">
+                                    <SelectGroup className="grid grid-cols-1 gap-0.5">
+                                        {visibleProjects.map((candidate) => (
+                                            <SelectItem className="py-2 [&>span:last-child]:min-w-0" key={candidate.id}
+                                                        value={candidate.id}>
+                                                <span className="truncate" data-tooltip={candidate.name}>{candidate.name}</span>
+                                            </SelectItem>
+                                        ))}
+                                    </SelectGroup>
                                 </SelectContent>
                             </Select>
                         </div>
                         <WorkshopNotifications key={`${user?.id}:${activeOrganizationId}`} organizationId={activeOrganizationId} userId={user?.id ?? "current"} enabled={isPersistedOrganization && !!user?.id}/>
                         <ThemeToggle/>
-                        <Button ref={enterFullscreenButton} className="workshop-icon-button" type="button" variant="ghost" size="icon-sm"
-                            aria-label="Enter full screen" title="Enter full screen" onClick={() => setPageFullscreen(true)}>
-                            <Maximize aria-hidden="true"/>
-                        </Button>
-                        {(compactMembers || !membersOpen) && (
-                            <Button aria-label="Open members" className="workshop-icon-button"
-                                    onClick={() => compactMembers ? setCompactMembersOpen(true) : setMembersOpen(true)} size="icon" type="button" variant="ghost">
-                                <CaretLeftIcon aria-hidden="true" className="size-3.5" weight="bold"/>
+                        <Tooltip label="Enter full screen">
+                            <Button ref={enterFullscreenButton} className="workshop-icon-button" type="button" variant="ghost" size="icon-sm"
+                                aria-label="Enter full screen" onClick={() => setPageFullscreen(true)}>
+                                <Maximize aria-hidden="true"/>
                             </Button>
+                        </Tooltip>
+                        {(compactMembers || !membersOpen) && (
+                            <Tooltip label="Open members" align="end">
+                                <Button aria-label="Open members" className="workshop-icon-button"
+                                    onClick={() => compactMembers ? setCompactMembersOpen(true) : setMembersOpen(true)} size="icon" type="button" variant="ghost">
+                                    <CaretLeftIcon aria-hidden="true" className="size-3.5" weight="bold"/>
+                                </Button>
+                            </Tooltip>
                         )}
                     </div>
                 </header>
 
-                {pageFullscreen ? <Button ref={exitFullscreenButton} type="button" variant="outline" size="icon" className="workshop-fullscreen-exit"
-                    aria-label="Exit full screen" aria-keyshortcuts="Escape" title="Exit full screen (Esc)" onClick={() => setPageFullscreen(false)}>
-                    <Minimize aria-hidden="true"/>
-                </Button> : <WorkshopStorageNotice organizationId={activeOrganizationId} persisted={isPersistedOrganization}/>}
+                {!pageFullscreen && <WorkshopStorageNotice organizationId={activeOrganizationId} persisted={isPersistedOrganization}/>}
                 <main className={cn("workshop-content", ["erd", "sdlc", "uml"].includes(activePath) && "workshop-content-canvas")}>
                     <WorkshopContentWidthContext value={contentWidth}>
                         <Outlet key={activeOrganizationId} context={outletContext}/>
                     </WorkshopContentWidthContext>
                 </main>
+                {pageFullscreen && <Tooltip label="Exit full screen" shortcut="Esc" align="end" onEscapeKeyDown={event => {
+                    if (!event.defaultPrevented && !event.repeat) setPageFullscreen(false)
+                }}>
+                    <Button ref={exitFullscreenButton} type="button" variant="outline" size="icon" className="workshop-fullscreen-exit"
+                        aria-label="Exit full screen" aria-keyshortcuts="Escape" onClick={() => setPageFullscreen(false)}>
+                        <Minimize aria-hidden="true"/>
+                    </Button>
+                </Tooltip>}
             </section>
 
             {isPersistedOrganization &&
@@ -656,10 +674,12 @@ export function WorkshopLayout() {
                 <aside className="workshop-members">
                     <header>
                         <div>
-                            <Button aria-label="Collapse members" className="workshop-members-collapse"
+                            <Tooltip label="Collapse members" align="start">
+                                <Button aria-label="Collapse members" className="workshop-members-collapse"
                                     onClick={() => compactMembers ? setCompactMembersOpen(false) : setMembersOpen(false)} size="icon" type="button" variant="ghost">
-                                <CaretRightIcon aria-hidden="true" className="size-3.5" weight="bold"/>
-                            </Button>
+                                    <CaretRightIcon aria-hidden="true" className="size-3.5" weight="bold"/>
+                                </Button>
+                            </Tooltip>
                             <strong>Members</strong><span>{organization.members.length}</span>
                         </div>
                         <label><Input aria-label="Search members"

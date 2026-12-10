@@ -53,6 +53,7 @@
 .workshop-shell[data-page-fullscreen] .workshop-main-column > .workshop-topbar { display: none; }
 .workshop-shell[data-page-fullscreen] .workshop-main-column {
     --fullscreen-exit-size: 32px;
+    --fullscreen-exit-top: max(6px, env(safe-area-inset-top, 0px));
     --fullscreen-exit-end: max(12px, env(safe-area-inset-right, 0px));
     --fullscreen-exit-clearance: calc(var(--fullscreen-exit-end) + var(--fullscreen-exit-size) + 8px);
     position: relative;
@@ -64,19 +65,20 @@
 .workshop-fullscreen-exit {
     position: absolute;
     z-index: 36;
-    inset-block-start: max(6px, env(safe-area-inset-top, 0px));
+    inset-block-start: var(--fullscreen-exit-top);
     inset-inline-end: var(--fullscreen-exit-end);
     inline-size: var(--fullscreen-exit-size);
     block-size: var(--fullscreen-exit-size);
     background: var(--popover);
     box-shadow: 0 2px 8px color-mix(in srgb, black 16%, transparent);
+    transition-property: color, background-color, border-color, box-shadow;
 }
 .workshop-fullscreen-exit:hover { background: var(--muted); }
 .workshop-shell[data-page-fullscreen] .workshop-content :is(.uml-editor-toolbar, .project-tool-header),
 .workshop-shell[data-page-fullscreen] .wiki-sidebar-collapsed .wiki-toolbar,
 .workshop-shell[data-page-fullscreen] .connections-page-map > .connection-graph .connection-graph-header,
 .workshop-shell[data-page-fullscreen] .sdlc-layout > .sdlc-inspector-panel:not(.is-collapsed) > .sdlc-inspector-heading,
-.workshop-shell[data-page-fullscreen] .sdlc-layout:not(:has(> .sdlc-inspector-panel)) .sdlc-canvas-toolbar {
+.workshop-shell[data-page-fullscreen] .sdlc-layout:not(:has(> .sdlc-inspector-panel:not(.is-collapsed))) .sdlc-canvas-toolbar {
     padding-inline-end: var(--fullscreen-exit-clearance);
 }
 .workshop-shell[data-page-fullscreen] .sdlc-layout > .sdlc-inspector-panel.is-collapsed > .sdlc-inspector-heading {
@@ -85,7 +87,7 @@
 .workshop-shell[data-page-fullscreen] .erd-workspace:has(.project-tool-header-shell[data-collapsed="true"]) .tool-panel-launcher-right {
     inset-inline-end: var(--fullscreen-exit-clearance);
 }
-.workshop-shell[data-page-fullscreen] .workshop-content :is(.workshop-todo-heading, .bug-page-heading, .calendar-toolbar) {
+.workshop-shell[data-page-fullscreen] .workshop-content :is(.workshop-page-heading.compact, .workshop-dashboard-heading, .calendar-toolbar) {
     padding-inline-end: calc(var(--fullscreen-exit-clearance) - .75rem);
 }
 @container workshop-main (width > 600px) {

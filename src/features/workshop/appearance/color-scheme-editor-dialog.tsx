@@ -251,7 +251,7 @@ function GradientEditor({gradient, mode, onChange, startingGradient, visibleGrad
                 <legend>Gradient design</legend>
                 <div className="workshop-gradient-choices">
                     {layoutChoices.map(({hint, label, value}) => (
-                        <label className="workshop-gradient-choice" key={value} title={hint}>
+                        <label className="workshop-gradient-choice" key={value} data-tooltip={hint}>
                             <input checked={(gradient?.layout ?? "flat") === value} className="sr-only"
                                    name="gradient-layout" onChange={() => onChange(value === "flat"
                                        ? null : {...(gradient ?? startingGradient), layout: value})}

@@ -63,7 +63,7 @@ export function BugPortalSettings({scope}: {scope: BugScope}) {
                 </Button>
                 <DropdownMenu modal={false}>
                     <DropdownMenuTrigger asChild>
-                        <Button ref={optionsButton} variant="ghost" size="icon" aria-label="Reporting link options" title="Link options" disabled={mutation.isLoading}>
+                        <Button ref={optionsButton} variant="ghost" size="icon" aria-label="Reporting link options" data-tooltip="Link options" disabled={mutation.isLoading}>
                             <Ellipsis/>
                         </Button>
                     </DropdownMenuTrigger>

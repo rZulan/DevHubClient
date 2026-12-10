@@ -50,7 +50,7 @@ export function WorkshopAssignees({ids, members, editable, disabled, subject, sh
             const name = (showNames && member?.nickname) || member?.name || "Former member"
             const avatar = <Avatar><AvatarImage src={member?.avatarUrl} alt=""
                                                 draggable={false}/><AvatarFallback>{member?.initials ?? "?"}</AvatarFallback></Avatar>
-            if (showNames) return <span className="workshop-named-assignee" key={id} role="group" aria-label={name} title={name} tabIndex={0}
+            if (showNames) return <span className="workshop-named-assignee" key={id} role="group" aria-label={name} data-tooltip={name} tabIndex={0}
                 onPointerEnter={event => {if (event.pointerType !== "touch") fitAssigneePill(event.currentTarget)}}
                 onFocus={event => {if (!event.currentTarget.contains(event.relatedTarget)) fitAssigneePill(event.currentTarget)}}>
                 <span className="workshop-assignee-pill">
@@ -62,18 +62,18 @@ export function WorkshopAssignees({ids, members, editable, disabled, subject, sh
                     }}>{avatar}</span>
                     <span className="workshop-assignee-details">
                         <span className="workshop-assignee-details-content">
-                            <span className="workshop-assignee-name" aria-hidden="true" title={name}>{name}</span>
+                            <span className="workshop-assignee-name" aria-hidden="true" data-tooltip={name}>{name}</span>
                             {editable && <button type="button" className="workshop-named-assignee-remove" disabled={disabled}
-                                title={`Remove ${name}`} aria-label={`Remove ${name} from ${subject}`} onClick={() => onRemove(id)}><X aria-hidden="true"/></button>}
+                                data-tooltip={`Remove ${name}`} aria-label={`Remove ${name} from ${subject}`} onClick={() => onRemove(id)}><X aria-hidden="true"/></button>}
                         </span>
                     </span>
                 </span>
             </span>
             return editable ? <button type="button" className="workshop-task-assignee" disabled={disabled} key={id}
-                                      title={`Remove ${name}`} aria-label={`Remove ${name} from ${subject}`}
+                                      data-tooltip={`Remove ${name}`} aria-label={`Remove ${name} from ${subject}`}
                                       onClick={() => onRemove(id)}>
                 {avatar}<span className="workshop-task-assignee-remove" aria-hidden="true"><X/></span>
-            </button> : <span className="workshop-task-assignee" key={id} title={name} aria-label={name}>{avatar}</span>
+            </button> : <span className="workshop-task-assignee" key={id} data-tooltip={name} aria-label={name}>{avatar}</span>
         })}
         {editable && <Popover.Root open={open} onOpenChange={value => {
             setOpen(value);
@@ -81,7 +81,7 @@ export function WorkshopAssignees({ids, members, editable, disabled, subject, sh
         }}>
             <Popover.Trigger asChild>
                 <button type="button" className="workshop-task-assignee-add" disabled={disabled || addDisabled}
-                        title={addLabel ? undefined : "Add assignees"} aria-label={addLabel ? `${addLabel} to ${subject}` : `Add assignees to ${subject}`}>
+                        data-tooltip={addLabel ? undefined : "Add assignees"} aria-label={addLabel ? `${addLabel} to ${subject}` : `Add assignees to ${subject}`}>
                     <Plus aria-hidden="true"/>{addLabel}
                 </button>
             </Popover.Trigger>

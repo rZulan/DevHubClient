@@ -41,7 +41,7 @@ body:has(.workshop-shell) [data-radix-popper-content-wrapper] ::-webkit-scrollba
 .workshop-select-trigger:disabled { opacity: .5; cursor: not-allowed; }
 .workshop-select-menu { z-index: 100; width: var(--radix-select-trigger-width); min-width: min(180px, calc(100vw - 24px)); max-width: min(340px, calc(100vw - 24px)); max-height: min(320px, var(--radix-select-content-available-height)); padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--popover); color: var(--popover-foreground); box-shadow: 0 8px 24px #0002; overflow: hidden; }
 .workshop-select-viewport { max-height: min(310px, calc(var(--radix-select-content-available-height) - 10px)); scrollbar-gutter: stable; }
-.workshop-select-option { position: relative; display: flex; align-items: center; min-height: 28px; padding: 6px 28px 6px 8px; border-radius: 4px; font-size: 12px; line-height: 1.4; outline: none; cursor: default; user-select: none; overflow-wrap: anywhere; }
+.workshop-select-option { position: relative; display: flex; align-items: center; min-height: 28px; padding: 6px 28px 6px 8px; border-radius: 4px; font-size: 12px; line-height: 1.4; outline: none; user-select: none; overflow-wrap: anywhere; }
 .workshop-select-option[data-highlighted] { background: var(--accent); color: var(--accent-foreground); }
 .workshop-select-option[data-disabled] { opacity: .4; pointer-events: none; }
 .workshop-select-check { position: absolute; right: 7px; display: inline-flex; }

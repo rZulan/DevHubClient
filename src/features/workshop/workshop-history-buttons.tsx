@@ -2,6 +2,7 @@ import {useLayoutEffect, useState} from "react"
 import {ArrowLeft, ArrowRight} from "lucide-react"
 import {useLocation, useNavigate, useNavigationType} from "react-router-dom"
 import {Button} from "@/components/ui/button"
+import {Tooltip} from "@/components/ui/tooltip"
 
 export function WorkshopHistoryButtons() {
     const {key} = useLocation()
@@ -16,9 +17,13 @@ export function WorkshopHistoryButtons() {
     }, [action, index, key, navigation])
 
     return <div className="workshop-history-buttons" role="group" aria-label="Page history">
-        <Button type="button" variant="ghost" size="icon-xs" className="text-muted-foreground" aria-label="Go back" title="Go back"
+        <Tooltip label="Go back">
+            <Button type="button" variant="ghost" size="icon-xs" className="text-muted-foreground" aria-label="Go back"
                 disabled={!(navigation?.canGoBack ?? (index > 0))} onClick={() => void navigate(-1)}><ArrowLeft aria-hidden="true"/></Button>
-        <Button type="button" variant="ghost" size="icon-xs" className="text-muted-foreground" aria-label="Go forward" title="Go forward"
+        </Tooltip>
+        <Tooltip label="Go forward">
+            <Button type="button" variant="ghost" size="icon-xs" className="text-muted-foreground" aria-label="Go forward"
                 disabled={!(navigation?.canGoForward ?? (index < furthestIndex))} onClick={() => void navigate(1)}><ArrowRight aria-hidden="true"/></Button>
+        </Tooltip>
     </div>
 }
