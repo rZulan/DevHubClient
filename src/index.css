@@ -3530,43 +3530,217 @@
         font-size: 0.75rem;
     }
 
-    .workshop-role-drag-hint {
-        display: flex;
-        margin-top: .8rem;
-        align-items: center;
-        gap: .3rem;
-        color: var(--muted-foreground);
-        font-size: 0.75rem;
-    }
-
-    .workshop-role-drag-hint svg {
-        width: .68rem;
-    }
-
     .workshop-role-list {
         display: grid;
-        margin-top: .8rem;
-        gap: .55rem;
+        margin-top: 1rem;
+        gap: .625rem;
     }
 
     .workshop-role-list > article {
-        --role-color: #8b5cf6;
-        display: grid;
+        --role-accent: var(--primary);
+        position: relative;
         min-width: 0;
-        align-items: center;
-        gap: .65rem;
-        border-left: 3px solid var(--role-color);
-        border-radius: .68rem;
-        background: #151922;
-        padding: .85rem;
-        grid-template-columns: auto minmax(0, 1fr) auto auto;
-        transition: border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .15s ease;
+        border-radius: 1rem;
+        background: var(--workshop-gradient-container, none) var(--workshop-card-surface);
+        color: var(--card-foreground);
+        box-shadow: 0 10px 24px -15px rgb(0 0 0 / .5);
     }
 
-    .workshop-role-order-actions {
+    .workshop-role-card-header {
+        --role-header-padding: .75rem;
+        --role-header-control-size: 1.75rem;
+        position: relative;
+        display: grid;
+        grid-template-columns: var(--role-header-control-size) minmax(0, 1fr) auto;
+        min-width: 0;
+        align-items: center;
+        gap: .375rem .625rem;
+        padding: .625rem var(--role-header-padding);
+        padding-inline-end: calc(2 * var(--role-header-padding) + var(--role-header-control-size));
+    }
+
+    .workshop-role-copy {
+        min-width: 0;
+    }
+
+    .workshop-role-toggle {
+        display: grid;
+        gap: .125rem;
+        width: 100%;
+        overflow-wrap: anywhere;
+        text-align: start;
+    }
+
+    .workshop-role-chevron,
+    .workshop-role-drag-handle {
+        display: grid;
+        place-items: center;
+        width: var(--role-header-control-size);
+        height: var(--role-header-control-size);
+        border-radius: .375rem;
+        color: var(--muted-foreground);
+    }
+
+    .workshop-role-chevron {
+        position: absolute;
+        inset-inline-end: var(--role-header-padding);
+        inset-block-start: 50%;
+        transform: translateY(-50%);
+    }
+
+    .workshop-role-chevron svg,
+    .workshop-role-drag-handle svg {
+        width: 1rem;
+        height: 1rem;
+    }
+
+    .workshop-role-toggle[data-state="open"] .workshop-role-chevron svg { transform: rotate(180deg); }
+    .workshop-role-toggle:hover .workshop-role-chevron { color: var(--foreground); }
+    .workshop-role-toggle:focus { outline: none; }
+    .workshop-role-toggle:focus-visible strong { text-decoration: underline 2px; text-underline-offset: .2em; }
+    .workshop-role-card-header :is(.workshop-role-drag-handle, .workshop-role-manage):focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
+
+    .workshop-role-drag-handle {
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+    }
+
+    .workshop-role-drag-handle:is(:disabled, [aria-disabled="true"]) { opacity: .34; cursor: default; }
+    .workshop-role-drag-handle:not(:disabled, [aria-disabled="true"]):hover { color: var(--foreground); }
+    .workshop-role-list[data-reordering] > article {
+        translate: 0 var(--role-reorder-offset, 0px);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .workshop-role-list[data-reordering] > article:not([data-dragging]) {
+            transition: translate 170ms ease;
+        }
+    }
+
+    .workshop-role-list > article[data-dragging] {
+        z-index: 2;
+        box-shadow: 0 14px 32px -14px rgb(0 0 0 / .7);
+    }
+
+    .workshop-role-list > article[data-dragging] .workshop-role-drag-handle { cursor: grabbing; }
+
+    .workshop-role-card-meta {
+        display: flex;
+        min-width: 0;
+        align-items: center;
+        justify-content: flex-end;
+        gap: .25rem .625rem;
+        flex-wrap: wrap;
+    }
+
+    .workshop-role-toggle strong {
+        font-size: 1rem;
+        font-weight: 650;
+        line-height: 1.3;
+    }
+
+    .workshop-role-toggle small,
+    .workshop-role-card-permissions > p {
+        color: var(--muted-foreground);
+        font-size: .75rem;
+    }
+
+    .workshop-role-members {
         display: flex;
         align-items: center;
-        gap: .2rem;
+        gap: .45rem;
+        color: var(--muted-foreground);
+        font-size: .75rem;
+        white-space: nowrap;
+    }
+
+    @container workshop-settings-content (max-width: 30rem) {
+        .workshop-role-card-header { grid-template-columns: var(--role-header-control-size) minmax(0, 1fr); }
+        .workshop-role-card-meta { grid-column: 2; justify-content: flex-start; }
+        .workshop-role-chevron { inset-block-start: .75rem; transform: none; }
+    }
+
+    .workshop-role-card-permissions {
+        container-type: inline-size;
+        padding: .75rem 1rem 1rem;
+    }
+
+    .workshop-role-card-permissions h4 {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        margin-bottom: .625rem;
+        font-size: .8125rem;
+        font-weight: 650;
+    }
+
+    .workshop-role-card-permissions h4 > span {
+        border-radius: 999px;
+        background: var(--secondary);
+        padding: .0625rem .375rem;
+        color: var(--secondary-foreground);
+        font-size: .6875rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .workshop-role-permission-groups {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+        gap: .875rem 1rem;
+    }
+
+    .workshop-role-permission-group {
+        min-width: 0;
+    }
+
+    @container (min-width: 22rem) {
+        .workshop-role-permission-group:has(li:nth-child(5)) {
+            grid-column: span 2;
+        }
+    }
+
+    .workshop-role-permission-group h5 {
+        margin-bottom: .375rem;
+        color: var(--muted-foreground);
+        font-size: .75rem;
+        font-weight: 650;
+    }
+
+    .workshop-role-permission-group ul {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .25rem .3rem;
+    }
+
+    .workshop-role-permission-group li {
+        max-width: 100%;
+        border-radius: 999px;
+        background: color-mix(in oklab, var(--role-accent) 12%, var(--workshop-card-surface));
+        padding: .125rem .45rem;
+        color: color-mix(in oklab, var(--role-accent) 38%, var(--card-foreground));
+        font-size: .75rem;
+        overflow-wrap: anywhere;
+    }
+
+    .workshop-role-avatars {
+        display: flex;
+    }
+
+    .workshop-role-avatars > span {
+        display: grid;
+        width: 1.5rem;
+        height: 1.5rem;
+        place-items: center;
+        border: 2px solid var(--workshop-card-surface);
+        border-radius: 50%;
+        background: var(--secondary);
+        color: var(--secondary-foreground);
+        font-size: .625rem;
+    }
+
+    .workshop-role-avatars > span + span {
+        margin-inline-start: -.25rem;
     }
 
     .workshop-role-leave {
@@ -3654,7 +3828,7 @@
     }
 
     .workshop-role-member-management article > span img,
-    .workshop-role-members span img,
+    .workshop-role-avatars img,
     .workshop-chart-tree article > span img {
         width: 100%;
         height: 100%;
@@ -3680,168 +3854,100 @@
         margin-left: auto;
     }
 
-    .workshop-role-list > article[data-dragging="true"] {
-        opacity: .42;
-    }
-
-    .workshop-role-list > article[data-drop-target="true"] {
-        border-color: var(--foreground);
-        box-shadow: 0 0 0 2px color-mix(in oklab, var(--foreground) 12%, transparent);
-        transform: translateY(-1px);
-    }
-
-    .workshop-role-grip {
-        width: .78rem;
-        color: #3f495a;
-        cursor: grab;
-    }
-
-    .workshop-role-copy header {
-        display: flex;
-        align-items: center;
-        gap: .55rem;
-    }
-
-    .workshop-role-copy header > span {
-        width: .55rem;
-        height: .55rem;
-        border-radius: 999px;
-        background: var(--role-color);
-        box-shadow: 0 0 12px color-mix(in srgb, var(--role-color), transparent 55%);
-    }
-
-    .workshop-role-copy header h3 {
-        color: #dde5ef;
-        font-size: 0.875rem;
-        font-weight: 620;
-    }
-
-    .workshop-role-copy header p {
-        margin-top: .08rem;
-        color: #4f5b6d;
-        font-size: 0.8125rem;
-    }
-
-    .workshop-role-copy header b {
-        margin-left: auto;
-        border-radius: 999px;
-        background: #242a36;
-        padding: .22rem .45rem;
-        color: #6b788d;
-        font-size: 0.75rem;
-        font-weight: 550;
-    }
-
-    .workshop-permission-tags {
-        display: flex;
-        margin-top: .6rem;
-        flex-wrap: wrap;
-        gap: .3rem;
-    }
-
-    .workshop-permission-tags span {
-        display: inline-flex;
-        align-items: center;
-        gap: .18rem;
-        border: 1px solid color-mix(in srgb, var(--role-color), transparent 72%);
-        border-radius: 999px;
-        background: color-mix(in srgb, var(--role-color), transparent 91%);
-        padding: .2rem .4rem;
-        color: color-mix(in srgb, var(--role-color), white 28%);
-        font-size: 0.75rem;
-    }
-
-    .workshop-permission-tags svg {
-        width: .5rem;
-        height: .5rem;
-    }
-
-    .workshop-permission-tags small {
-        color: #4f5a6c;
-        font-size: 0.75rem;
-    }
-
-    .workshop-role-members {
-        display: flex;
-    }
-
-    .workshop-role-members span {
-        display: grid;
-        width: 1.65rem;
-        height: 1.65rem;
-        margin-left: -.28rem;
-        place-items: center;
-        border: 2px solid #151922;
-        border-radius: 999px;
-        background: #29303d;
-        color: #aeb9c9;
-        font-size: 0.75rem;
-    }
-
     .workshop-role-fields {
         display: grid;
-        gap: .7rem;
-        grid-template-columns: 1fr 4.5rem;
+        gap: .75rem;
+        grid-template-columns: minmax(0, 1fr) 4.5rem;
     }
 
-    .workshop-role-fields input[type="color"] {
-        width: 100%;
-        height: 2.5rem;
-        border: 1px solid #2a3140;
-        border-radius: .55rem;
-        background: #0b0e14;
-        padding: .22rem;
+    .workshop-role-fields input[type="color"]:enabled {
+        cursor: pointer;
+    }
+
+    .workshop-role-modal {
+        --role-dialog-padding: clamp(.75rem, 3vw, 1.25rem);
+    }
+
+    .workshop-role-modal form {
+        display: grid;
+        min-height: 0;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        gap: 0;
+        margin: 0;
+    }
+
+    .workshop-role-editor-header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+        gap: .75rem;
+        border-bottom: 1px solid var(--border);
+        background: linear-gradient(115deg, color-mix(in oklab, var(--popover-foreground) 5%, transparent), transparent 75%);
+        padding: 1rem var(--role-dialog-padding);
+        overflow-wrap: anywhere;
+    }
+
+    .workshop-role-editor-header h2 {
+        margin: 0;
+        font-size: 1.125rem;
+    }
+
+    .workshop-role-editor-header [data-slot="dialog-description"] {
+        font-size: .8125rem;
+    }
+
+    .workshop-role-editor-body {
+        display: grid;
+        min-height: 0;
+        align-content: start;
+        gap: 1.25rem;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+        scroll-padding-block: .75rem;
+        padding: 1rem var(--role-dialog-padding) 1.25rem;
     }
 
     .workshop-role-modal fieldset {
         display: grid;
-        gap: .35rem;
+        min-width: 0;
+        gap: .625rem;
         border: 0;
     }
 
     .workshop-role-modal legend {
-        margin-bottom: .45rem;
-        color: #cbd5e1;
-        font-size: 0.8125rem;
-        font-weight: 600;
+        margin-bottom: .375rem;
+        font-size: .875rem;
+        font-weight: 650;
+    }
+
+    .workshop-role-permission-options {
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: .625rem;
+    }
+
+    .workshop-role-permission-options h4 {
+        background: color-mix(in oklab, var(--muted) 50%, var(--popover));
+        padding: .4rem .625rem;
+        color: var(--muted-foreground);
+        font-size: .75rem;
+        font-weight: 650;
     }
 
     .workshop-role-modal fieldset label {
         display: flex;
         align-items: center;
-        gap: .5rem;
-        border: 1px solid #292f3c;
-        border-radius: .45rem;
-        padding: .42rem .55rem;
-        color: #8995a8;
-        font-size: 0.8125rem;
+        gap: .625rem;
+        padding: .5rem .625rem;
         cursor: pointer;
     }
 
-    .workshop-role-modal fieldset [data-slot="checkbox"] {
-        width: 1rem;
-        height: 1rem;
-        border-color: #3b4454;
+    .workshop-role-permission-options label {
+        border-top: 1px solid var(--border);
     }
 
-    .workshop-role-modal fieldset [data-slot="checkbox"][data-checked] {
-        border-color: #7c3aed;
-        background: #7c3aed;
-        color: white;
-    }
-
-    .workshop-role-modal fieldset svg {
-        width: .6rem;
-    }
-
-    .workshop-role-modal {
-        max-height: calc(100svh - 2rem);
-        overflow-y: auto;
-    }
-
-    .workshop-role-modal form {
-        display: grid;
-        gap: .85rem;
+    .workshop-role-modal fieldset label:not(:has([data-disabled])):hover {
+        background: color-mix(in oklab, var(--muted) 40%, var(--popover));
     }
 
     .workshop-role-modal fieldset label > span {
@@ -3853,7 +3959,7 @@
 
     .workshop-role-modal fieldset label strong {
         color: var(--foreground);
-        font-size: 0.875rem;
+        font-size: .8125rem;
     }
 
     .workshop-role-modal fieldset label small {
@@ -3863,26 +3969,40 @@
     }
 
     .workshop-role-modal fieldset label:has([data-disabled]) {
-        cursor: not-allowed;
-        opacity: .68;
+        cursor: default;
     }
 
-    .workshop-role-member-picker {
-        max-height: 14rem;
-        overflow-y: auto;
+    .workshop-role-member-picker label {
+        flex-wrap: wrap;
+        border: 1px solid var(--border);
+        border-radius: .625rem;
+    }
+
+    .workshop-role-member-picker label > span {
+        flex: 1 1 6rem;
+        overflow-wrap: anywhere;
     }
 
     .workshop-role-dialog-actions {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: flex-end;
-        gap: .55rem;
+        gap: .5rem;
         border-top: 1px solid var(--border);
-        padding-top: .85rem;
+        background: color-mix(in oklab, var(--muted) 38%, var(--popover));
+        padding: .75rem var(--role-dialog-padding);
     }
 
-    .workshop-role-dialog-actions > button:first-child:not(:last-child) {
-        margin-right: auto;
+    .workshop-role-dialog-actions > button {
+        margin-inline-end: auto;
+    }
+
+    .workshop-role-dialog-actions > div {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: .5rem;
     }
 
     .workshop-chart-page {
@@ -7934,7 +8054,6 @@
     .workshop-board-column > header strong,
     .workshop-task h3,
     .workshop-role-summary strong,
-    .workshop-role-copy header h3,
     .workshop-chart-tree article strong {
         color: var(--foreground);
     }
@@ -7954,7 +8073,6 @@
     .workshop-board-column > header p,
     .workshop-task > p,
     .workshop-role-summary small,
-    .workshop-role-copy header p,
     .workshop-chart-tree article small,
     .workshop-chart-tree article p {
         color: var(--muted-foreground);
@@ -7997,7 +8115,6 @@
     .workshop-board-column,
     .workshop-task,
     .workshop-role-summary > div,
-    .workshop-role-list > article,
     .workshop-chart-canvas,
     .workshop-chart-tree article,
     .workshop-team-summary [data-slot="card"],
@@ -8012,8 +8129,7 @@
 
     .workshop-stat-grid article > span,
     .workshop-project-icon,
-    .workshop-team-project-row [data-slot="badge"],
-    .workshop-role-copy header b {
+    .workshop-team-project-row [data-slot="badge"] {
         background: var(--secondary);
         color: var(--secondary-foreground);
     }
@@ -8068,8 +8184,7 @@
     .workshop-project-ownership span,
     .workshop-project-links a,
     .workshop-tag-editor,
-    .workshop-tag-list,
-    .workshop-role-modal fieldset label {
+    .workshop-tag-list {
         border-color: var(--border);
         background: var(--background);
         color: var(--muted-foreground);
@@ -8174,13 +8289,6 @@
         color: var(--foreground);
     }
 
-    .workshop-role-modal fieldset [data-slot="checkbox"][data-checked] {
-        border-color: var(--primary);
-        background: var(--primary);
-        color: var(--primary-foreground);
-    }
-
-    .workshop-role-list > article,
     .workshop-chart-tree > section {
         --role-color: var(--foreground);
     }
@@ -11247,11 +11355,6 @@
     background: var(--role-color);
 }
 
-.workshop-settings-role-chips svg {
-    width: .7rem;
-    color: var(--role-color);
-}
-
 .workshop-settings-member-joined {
     color: var(--muted-foreground);
     font-size: 0.75rem;
@@ -12453,6 +12556,7 @@ body:has(.workshop-shell) :is([data-slot="dropdown-menu-content"], [data-slot="s
 .tool-panel-launcher-right { right: 12px; }
 .workshop-ideas-properties-toggle { position: absolute; z-index: 9; top: 72px; right: 12px; }
 .workshop-modal, .workshop-task-edit-dialog { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; }
+.workshop-role-modal { max-height: min(48rem, calc(100dvh - 24px)); overflow: clip; }
 .chat-modal { height: min(48rem, calc(100dvh - 2rem)); }
 .workshop-settings-content, .workshop-settings-sidebar, .workshop-page-heading > div { min-width: 0; }
 .workshop-settings { align-content: start; }
@@ -12559,10 +12663,6 @@ body:has(.workshop-shell) :is([data-slot="dropdown-menu-content"], [data-slot="s
     .workshop-chart-tree > section > h3 { max-width: 100%; font-size: 14px; flex-wrap: wrap; justify-content: center; }
     .workshop-chart-tree > section > h3 small { font-size: 12px; }
     .workshop-chart-toolbar { max-width: calc(100% - 24px); white-space: nowrap; font-size: 12px; }
-    .workshop-role-list > article { flex-wrap: wrap; gap: 12px; }
-    .workshop-role-copy { min-width: 0; flex-basis: calc(100% - 44px); }
-    .workshop-role-copy header { flex-wrap: wrap; }
-    .workshop-role-copy header h3 { font-size: 15px; overflow-wrap: anywhere; }
     .workshop-role-leave { flex-direction: column; align-items: stretch; }
     .workshop-settings-card { padding: 18px; }
     .workshop-settings-heading h2 { font-size: 24px; }

@@ -205,15 +205,6 @@
     .workshop-shell .workshop-settings { padding: 16px; }
     .workshop-shell .workshop-settings-heading.with-actions { align-items: stretch; flex-direction: column; }
     .workshop-shell .workshop-settings-row { align-items: stretch; flex-direction: column; }
-    .workshop-shell .workshop-role-list > article { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 12px; padding: 16px; }
-    .workshop-shell .workshop-role-copy { grid-column: 2 / -1; min-width: 0; }
-    .workshop-shell .workshop-role-copy header { display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: 8px; }
-    .workshop-shell .workshop-role-copy header > div { min-width: 0; }
-    .workshop-shell .workshop-role-copy header b { grid-column: 2; justify-self: start; }
-    .workshop-shell .workshop-role-members { grid-column: 2; grid-row: 2; }
-    .workshop-shell .workshop-role-order-actions { grid-column: 3; grid-row: 2; }
-    .workshop-shell .workshop-permission-tags > span { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-    .workshop-shell .workshop-permission-tags svg { flex-shrink: 0; }
     .workshop-shell .directory-toolbar, .workshop-shell .directory-chart-controls { flex-wrap: wrap; }
     .workshop-shell .directory-toolbar > .directory-search,
     .workshop-shell .directory-chart-controls > .directory-search { order: 3; flex-basis: 100%; max-width: none; }

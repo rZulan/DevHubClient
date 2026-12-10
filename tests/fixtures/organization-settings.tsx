@@ -25,6 +25,7 @@ let roles: ApiOrganizationRole[] = [
     {id:"owner-role",name:"Org Owner",color:"#f59e0b",position:0,isOwnerRole:true,isDefaultRole:false,permissions:[...availablePermissions],memberCount:1},
     {id:"manager-role",name:"Role manager",color:"#a78bfa",position:1,isOwnerRole:false,isDefaultRole:false,permissions:["Manage roles","Create invites","Edit ERD"],memberCount:1},
     {id:"designer-role",name:"Designer",color:"#38bdf8",position:2,isOwnerRole:false,isDefaultRole:false,permissions:["Edit ERD"],memberCount:0},
+    {id:"reviewer-role",name:"Reviewer",color:"#f472b6",position:3,isOwnerRole:false,isDefaultRole:false,permissions:["View all projects"],memberCount:0},
     {id:"member-role",name:"Member",color:"#86efac",position:1000,isOwnerRole:false,isDefaultRole:true,permissions:[],memberCount:3},
 ]
 let members: WorkshopMember[] = [
@@ -46,7 +47,18 @@ api.injectEndpoints({overrideExisting:true,endpoints:builder=>({
         const role={...input.role,id:crypto.randomUUID(),position:Math.max(...roles.filter(role=>!role.isDefaultRole).map(role=>role.position))+1,isOwnerRole:false,isDefaultRole:false,memberCount:0};roles.push(role);return {data:structuredClone(role)}
     },invalidatesTags:roleTag}),
     updateOrganizationRole:builder.mutation({queryFn:(input:{roleId:string;role:Partial<ApiOrganizationRole>})=>{roles=roles.map(role=>role.id===input.roleId?{...role,...input.role}:role);return {data:structuredClone(roles.find(role=>role.id===input.roleId)!)}},invalidatesTags:roleTag}),
-    moveOrganizationRole:builder.mutation({queryFn:(input:{roleId:string;direction:number})=>{const ordered=roles.filter(role=>!role.isOwnerRole&&!role.isDefaultRole).sort((a,b)=>a.position-b.position),index=ordered.findIndex(role=>role.id===input.roleId),target=ordered[index+input.direction];if(target){const source=ordered[index],position=source.position;source.position=target.position;target.position=position}return {data:undefined}},invalidatesTags:roleTag}),
+    moveOrganizationRole:builder.mutation({queryFn:({roleId,direction,targetRoleId}:{roleId:string;direction:number;targetRoleId?:string})=>{
+        const ordered=roles.filter(role=>!role.isOwnerRole&&!role.isDefaultRole).sort((a,b)=>a.position-b.position)
+        const index=ordered.findIndex(role=>role.id===roleId)
+        const target=targetRoleId ? ordered.findIndex(role=>role.id===targetRoleId) : index+direction
+        if(index<0||target<0||target>=ordered.length||index===target) return {error:{status:403,data:{detail:"This move is blocked by the role hierarchy."}}}
+        const destination=targetRoleId ? target+(direction===1?1:0)-(index<target?1:0) : target
+        const positions=ordered.map(role=>role.position)
+        const [source]=ordered.splice(index,1)
+        ordered.splice(destination,0,source)
+        ordered.forEach((role,i)=>{role.position=positions[i]})
+        return {data:undefined}
+    },invalidatesTags:roleTag}),
     deleteOrganizationRole:builder.mutation({queryFn:(input:{roleId:string})=>{roles=roles.filter(role=>role.id!==input.roleId);return {data:undefined}},invalidatesTags:roleTag}),
     assignOrganizationRole:builder.mutation({queryFn:(input:{roleId:string;userId:string;assigned:boolean})=>{members=members.map(member=>member.id===input.userId?{...member,roleIds:input.assigned?[...new Set([...member.roleIds??[],input.roleId])]:member.roleIds?.filter(id=>id!==input.roleId)}:member);return {data:undefined}},invalidatesTags:roleTag}),
     transferOrganizationOwnership:builder.mutation({queryFn:(input:{userId:string})=>{if(store.getState().auth.user?.id!==profile.ownerUserId)return {error:{status:403,data:{detail:"Only the current owner can transfer ownership."}}};if(!members.some(member=>member.id===input.userId))return {error:{status:404,data:{detail:"Member not found"}}};profile={...profile,ownerUserId:input.userId};members=members.map(member=>({...member,isOwner:member.id===input.userId,roleIds:[...member.roleIds??[]].filter(id=>id!=="owner-role").concat(member.id===input.userId?["owner-role"]:[])}));return {data:undefined}},invalidatesTags:[...roleTag,"Organizations"]}),

@@ -1,6 +1,6 @@
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {useMemo, useState} from "react"
-import {Crown, Link2, LoaderCircle, MoreHorizontal, Search, ShieldCheck, UserMinus} from "lucide-react"
+import {Crown, Link2, LoaderCircle, MoreHorizontal, Search, UserMinus} from "lucide-react"
 import {useOutletContext} from "react-router-dom"
 
 import {useAppSelector} from "@/app/hooks"
@@ -136,7 +136,7 @@ export function MembersSettingsPage() {
                             </div>
                             <div className="workshop-settings-role-chips">
                                 {member.isOwner && <span
-                                    style={{"--role-color": "#f59e0b"} as React.CSSProperties}><Crown/> Owner</span>}
+                                    style={{"--role-color": "#f59e0b"} as React.CSSProperties}>Owner</span>}
                                 {memberRoles.map((role) => (
                                     <span key={role.id}
                                           style={{"--role-color": role.color} as React.CSSProperties}><i/>{role.name}</span>
@@ -152,8 +152,7 @@ export function MembersSettingsPage() {
                                             type="button" variant="ghost"><MoreHorizontal/></Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end" className="w-56">
-                                    <DropdownMenuLabel className="flex items-center gap-2"><ShieldCheck
-                                        className="size-3.5"/> Roles</DropdownMenuLabel>
+                                    <DropdownMenuLabel>Roles</DropdownMenuLabel>
                                     {roles.filter((role) => !role.isDefaultRole && !role.isOwnerRole).map((role) => {
                                         const assigned = memberRoleIds.includes(role.id)
                                         const canToggle = assignableRoles.includes(role)

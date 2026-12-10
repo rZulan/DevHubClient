@@ -1,12 +1,13 @@
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
-import {type FormEvent, useEffect, useMemo, useState} from "react"
-import {ArrowDown, ArrowUp, Check, Crown, LockKeyhole, Pencil, Plus, ShieldCheck, Trash2, Users,} from "lucide-react"
+import {type CSSProperties, type FormEvent, useEffect, useMemo, useRef, useState} from "react"
+import {Check, ChevronDown, GripVertical, LockKeyhole, Pencil, Plus, Trash2, Users, X} from "lucide-react"
+import {Accordion} from "radix-ui"
 import {useOutletContext} from "react-router-dom"
 
-import {useAppSelector} from "@/app/hooks"
+import {useAppDispatch, useAppSelector} from "@/app/hooks"
 import {Button} from "@/components/ui/button"
 import {Checkbox} from "@/components/ui/checkbox"
-import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,} from "@/components/ui/dialog"
+import {Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle,} from "@/components/ui/dialog"
 import {Input} from "@/components/ui/input"
 import {Label} from "@/components/ui/label"
 import {getApiErrorMessage} from "@/features/auth/api-error"
@@ -17,9 +18,11 @@ import {
 } from "@/features/workshop/workshop-access"
 import type {WorkshopMember, WorkshopPermission, WorkshopRole,} from "@/features/workshop/workshop-types"
 import {OwnershipTransferDialog} from "@/features/workshop/ownership-transfer-dialog"
+import {useRoleReorder} from "@/features/workshop/use-role-reorder"
 import type {WorkshopOutletContext} from "@/layouts/workshop-layout"
 import {availablePermissions, permissionGroups, permissionDescriptions, permissionLabels, impliedPermissionSources} from "@/features/workshop/workshop-permissions"
 import {
+    api,
     useAssignOrganizationRoleMutation,
     useCreateOrganizationRoleMutation,
     useDeleteOrganizationRoleMutation,
@@ -30,6 +33,7 @@ import {
 
 export function WorkshopRolesPage() {
     const {organization, isPersistedOrganization} = useOutletContext<WorkshopOutletContext>()
+    const dispatch = useAppDispatch()
     const currentUserId = useAppSelector((state) => state.auth.user?.id)
     const [editingRole, setEditingRole] = useState<WorkshopRole | null>(null)
     const [isCreating, setIsCreating] = useState(false)
@@ -42,23 +46,49 @@ export function WorkshopRolesPage() {
     const [transferOwner, {isLoading: isTransferring}] = useTransferOrganizationOwnershipMutation()
     const [deletingRole, setDeletingRole] = useState<WorkshopRole | null>(null)
     const [ownerCandidate, setOwnerCandidate] = useState<WorkshopMember | null>(null)
+    const [reorderStatus, setReorderStatus] = useState("")
+    const moveInProgress = useRef(false)
     const busy = isCreatingRole || isUpdatingRole || isDeletingRole || isMovingRole || isAssigning || isTransferring
     const canCreateRoles = isPersistedOrganization && hasWorkshopPermission(organization, currentUserId, "Manage roles")
     const roles = useMemo(
         () => [...organization.roles].sort((left, right) => left.order - right.order),
         [organization.roles],
     )
+    const movableRoles = isPersistedOrganization ? roles.filter(role => !role.isOwnerRole && !role.isDefaultRole &&
+        canManageWorkshopRole(organization, currentUserId, role)) : []
+    const reorder = useRoleReorder((roleId, {targetRoleId, direction}) => void moveRole(roleId, targetRoleId, direction))
 
-    async function moveRole(role: WorkshopRole, direction: -1 | 1) {
-        const movableRoles = roles.filter((candidate) => !candidate.isOwnerRole && !candidate.isDefaultRole)
-        const index = movableRoles.findIndex((candidate) => candidate.id === role.id)
-        const target = movableRoles[index + direction]
-        if (busy || !target || !canManageWorkshopRole(organization, currentUserId, role) || !canManageWorkshopRole(organization, currentUserId, target)) return
+    async function moveRole(roleId: string, targetRoleId: string, direction: -1 | 1) {
+        const role = movableRoles.find(candidate => candidate.id === roleId)
+        const target = movableRoles.find(candidate => candidate.id === targetRoleId)
+        if (busy || moveInProgress.current || !role || !target) return
+        const source = movableRoles.indexOf(role)
+        const targetIndex = movableRoles.indexOf(target)
+        const destination = targetIndex + (direction === 1 ? 1 : 0) - (source < targetIndex ? 1 : 0)
+        if (destination === source) return
+
+        const reordered = [...movableRoles]
+        reordered.splice(source, 1)
+        reordered.splice(destination, 0, role)
+        const positions = new Map(reordered.map((candidate, index) => [candidate.id, movableRoles[index].order]))
+
+        moveInProgress.current = true
         setError("")
+        setReorderStatus("")
+        const orderPatch = dispatch(api.util.updateQueryData("listOrganizationRoles", organization.id, cachedRoles => {
+            for (const cachedRole of cachedRoles) {
+                const position = positions.get(cachedRole.id)
+                if (position !== undefined) cachedRole.position = position
+            }
+        }))
         try {
-            await moveRoleRequest({organizationId: organization.id, roleId: role.id, direction}).unwrap()
+            await moveRoleRequest({organizationId: organization.id, roleId, targetRoleId, direction}).unwrap()
+            setReorderStatus(`${role.name} moved ${direction === -1 ? "above" : "below"} ${target.name}.`)
         } catch (moveError) {
+            orderPatch.undo()
             setError(getApiErrorMessage(moveError))
+        } finally {
+            moveInProgress.current = false
         }
     }
 
@@ -101,14 +131,14 @@ export function WorkshopRolesPage() {
                 <div>
                     <h2>Roles & access</h2>
                 </div>
-                {canCreateRoles && <Button onClick={() => {
-                    setError("");
+                {canCreateRoles && <Button className="cursor-pointer" onClick={() => {
+                    setError("")
                     setIsCreating(true)
                 }} type="button"><Plus/> Create role</Button>}
             </header>
 
             <div className="workshop-role-summary">
-                <div><ShieldCheck/><span><strong>{roles.length}</strong><small>Organization roles</small></span></div>
+                <div><span><strong>{roles.length}</strong><small>Organization roles</small></span></div>
                 <div><Users/><span><strong>{organization.members.length}</strong><small>Assigned members</small></span>
                 </div>
                 <div>
@@ -116,59 +146,92 @@ export function WorkshopRolesPage() {
                 </div>
             </div>
 
-            <p className="workshop-role-drag-hint"><LockKeyhole/> The Org Owner role is always highest. Custom roles
-                follow their displayed hierarchy.</p>
             {error && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}
-            <div className="workshop-role-list">
+            <p className="sr-only" role="status">{reorderStatus}</p>
+            <Accordion.Root type="multiple" className="workshop-role-list" ref={reorder.list}>
                 {roles.map((role) => {
                     const members = organization.members.filter((member) =>
                         (member.roleIds ?? [member.roleId]).includes(role.id),
                     )
                     const manageable = isPersistedOrganization && canManageWorkshopRole(organization, currentUserId, role)
-                    const movableRoles = roles.filter((candidate) => !candidate.isOwnerRole && !candidate.isDefaultRole)
                     const movableIndex = movableRoles.findIndex((candidate) => candidate.id === role.id)
+                    const canReorder = movableIndex !== -1 && movableRoles.length > 1
+                    const groups = permissionGroups.map(({title, permissions}) => ({
+                        title,
+                        permissions: role.permissions.filter(permission => permissions.includes(permission)),
+                    })).filter(group => group.permissions.length > 0)
+                    const otherPermissions = role.permissions.filter(permission => !availablePermissions.includes(permission))
+                    if (otherPermissions.length) groups.push({title: "Other", permissions: otherPermissions})
+
                     return (
-                        <article key={role.id} style={{"--role-color": role.color} as React.CSSProperties}>
-                            {role.isOwnerRole ? <Crown className="workshop-role-grip"/> :
-                                <ShieldCheck className="workshop-role-grip"/>}
-                            <div className="workshop-role-copy">
-                                <header>
-                                    <span/>
-                                    <div><h3>{role.name}</h3>
-                                        <p>{role.isOwnerRole ? "Highest protected role" : `Hierarchy level ${role.order + 1}`}</p>
+                        <Accordion.Item asChild key={role.id} value={role.id}>
+                            <article style={{"--role-accent": role.color} as CSSProperties}
+                                     data-movable-role={canReorder ? role.id : undefined}>
+                                <header className="workshop-role-card-header">
+                                    <button type="button" className="workshop-role-drag-handle" disabled={!canReorder}
+                                        aria-label={`Reorder ${role.name}`} aria-keyshortcuts={canReorder ? "ArrowUp ArrowDown" : undefined}
+                                        aria-disabled={canReorder && busy || undefined}
+                                        data-tooltip={canReorder ? "Drag to reorder or use the arrow keys" : undefined}
+                                        onPointerDown={event => {if (canReorder && !busy) reorder.start(event, role.id)}}
+                                        onPointerMove={reorder.move} onPointerUp={reorder.finish}
+                                        onPointerCancel={reorder.cancel} onLostPointerCapture={reorder.cancel}
+                                        onKeyDown={event => {
+                                            if (event.key === "Escape") {reorder.cancel(); return}
+                                            if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
+                                            event.preventDefault()
+                                            event.stopPropagation()
+                                            reorder.cancel()
+                                            const direction = event.key === "ArrowUp" ? -1 : 1
+                                            const target = movableRoles[movableIndex + direction]
+                                            if (target) void moveRole(role.id, target.id, direction)
+                                        }}><GripVertical aria-hidden="true"/></button>
+                                    <Accordion.Header className="workshop-role-copy">
+                                        <Accordion.Trigger className="workshop-role-toggle" aria-label={`Permissions for ${role.name}`}>
+                                            <strong>{role.name}</strong>
+                                            <small>{role.isOwnerRole ? "Protected owner role" : role.isDefaultRole ? "Default role" : `Hierarchy level ${role.order + 1}`}</small>
+                                            <span className="workshop-role-chevron" aria-hidden="true"><ChevronDown/></span>
+                                        </Accordion.Trigger>
+                                    </Accordion.Header>
+                                    <div className="workshop-role-card-meta">
+                                        <div className="workshop-role-members">
+                                            {members.length > 0 && <div className="workshop-role-avatars">
+                                                {members.slice(0, 4).map((member) => (
+                                                    <span key={member.id} aria-label={member.name} role="img" data-tooltip={member.name}>
+                                                        {member.avatarUrl ? <img alt="" referrerPolicy="no-referrer" src={member.avatarUrl}/> : member.initials}
+                                                    </span>
+                                                ))}
+                                            </div>}
+                                            <span>{members.length} member{members.length === 1 ? "" : "s"}</span>
+                                        </div>
+                                        {manageable && <Button aria-label={`Manage ${role.name}`} className="workshop-role-manage bg-none focus-visible:border-transparent focus-visible:ring-0"
+                                            disabled={busy} onClick={() => {
+                                                setError("")
+                                                setEditingRole(role)
+                                            }} size="sm" type="button" variant="ghost"><Pencil/>Manage</Button>}
                                     </div>
-                                    <b>{members.length} member{members.length === 1 ? "" : "s"}</b>
                                 </header>
-                                <div className="workshop-permission-tags">
-                                    {role.permissions.map((permission) => <span
-                                        key={permission}><Check/> {permissionLabels[permission] ?? permission}</span>)}
-                                    {!role.permissions.length && <small>No elevated permissions</small>}
-                                </div>
-                            </div>
-                            <div className="workshop-role-members">
-                                {members.slice(0, 4).map((member) => <span key={member.id}>{member.avatarUrl ?
-                                    <img alt={member.name} referrerPolicy="no-referrer"
-                                         src={member.avatarUrl}/> : member.initials}</span>)}
-                            </div>
-                            {manageable && <div className="workshop-role-order-actions">
-                                {!role.isOwnerRole && !role.isDefaultRole && <>
-                                    <Button aria-label={`Move ${role.name} up`} disabled={busy || movableIndex <= 0 || !canManageWorkshopRole(organization, currentUserId, movableRoles[movableIndex - 1])}
-                                            onClick={() => void moveRole(role, -1)} size="icon-xs" type="button"
-                                            variant="ghost"><ArrowUp/></Button>
-                                    <Button aria-label={`Move ${role.name} down`}
-                                            disabled={busy || movableIndex < 0 || movableIndex >= movableRoles.length - 1 || !canManageWorkshopRole(organization, currentUserId, movableRoles[movableIndex + 1])}
-                                            onClick={() => void moveRole(role, 1)} size="icon-xs" type="button"
-                                            variant="ghost"><ArrowDown/></Button>
-                                </>}
-                                <Button aria-label={`Manage ${role.name}`} onClick={() => {
-                                    setError("");
-                                    setEditingRole(role)
-                                }} size="icon" type="button" variant="ghost"><Pencil/></Button>
-                            </div>}
-                        </article>
+                                <Accordion.Content className="workshop-role-card-permissions">
+                                    <h4>Permissions <span>{role.permissions.length}</span></h4>
+                                    {groups.length ? (
+                                        <div className="workshop-role-permission-groups">
+                                            {groups.map(({title, permissions}) => (
+                                                <div className="workshop-role-permission-group" key={title}>
+                                                    <h5>{title}</h5>
+                                                    <ul aria-label={title}>
+                                                        {permissions.map((permission) => (
+                                                            <li key={permission}>{permissionLabels[permission] ?? permission}</li>
+                                                        ))}
+                                                    </ul>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : <p>No elevated permissions</p>}
+                                </Accordion.Content>
+                            </article>
+                        </Accordion.Item>
                     )
                 })}
-            </div>
+            </Accordion.Root>
 
             <OwnershipTransferDialog member={ownerCandidate} organizationName={organization.name} onClose={() => setOwnerCandidate(null)} onConfirm={async () => {if (ownerCandidate) {await transferOwner({organizationId: organization.id, userId: ownerCandidate.id}).unwrap(); setEditingRole(null)}}}/>
 
@@ -301,81 +364,94 @@ function RoleDialog({
             if (!nextOpen && !busy) onClose()
         }}>
             {open && (
-                <DialogContent className="workshop-modal workshop-role-modal sm:max-w-2xl">
-                    <span className="workshop-modal-icon">{role?.isOwnerRole ? <Crown/> : <ShieldCheck/>}</span>
-                    <DialogHeader>
-                        <DialogTitle>{role ? `Manage ${role.name}` : "Create a custom role"}</DialogTitle>
-                        <DialogDescription>
-                            {role?.isOwnerRole
-                                ? "The owner role is protected and belongs to one person. Only the current owner can transfer ownership."
-                                : "Configure permissions and assign this role only to members below you."}
-                        </DialogDescription>
-                    </DialogHeader>
-
+                <DialogContent className="workshop-modal workshop-role-modal grid-rows-[minmax(0,1fr)] gap-0 border-0 p-0 shadow-2xl ring-0 sm:max-w-2xl" showCloseButton={false}>
                     <form onSubmit={submit}>
-                        <div className="workshop-role-fields">
-                            <Label>Role name<Input autoFocus disabled={busy} maxLength={100}
-                                                   onChange={(event) => setName(event.target.value)} required
-                                                   value={name}/></Label>
-                            <Label>Color<Input disabled={role?.isOwnerRole || busy}
-                                               onChange={(event) => setColor(event.target.value)} type="color"
-                                               value={color}/></Label>
-                        </div>
-                        <fieldset>
-                            <legend>Permissions</legend>
-                            <p className="text-xs leading-relaxed text-muted-foreground">Members can view projects available to their teams. Tool editing permissions do not grant access to other teams’ projects.</p>
-                            {permissionGroups.map(group => <div key={group.title} className="grid gap-2" role="group" aria-label={group.title}><h4 className="mt-3 text-xs font-semibold text-muted-foreground">{group.title}</h4>{group.permissions.map((permission) => {
-                                const includedBy = (impliedPermissionSources[permission] ?? []).filter(source => permissions.has(source))
-                                const locked = Boolean(
-                                    role?.isOwnerRole ||
-                                    (administrator && permission !== "Administrator") ||
-                                    !canGrantPermission(permission),
-                                ) || includedBy.length > 0
-                                return (
-                                    <Label key={permission}>
-                                        <Checkbox
-                                            checked={administrator || permissions.has(permission) || includedBy.length > 0}
-                                            disabled={locked || busy}
-                                            onCheckedChange={(checked) => togglePermission(permission, checked === true)}
-                                        />
-                                        <span><strong>{permissionLabels[permission] ?? permission}</strong><small>{permissionDescriptions[permission]}{includedBy.length > 0 && ` Included through ${includedBy.map(source => permissionLabels[source] ?? source).join(", ")}.`}</small></span>
-                                    </Label>
-                                )
-                            })}</div>)}
-                        </fieldset>
+                        <header className="workshop-role-editor-header">
+                            <DialogHeader className="min-w-0 gap-1.5">
+                                <DialogTitle className="leading-snug">{role ? `Manage ${role.name}` : "Create a custom role"}</DialogTitle>
+                                <DialogDescription>
+                                    {role?.isOwnerRole
+                                        ? "The owner role is protected. Only the current owner can transfer ownership."
+                                        : "Configure permissions and assign this role only to members below you."}
+                                </DialogDescription>
+                            </DialogHeader>
+                            <DialogClose asChild>
+                                <Button aria-label="Close" className="cursor-pointer" disabled={busy} size="icon-sm" type="button" variant="ghost"><X/></Button>
+                            </DialogClose>
+                        </header>
 
-                        {role && members && organization && (
-                            <fieldset className="workshop-role-member-picker">
-                                <legend>{role.isOwnerRole ? "Organization owner" : "Role members"}</legend>
-                                {members.map((member) => {
-                                    const assigned = role.isOwnerRole ? Boolean(member.isOwner) : (member.roleIds ?? [member.roleId]).includes(role.id)
-                                    const canChange = role.isOwnerRole
-                                        ? organization.members.find((candidate) => candidate.id === currentUserId)?.isOwner && !member.isOwner
-                                        : !role.isDefaultRole &&
-                                        canAssignWorkshopRole(organization, currentUserId, member.id, role)
-                                    return (
-                                        <Label key={member.id}>
-                                            <Checkbox
-                                                checked={assigned}
-                                                disabled={role.isOwnerRole || !canChange || busy}
-                                                onCheckedChange={(checked) => onMemberChange?.(member.id, checked === true)}
-                                            />
-                                            <span><strong>{member.name}</strong><small>@{member.username}{member.isOwner ? " · Owner" : ""}</small></span>
-                                            {role.isOwnerRole && canChange && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={event => {event.preventDefault(); onMemberChange?.(member.id, true)}}>Transfer ownership</Button>}
-                                        </Label>
-                                    )
-                                })}
+                        <div className="workshop-role-editor-body">
+                            <div className="workshop-role-fields">
+                                <Label className="grid min-w-0 gap-2">Role name
+                                    <Input autoFocus className="h-10" disabled={busy} maxLength={100} onChange={(event) => setName(event.target.value)} required value={name}/>
+                                </Label>
+                                <Label className="grid min-w-0 gap-2">Color
+                                    <Input className="h-10 p-1" disabled={role?.isOwnerRole || busy} onChange={(event) => setColor(event.target.value)} type="color" value={color}/>
+                                </Label>
+                            </div>
+                            <fieldset>
+                                <legend>Permissions</legend>
+                                <p className="text-xs leading-relaxed text-muted-foreground">Members can view projects available to their teams. Tool editing permissions do not grant access to other teams’ projects.</p>
+                                {permissionGroups.map(group => (
+                                    <div key={group.title} className="workshop-role-permission-options" role="group" aria-label={group.title}>
+                                        <h4>{group.title}</h4>
+                                        {group.permissions.map((permission) => {
+                                            const includedBy = (impliedPermissionSources[permission] ?? []).filter(source => permissions.has(source))
+                                            const locked = Boolean(
+                                                role?.isOwnerRole ||
+                                                (administrator && permission !== "Administrator") ||
+                                                !canGrantPermission(permission),
+                                            ) || includedBy.length > 0
+                                            return (
+                                                <Label className="leading-snug" key={permission}>
+                                                    <Checkbox
+                                                        checked={administrator || permissions.has(permission) || includedBy.length > 0}
+                                                        disabled={locked || busy}
+                                                        onCheckedChange={(checked) => togglePermission(permission, checked === true)}
+                                                    />
+                                                    <span><strong>{permissionLabels[permission] ?? permission}</strong><small>{permissionDescriptions[permission]}{includedBy.length > 0 && ` Included through ${includedBy.map(source => permissionLabels[source] ?? source).join(", ")}.`}</small></span>
+                                                </Label>
+                                            )
+                                        })}
+                                    </div>
+                                ))}
                             </fieldset>
-                        )}
+
+                            {role && members && organization && (
+                                <fieldset className="workshop-role-member-picker">
+                                    <legend>{role.isOwnerRole ? "Organization owner" : "Role members"}</legend>
+                                    {members.map((member) => {
+                                        const assigned = role.isOwnerRole ? Boolean(member.isOwner) : (member.roleIds ?? [member.roleId]).includes(role.id)
+                                        const canChange = role.isOwnerRole
+                                            ? organization.members.find((candidate) => candidate.id === currentUserId)?.isOwner && !member.isOwner
+                                            : !role.isDefaultRole &&
+                                            canAssignWorkshopRole(organization, currentUserId, member.id, role)
+                                        return (
+                                            <Label className="leading-snug" key={member.id}>
+                                                <Checkbox
+                                                    checked={assigned}
+                                                    disabled={role.isOwnerRole || !canChange || busy}
+                                                    onCheckedChange={(checked) => onMemberChange?.(member.id, checked === true)}
+                                                />
+                                                <span><strong>{member.name}</strong><small>@{member.username}{member.isOwner ? " · Owner" : ""}</small></span>
+                                                {role.isOwnerRole && canChange && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={event => {event.preventDefault(); onMemberChange?.(member.id, true)}}>Transfer ownership</Button>}
+                                            </Label>
+                                        )
+                                    })}
+                                </fieldset>
+                            )}
+                        </div>
 
                         {saveError && <WorkshopToast variant="error" onDismiss={() => setSaveError("")}>{saveError}</WorkshopToast>}
-                        <div className="workshop-role-dialog-actions">
-                            {onDelete && <Button disabled={busy} onClick={onDelete} type="button" variant="destructive"><Trash2/> Delete
-                                role</Button>}
-                            <Button className="workshop-primary-action" disabled={busy || !name.trim()} type="submit">
-                                {role ? <Check/> : <Plus/>} {role ? "Save changes" : "Create role"}
-                            </Button>
-                        </div>
+                        <footer className="workshop-role-dialog-actions">
+                            {onDelete && <Button className="cursor-pointer text-destructive hover:text-destructive" disabled={busy} onClick={onDelete} type="button" variant="ghost"><Trash2/>Delete role</Button>}
+                            <div>
+                                <Button className="cursor-pointer" disabled={busy} onClick={onClose} type="button" variant="outline">Cancel</Button>
+                                <Button className="workshop-primary-action cursor-pointer" disabled={busy || !name.trim()} type="submit">
+                                    {role ? <Check/> : <Plus/>} {role ? "Save changes" : "Create role"}
+                                </Button>
+                            </div>
+                        </footer>
                     </form>
                 </DialogContent>
             )}

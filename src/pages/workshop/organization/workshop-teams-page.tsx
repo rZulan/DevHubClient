@@ -1,7 +1,7 @@
 import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {type CSSProperties, type FormEvent, useId, useState} from "react"
-import {ArrowRight, Check, Crown, FolderKanban, LoaderCircle, Pencil, Plus, Trash2, Users} from "lucide-react"
+import {ArrowRight, Check, FolderKanban, LoaderCircle, Pencil, Plus, Trash2, Users} from "lucide-react"
 import {Link, useOutletContext} from "react-router-dom"
 import {useAppSelector} from "@/app/hooks"
 import {AvatarGroup, AvatarGroupCount} from "@/components/ui/avatar"
@@ -68,8 +68,8 @@ export function WorkshopTeamsPage() {
                         {isPersistedOrganization && (canManage || team.leaderId === userId) && <Button variant="ghost" size="icon-sm" aria-label={`Manage ${team.name}`} onClick={() => setEditingId(team.id)}><Pencil/></Button>}
                     </header>
                     <div className="directory-team-intro"><h3><button type="button" onClick={() => setViewingId(team.id)}>{team.name}</button></h3><p>{team.description || "This team hasn’t added a description yet."}</p></div>
-                    <div className="directory-team-owner"><DirectoryAvatar member={leader}/><div><small><Crown/> Team leader</small><strong>{leader?.name ?? "Leader unavailable"}</strong></div></div>
-                    <div className="directory-team-projects"><span>{projects.length} {projects.length === 1 ? "project" : "projects"}</span><small title={projects.map(project => project.name).join(", ")}>{projects.length ? projects.map(project => project.name).join(", ") : "Ready for something new"}</small></div>
+                    <div className="directory-team-owner"><DirectoryAvatar member={leader}/><div><small>Team leader</small><strong>{leader?.name ?? "Leader unavailable"}</strong></div></div>
+                    <div className="directory-team-projects"><span>{projects.length} {projects.length === 1 ? "project" : "projects"}</span><small data-tooltip={projects.map(project => project.name).join(", ")}>{projects.length ? projects.map(project => project.name).join(", ") : "Ready for something new"}</small></div>
                     <footer><AvatarGroup>{roster.slice(0, 4).map(member => <DirectoryAvatar member={member} small key={member.id}/>)}{roster.length > 4 && <AvatarGroupCount>+{roster.length - 4}</AvatarGroupCount>}</AvatarGroup><button className="directory-text-link" onClick={() => setViewingId(team.id)} type="button">View team <ArrowRight/></button></footer>
                 </article>
             })}
@@ -161,7 +161,7 @@ function ManageTeamDialog({organization, team, canChangeLeader, onClose}: {organ
                     <Label>Team leader<Select disabled={!canChangeLeader || busy} value={leaderId} onValueChange={id => {setLeaderId(id); setSelectedIds(current => new Set(current).add(id))}}><SelectTrigger className="w-full"><SelectValue/></SelectTrigger><SelectContent>{organization.members.map(member => <SelectItem key={member.id} value={member.id}>{member.name}</SelectItem>)}</SelectContent></Select></Label>
                     <div className="directory-picker-heading"><h3>Team members</h3><span>{selectedIds.size} selected · leader included</span></div>
                     <DirectorySearch label="Search members" placeholder="Find a person…" value={query} onChange={setQuery}/>
-                    <div className="directory-member-picker">{roster.map(member => <Label key={member.id}><Checkbox disabled={busy || member.id === leaderId} checked={selectedIds.has(member.id)} onCheckedChange={checked => setSelectedIds(current => {const next = new Set(current); if (checked === true) next.add(member.id); else next.delete(member.id); return next})}/><DirectoryAvatar member={member} small/><span><strong>{member.name}</strong><small>@{member.username}</small></span>{member.id === leaderId && <Crown/>}</Label>)}{!roster.length && <p>No people match your search.</p>}</div>
+                    <div className="directory-member-picker">{roster.map(member => <Label key={member.id}><Checkbox disabled={busy || member.id === leaderId} checked={selectedIds.has(member.id)} onCheckedChange={checked => setSelectedIds(current => {const next = new Set(current); if (checked === true) next.add(member.id); else next.delete(member.id); return next})}/><DirectoryAvatar member={member} small/><span><strong>{member.name}</strong><small>@{member.username}</small></span>{member.id === leaderId && <small>Leader</small>}</Label>)}{!roster.length && <p>No people match your search.</p>}</div>
                 </fieldset>
                 {error && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}
                 <div className="directory-modal-actions">{canChangeLeader && <Button variant="ghost" className="directory-delete-button" disabled={busy} type="button" onClick={() => {setConfirmingDelete(true); setError("")}}><Trash2/> Delete team</Button>}<Button variant="outline" type="button" disabled={busy} onClick={onClose}>Cancel</Button><Button disabled={busy} type="submit">{busy ? <LoaderCircle className="animate-spin"/> : <Check/>} Save changes</Button></div>

@@ -11,7 +11,6 @@ import {
     LoaderCircle,
     Palette,
     Plus,
-    ShieldCheck,
     Tag,
     X,
 } from "lucide-react"
@@ -216,10 +215,10 @@ export function WorkshopProjectsPage() {
                     <Button className="workshop-page-action" onClick={openCreateProject} type="button"><Plus/> New
                         project</Button>
                 ) : organization.teams.length === 0 ? (
-                    <Button className="workshop-page-action" disabled title="Create a team first"
+                    <Button className="workshop-page-action" disabled data-tooltip="Create a team first"
                             type="button"><Plus/> Create a team first</Button>
                 ) : (
-                    <span className="workshop-owner-only"><ShieldCheck/> Owner or team leader managed</span>
+                    <span className="workshop-owner-only">Owner or team leader managed</span>
                 )}
             </section>}
 

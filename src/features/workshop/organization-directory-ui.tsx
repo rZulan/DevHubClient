@@ -1,5 +1,5 @@
 import type {CSSProperties, ReactNode} from "react"
-import {ArrowUpRight, Crown, Search, Users, X} from "lucide-react"
+import {ArrowUpRight, Search, Users, X} from "lucide-react"
 import {Link} from "react-router-dom"
 import {Avatar, AvatarFallback, AvatarImage} from "@/components/ui/avatar"
 import {Button} from "@/components/ui/button"
@@ -30,7 +30,7 @@ export function DirectorySearch({value, onChange, label, placeholder}: {value: s
 }
 
 export function DirectoryAvatar({member, small = false}: {member?: WorkshopMember; small?: boolean}) {
-    return <Avatar size={small ? "sm" : "default"} className="directory-avatar" title={member?.name}>
+    return <Avatar size={small ? "sm" : "default"} className="directory-avatar" data-tooltip={member?.name}>
         {member?.avatarUrl && <AvatarImage alt={member.name} src={member.avatarUrl} referrerPolicy="no-referrer"/>}
         <AvatarFallback>{member?.initials || "?"}</AvatarFallback>
     </Avatar>
@@ -40,7 +40,7 @@ export function DirectoryPerson({member, organization, leader = false, onClick}:
     const teams = directoryMemberTeams(organization, member.id)
     return <button className="directory-person" type="button" onClick={onClick} aria-label={`View ${member.name}`}>
         <DirectoryAvatar member={member}/><span className="directory-person-copy"><strong>{member.name}</strong><small>@{member.username}</small>
-            <span>{leader ? <><Crown/> Team leader</> : teams.length ? teams.map(team => team.name).join(" · ") : "No team assigned"}</span>
+            <span>{leader ? "Team leader" : teams.length ? teams.map(team => team.name).join(" · ") : "No team assigned"}</span>
         </span><ArrowUpRight className="directory-person-arrow"/>
     </button>
 }
@@ -81,7 +81,7 @@ export function DirectoryPersonDetails({member, organization, teamsStatus}: {
                     : teams.length ? teams.map(team => <div key={team.id}>
                         <WorkspaceAvatar name={team.name} avatarUrl={team.avatarUrl} fallback={<Users/>}/>
                         <strong>{team.name}</strong>
-                        {team.leaderId === member.id && <small><Crown/> Leader</small>}
+                        {team.leaderId === member.id && <small>Leader</small>}
                     </div>) : <p>No team assigned yet.</p>}
             </div>
         </section>

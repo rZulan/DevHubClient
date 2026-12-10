@@ -341,8 +341,8 @@ export const api = createApi({
                 {type: "Projects", id: organizationId},
             ],
         }),
-        moveOrganizationRole: builder.mutation<void, {organizationId: string; roleId: string; direction: -1 | 1}>({
-            query: ({organizationId, roleId, direction}) => ({url: `/organizations/${organizationId}/roles/${roleId}/move`, method: "POST", body: {direction}}),
+        moveOrganizationRole: builder.mutation<void, {organizationId: string; roleId: string; direction: -1 | 1; targetRoleId?: string}>({
+            query: ({organizationId, roleId, direction, targetRoleId}) => ({url: `/organizations/${organizationId}/roles/${roleId}/move`, method: "POST", body: {direction, targetRoleId}}),
             invalidatesTags: (_data, _error, {organizationId}) => [{type: "OrganizationRoles", id: organizationId}],
         }),
         assignOrganizationRole: builder.mutation<

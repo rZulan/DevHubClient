@@ -1,6 +1,6 @@
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {type FormEvent, useEffect, useState} from "react"
-import {AlertTriangle, Check, FolderKanban, LoaderCircle, LogOut, ShieldCheck, Trash2, Users} from "lucide-react"
+import {AlertTriangle, Check, FolderKanban, LoaderCircle, LogOut, Trash2, Users} from "lucide-react"
 import {useNavigate, useOutletContext} from "react-router-dom"
 
 import {useAppSelector} from "@/app/hooks"
@@ -148,7 +148,7 @@ export function GeneralSettingsPage() {
 
             <section className="workshop-settings-stats" aria-label="Organization overview">
                 <div><Users/><span><strong>{organization.members.length}</strong><small>Members</small></span></div>
-                <div><ShieldCheck/><span><strong>{organization.roles.length}</strong><small>Roles</small></span></div>
+                <div><span><strong>{organization.roles.length}</strong><small>Roles</small></span></div>
                 <div><Users/><span><strong>{organization.teams.length}</strong><small>Teams</small></span></div>
                 <div><FolderKanban/><span><strong>{organization.projects.length}</strong><small>Projects</small></span>
                 </div>
@@ -164,14 +164,14 @@ export function GeneralSettingsPage() {
                 <div className="workshop-settings-row">
                     <div><strong>Leave organization</strong>{currentMember?.isOwner ? <p className="mt-1 text-xs text-muted-foreground">Transfer ownership in Members before leaving.</p> : leadsTeam ? <p className="mt-1 text-xs text-muted-foreground">Reassign your team leadership before leaving.</p> : null}</div>
                     <Button disabled={!canLeave || isLeaving}
-                            title={currentMember?.isOwner ? "Transfer ownership before leaving" : undefined}
+                            data-tooltip={currentMember?.isOwner ? "Transfer ownership before leaving" : undefined}
                             onClick={() => setLeaveOpen(true)} type="button" variant="outline">{isLeaving ?
                         <LoaderCircle className="animate-spin"/> : <LogOut/>} Leave</Button>
                 </div>
                 <div className="workshop-settings-row">
                     <strong>Delete organization</strong>
                     <Button disabled={!canDelete}
-                            title={canDelete ? undefined : "Only owners can delete the organization"} onClick={() => {
+                            data-tooltip={canDelete ? undefined : "Only owners can delete the organization"} onClick={() => {
                         setConfirmation("");
                         setDeleteOpen(true)
                     }} type="button" variant="destructive"><Trash2/> Delete</Button>
