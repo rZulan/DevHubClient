@@ -83,10 +83,11 @@ test('nested lists, numbered-list starts, hard breaks, dividers, escapes and ind
 test('table alignment, reference links, autolinks and link/image titles survive rendering', () => {
     const html = render('| Left | Center | Right |\n| :--- | :---: | ---: |\n| A | B | C |\n\n[Reference][docs]\n\n[docs]: https://example.com/docs "Documentation title"\n\nhttps://example.com\n\n![Diagram](https://example.com/diagram.png "Diagram title")')
     for (const alignment of ['left', 'center', 'right']) assert.match(html, new RegExp(`style="text-align:${alignment}"`))
-    assert.match(html, /title="Documentation title"/)
+    assert.match(html, /data-tooltip="Documentation title"/)
     assert.match(html, /href="https:\/\/example.com"/)
-    assert.match(html, /title="Diagram title"/)
+    assert.match(html, /data-tooltip="Diagram title"/)
     assert.match(html, /alt="Diagram"/)
+    assert.doesNotMatch(html, /\stitle=/)
 })
 
 test('footnote references and backlinks target their own note without duplicate IDs or new tabs', () => {

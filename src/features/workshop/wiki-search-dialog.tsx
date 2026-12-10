@@ -81,7 +81,7 @@ export function WikiSearchDialog({pages, currentId, homePageId, canNavigate, sho
     }
 
     return <Dialog open={open} onOpenChange={changeOpen}>
-        <DialogTrigger asChild><Button type="button" variant="outline" size="sm" className="wiki-search-trigger" aria-label="Search project wiki" aria-keyshortcuts="Control+K Meta+K" title={`Search project wiki (${shortcut})`}><Search aria-hidden="true"/><span>Search</span><kbd aria-hidden="true">{shortcut}</kbd></Button></DialogTrigger>
+        <DialogTrigger asChild><Button type="button" variant="outline" size="sm" className="wiki-search-trigger" aria-label="Search project wiki" aria-keyshortcuts="Control+K Meta+K" data-tooltip={`Search project wiki (${shortcut})`}><Search aria-hidden="true"/><span>Search</span><kbd aria-hidden="true">{shortcut}</kbd></Button></DialogTrigger>
         <DialogContent className="wiki-search-dialog sm:max-w-xl" onOpenAutoFocus={event => {event.preventDefault(); input.current?.focus()}} onCloseAutoFocus={event => {
             if (returnFocus.current?.isConnected) {event.preventDefault(); returnFocus.current.focus({preventScroll: true})}
         }}>

@@ -109,6 +109,7 @@ export function beginNoteHover(source: HTMLElement) {
         hovering.set(source, peel)
         source.dataset.noteHoverActive = "true"
     }
+    peel.element.dataset.noteHoverActive = "true"
     // Fixed copies must not outlive the source's viewport position, including nested scrolling.
     window.addEventListener("scroll", clearNoteHovers, true)
     window.addEventListener("resize", clearNoteHovers)
@@ -118,6 +119,7 @@ export function beginNoteHover(source: HTMLElement) {
 export function endNoteHover(source: HTMLElement) {
     const peel = hovering.get(source)
     if (!peel) return
+    delete peel.element.dataset.noteHoverActive
     void peel.moveTo(0, 140).finished.then(() => {
         if (hovering.get(source) !== peel) return
         hovering.delete(source)
@@ -129,6 +131,7 @@ export function endNoteHover(source: HTMLElement) {
 
 export function claimNoteHover(source: HTMLElement) {
     const peel = hovering.get(source)
+    if (peel) delete peel.element.dataset.noteHoverActive
     hovering.delete(source)
     clearNoteHovers()
     return peel

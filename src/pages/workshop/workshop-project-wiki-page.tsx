@@ -221,7 +221,7 @@ function ProjectWiki() {
                 <div className="wiki-toolbar">
                     <div className="wiki-toolbar-navigation">
                         <Button variant="ghost" size="icon-sm" aria-label={sidebarOpen ? "Collapse pages sidebar" : "Expand pages sidebar"}
-                            title={sidebarOpen ? "Collapse pages sidebar" : "Expand pages sidebar"} aria-expanded={sidebarOpen}
+                            data-tooltip={sidebarOpen ? "Collapse pages sidebar" : "Expand pages sidebar"} aria-expanded={sidebarOpen}
                             aria-controls={sidebarId} onClick={() => setSidebarOpen(value => !value)}>
                             {sidebarOpen ? <CaretLeftIcon aria-hidden="true" className="size-3.5" weight="bold"/> : <CaretRightIcon aria-hidden="true" className="size-3.5" weight="bold"/>}
                         </Button>
@@ -235,7 +235,7 @@ function ProjectWiki() {
                         <span className="wiki-mode" role="status">{canManage ? <><Pencil/>Editing</> : <><Eye/>Read only</>}</span>{canWrite && (canManage ? <Button variant="outline" size="sm" onClick={finishEditing}><Check/>Done editing</Button> : <Button variant="outline" size="sm" disabled={!canEdit} onClick={() => setEditMode(true)}><Pencil/>Edit wiki</Button>)}
                         {hasToc && page && !editing && <Button className="wiki-toc-toggle" variant="ghost" size="icon-sm"
                             aria-label={tocOpen ? "Collapse table of contents" : "Expand table of contents"}
-                            title={tocOpen ? "Collapse table of contents" : "Expand table of contents"} aria-expanded={tocOpen}
+                            data-tooltip={tocOpen ? "Collapse table of contents" : "Expand table of contents"} aria-expanded={tocOpen}
                             aria-controls={tocId} onClick={() => setTocPreference(!tocOpen)}>
                             {tocOpen ? <CaretRightIcon aria-hidden="true" className="size-3.5" weight="bold"/> : <CaretLeftIcon aria-hidden="true" className="size-3.5" weight="bold"/>}
                         </Button>}
@@ -252,12 +252,12 @@ function ProjectWiki() {
                     <div className="wiki-editor-tabs" role="group" aria-label="Wiki editor mode"><Button type="button" variant={!preview ? "secondary" : "ghost"} aria-pressed={!preview} onClick={() => setPreview(false)}><Pencil/>Write</Button><Button type="button" variant={preview ? "secondary" : "ghost"} aria-pressed={preview} onClick={() => setPreview(true)}><Eye/>Preview</Button></div>
                     {preview ? <div className="wiki-preview" role="region" aria-label="Wiki page preview"><h2>{pageForm.title || "Untitled page"}</h2>{pageForm.body ? <WikiMarkdown body={pageForm.body} pages={document.pages} projectId={project.id}/> : <p>Your formatted page will appear here.</p>}</div> : <>
                         <div className="wiki-formatting" role="group" aria-label="Markdown formatting">
-                            <button type="button" aria-label="Heading" title="Heading" disabled={!canEdit} onClick={() => insert("## ")}><Heading aria-hidden="true"/></button>
-                            <button type="button" aria-label="Bold" title="Bold" disabled={!canEdit} onClick={() => insert("**", "**")}><Bold aria-hidden="true"/></button>
-                            <button type="button" aria-label="Italic" title="Italic" disabled={!canEdit} onClick={() => insert("*", "*")}><Italic aria-hidden="true"/></button>
-                            <button type="button" aria-label="Link" title="Link" disabled={!canEdit} onClick={() => insert("[", "](page-title)")}><Link2 aria-hidden="true"/></button>
-                            <button type="button" aria-label="Image" title="Image" disabled={!canEdit} onClick={() => setImageOpen(true)}><ImageIcon aria-hidden="true"/></button>
-                            <button type="button" aria-label="Code" title="Code block" disabled={!canEdit} onClick={() => insert("\n```\n", "\n```\n")}><Code aria-hidden="true"/></button>
+                            <button type="button" aria-label="Heading" data-tooltip="Heading" disabled={!canEdit} onClick={() => insert("## ")}><Heading aria-hidden="true"/></button>
+                            <button type="button" aria-label="Bold" data-tooltip="Bold" disabled={!canEdit} onClick={() => insert("**", "**")}><Bold aria-hidden="true"/></button>
+                            <button type="button" aria-label="Italic" data-tooltip="Italic" disabled={!canEdit} onClick={() => insert("*", "*")}><Italic aria-hidden="true"/></button>
+                            <button type="button" aria-label="Link" data-tooltip="Link" disabled={!canEdit} onClick={() => insert("[", "](page-title)")}><Link2 aria-hidden="true"/></button>
+                            <button type="button" aria-label="Image" data-tooltip="Image" disabled={!canEdit} onClick={() => setImageOpen(true)}><ImageIcon aria-hidden="true"/></button>
+                            <button type="button" aria-label="Code" data-tooltip="Code block" disabled={!canEdit} onClick={() => insert("\n```\n", "\n```\n")}><Code aria-hidden="true"/></button>
                         </div>
                         <label htmlFor="wiki-body" className="sr-only">Page content</label><Textarea id="wiki-body" ref={bodyInput} readOnly={!canEdit} value={pageForm.body} maxLength={wikiLimits.body} placeholder="Write your documentation in Markdown…" onChange={event => setPageForm({...pageForm, body: event.target.value})}/>
                     </>}
@@ -270,9 +270,9 @@ function ProjectWiki() {
                             <div className="wiki-page-title-label"><h2>{page.title}</h2><WikiCopyLink key={page.id} href={`${location.pathname}${wikiPageHref(location.search, project.id, page.slug)}`} title={page.title}/></div>
                             <div className="wiki-actions">
                                 {canManage && <><Button variant="outline" size="sm" disabled={!canEdit || !!pageForm} onClick={() => startEditing(page)}><Pencil/>Edit page</Button>
-                                    <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="Page actions" title="Page actions"><Ellipsis/></Button></DropdownMenuTrigger>
+                                    <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="Page actions" data-tooltip="Page actions"><Ellipsis/></Button></DropdownMenuTrigger>
                                         <DropdownMenuContent align="end" className="min-w-44">
-                                            <DropdownMenuItem disabled={!canEdit || !!pageForm || document.pages.length >= wikiLimits.pages || !wikiCanAddSubpage(document.pages, page.id)} title={!wikiCanAddSubpage(document.pages, page.id) ? "Maximum of 2 nesting levels reached" : undefined} onSelect={() => startEditing(undefined, "", page.id)}><Plus/>Add subpage</DropdownMenuItem>
+                                            <DropdownMenuItem disabled={!canEdit || !!pageForm || document.pages.length >= wikiLimits.pages || !wikiCanAddSubpage(document.pages, page.id)} data-tooltip={!wikiCanAddSubpage(document.pages, page.id) ? "Maximum of 2 nesting levels reached" : undefined} onSelect={() => startEditing(undefined, "", page.id)}><Plus/>Add subpage</DropdownMenuItem>
                                             <DropdownMenuItem onSelect={() => {setShowHistory(value => !value); setHistorical(null)}}><History/>{showHistory ? "Hide history" : "Page history"}<span className="wiki-count ml-auto">{page.history.length + 1}</span></DropdownMenuItem>
                                             <DropdownMenuItem onSelect={() => exportPage(page)}><Download/>Download Markdown</DropdownMenuItem>
                                             <DropdownMenuItem disabled={!canEdit || page.id === document.homePageId} onSelect={() => editor.setDocument(current => ({...current, homePageId: page.id}))}><Home/>{page.id === document.homePageId ? "Home page" : "Set as home"}</DropdownMenuItem>
@@ -281,7 +281,7 @@ function ProjectWiki() {
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                 </>}
-                                {hasToc && <button type="button" className="wiki-section-toggle" aria-label={collapsedSections.size ? "Expand all wiki sections" : "Collapse all wiki sections"} title={collapsedSections.size ? "Expand all sections" : "Collapse all sections"} aria-expanded={!collapsedSections.size} onClick={() => setSectionsExpanded(!!collapsedSections.size)}><ChevronDown aria-hidden="true"/></button>}
+                                {hasToc && <button type="button" className="wiki-section-toggle" aria-label={collapsedSections.size ? "Expand all wiki sections" : "Collapse all wiki sections"} data-tooltip={collapsedSections.size ? "Expand all sections" : "Collapse all sections"} aria-expanded={!collapsedSections.size} onClick={() => setSectionsExpanded(!!collapsedSections.size)}><ChevronDown aria-hidden="true"/></button>}
                                 <ConnectionLightning node={{kind: "wiki-page", id: page.id, label: page.title}}/>
                             </div>
                         </div>

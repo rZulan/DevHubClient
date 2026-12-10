@@ -87,7 +87,7 @@ export function WikiFileActions({document, page, projectName, userId, canWrite, 
     return <>
         <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-                <Button ref={filesButton} type="button" variant="outline" size="sm" className="wiki-files-trigger" aria-label="Wiki files" title="Wiki files">
+                <Button ref={filesButton} type="button" variant="outline" size="sm" className="wiki-files-trigger" aria-label="Wiki files" data-tooltip="Wiki files">
                     <FolderOpen aria-hidden="true"/><span>Files</span>
                 </Button>
             </DropdownMenuTrigger>
@@ -125,7 +125,7 @@ export function WikiFileActions({document, page, projectName, userId, canWrite, 
                         if (selected) void selectFile(selected)
                     }}/>
                     <Button type="button" variant="outline" onClick={() => input.current?.click()} disabled={!canImport || reading}>Choose file</Button>
-                    {fileName && <span className="truncate text-muted-foreground" title={fileName}>{fileName}</span>}
+                    {fileName && <span className="truncate text-muted-foreground" data-tooltip={fileName}>{fileName}</span>}
                 </div>
                 {reading && <p role="status" className="flex items-center gap-2"><LoaderCircle className="size-4 animate-spin"/>Reading file…</p>}
                 {file?.kind === "page" && <p className="flex items-center gap-2"><FileText className="size-4 shrink-0"/><span className="wrap-anywhere">{file.page.title}</span></p>}

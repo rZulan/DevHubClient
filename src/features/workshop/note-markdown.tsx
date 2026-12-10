@@ -49,16 +49,16 @@ function NoteCodeBlock({children, compact = false}: {children: ReactNode; compac
     </div>
 }
 
-function MarkdownLink({href, children, ...props}: ComponentProps<"a">) {
+function MarkdownLink({href, children, title, ...props}: ComponentProps<"a">) {
     if (!href) return <span>{children}</span>
     const internal = href.startsWith("#")
-    return <a {...props} href={href} target={internal ? undefined : "_blank"} rel={internal ? undefined : "noreferrer"}>{children}</a>
+    return <a {...props} href={href} target={internal ? undefined : "_blank"} rel={internal ? undefined : "noreferrer"} data-tooltip={title}>{children}</a>
 }
 
 const components: Components = {
     code: ({node: _node, ...props}) => <code {...props}/>,
     pre: ({children}) => <NoteCodeBlock>{children}</NoteCodeBlock>,
-    img: ({node: _node, src, ...props}) => src ? <img {...props} src={src} alt={props.alt ?? ""} loading="lazy"/> : <span>{props.alt}</span>,
+    img: ({node: _node, src, title, ...props}) => src ? <img {...props} src={src} alt={props.alt ?? ""} loading="lazy" data-tooltip={title}/> : <span>{props.alt}</span>,
     input: ({checked}) => <span className="note-task-checkbox" role="img" aria-label={checked ? "Completed task" : "Incomplete task"}>{checked ? "☑" : "☐"}</span>,
     table: ({children}) => <div className="note-markdown-table"><table>{children}</table></div>,
 }
@@ -91,7 +91,7 @@ export function NoteMarkdownGuide() {
             <div><dt>Code blocks</dt><dd>
                 <p>Type <code>{"```"}</code> on a new line to open a code block editor.</p>
                 <p>Choose a language from <strong>Grammar</strong> (or Plain text) and a color scheme from <strong>Theme</strong>, then type or paste your code.</p>
-                <p>Tab inserts four spaces. Shift+Tab moves focus. Continue your note in the blank area below the block, or select <strong>Remove</strong> to delete it.</p>
+                <p>Tab inserts four spaces. Shift+Tab moves focus. Continue writing below the block, or select <strong>Remove</strong> to delete it.</p>
             </dd></div>
             <div><dt>Tables and alignment</dt><dd><pre>{"| Left | Center | Right |\n| :--- | :---: | ---: |\n| One | Two | Three |"}</pre></dd></div>
             <div><dt>Footnotes and reference links</dt><dd><pre>{"A detail[^1] and a [reference link][docs].\n\n[^1]: More information.\n[docs]: https://example.com"}</pre></dd></div>

@@ -36,7 +36,7 @@ export function NoteEmojiPicker({value, disabled, onChange}: {value: string | nu
     // The picker is portalled outside the note dialog. Its own modal scroll
     // scope lets wheel/touch events reach the list through the dialog's lock.
     return <Popover.Root modal open={open && !disabled} onOpenChange={setOpen}>
-        <Popover.Trigger asChild><Button type="button" variant="outline" className="note-emoji-trigger" disabled={disabled} aria-label="Choose note emoji" title="Choose note emoji">
+        <Popover.Trigger asChild><Button type="button" variant="outline" className="note-emoji-trigger" disabled={disabled} aria-label="Choose note emoji" data-tooltip="Choose note emoji">
             {value ? <span className="note-emoji" aria-hidden="true">{value}</span> : <span>None</span>}<ChevronDown/>
         </Button></Popover.Trigger>
         <Popover.Portal><Popover.Content className="note-emoji-picker" aria-labelledby={headingId} align="start" sideOffset={8} collisionPadding={16}>

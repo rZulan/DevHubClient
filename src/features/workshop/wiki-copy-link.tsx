@@ -14,7 +14,7 @@ export function WikiCopyLink({href, title}: {href: string; title: string}) {
             resetTimer.current = setTimeout(() => {setStatus("idle"); resetTimer.current = null}, 2000)
         } catch {setStatus("error")}
     }
-    return <button type="button" className="wiki-copy-link" aria-label={label} title={label} onClick={() => void copy()} onBlur={() => setStatus("idle")}>
+    return <button type="button" className="wiki-copy-link" aria-label={label} data-tooltip={label} onClick={() => void copy()} onBlur={() => setStatus("idle")}>
         {status === "copied" ? <Check aria-hidden="true"/> : <Link2 aria-hidden="true"/>}
         <span className="sr-only" role="status">{status === "copied" ? "Link copied" : status === "error" ? "Could not copy link. Try again." : ""}</span>
     </button>

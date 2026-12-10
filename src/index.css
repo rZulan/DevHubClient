@@ -10445,6 +10445,12 @@
 .sticky-note-delete:hover:not(:disabled) { background: color-mix(in srgb, var(--note-ink) 10%, transparent); opacity: 1; }
 .sticky-note-delete:focus-visible { outline: 2px solid var(--note-ink); outline-offset: 2px; opacity: 1; }
 .sticky-note-delete:disabled { opacity: .3; cursor: not-allowed; }
+@media (hover: hover) and (not (any-pointer: coarse)) {
+    .workshop-sticky-note:not(:hover, .note-peel-scene[data-note-hover-active="true"] > .note-peel-paper) .sticky-note-delete:not(:focus-visible) {
+        opacity: 0;
+        pointer-events: none;
+    }
+}
 .sticky-note-body { overflow-wrap: anywhere; font-size: 14px; line-height: 1.75; max-height: 7.5em; overflow: hidden; }
 .sticky-note-body.empty { opacity: .55; }
 .sticky-note-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 16px; border-top: 1px solid color-mix(in srgb, var(--note-ink) 14%, transparent); font-size: 11px; }

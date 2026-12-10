@@ -123,7 +123,7 @@ export function WikiTableOfContents({article, contentKey, body, id, expanded, on
     }
     return <nav id={id} className="wiki-toc" aria-label="On this page" hidden={!expanded}>
         <div className="wiki-toc-header"><div className="wiki-toc-heading"><List/>On this page</div>
-            <div className="wiki-toc-actions" role="group" aria-label="Wiki section visibility"><button type="button" aria-label="Expand all sections" title="Expand all sections" onClick={onExpandAll} disabled={!collapsedSections.size}><ChevronsUpDown aria-hidden="true"/></button><button type="button" aria-label="Collapse all sections" title="Collapse all sections" onClick={onCollapseAll} disabled={headings.every(heading => collapsedSections.has(heading.id))}><ChevronsDownUp aria-hidden="true"/></button></div>
+            <div className="wiki-toc-actions" role="group" aria-label="Wiki section visibility"><button type="button" aria-label="Expand all sections" data-tooltip="Expand all sections" onClick={onExpandAll} disabled={!collapsedSections.size}><ChevronsUpDown aria-hidden="true"/></button><button type="button" aria-label="Collapse all sections" data-tooltip="Collapse all sections" onClick={onCollapseAll} disabled={headings.every(heading => collapsedSections.has(heading.id))}><ChevronsDownUp aria-hidden="true"/></button></div>
         </div>
         {renderBranch(tree)}
     </nav>

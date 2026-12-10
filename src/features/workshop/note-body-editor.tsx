@@ -7,6 +7,8 @@ import {loadNoteCodeOptions, noteCodeTheme} from "./shiki-highlighter.ts"
 import {NoteCodeTokens} from "./note-code-highlight.tsx"
 import {useNoteCodeHighlight} from "./use-note-code-highlight.ts"
 
+export const noteBodyMaxLength = 10_000
+
 function InlineCodeEditor({block, readOnly, onChange, onRemove}: {block: NoteCodeSegment; readOnly: boolean; onChange: (source: string, language: string, theme: string) => void; onRemove: () => void}) {
     const [options, setOptions] = useState<Awaited<ReturnType<typeof loadNoteCodeOptions>> | null>(null)
     const [loadError, setLoadError] = useState(false)
@@ -54,21 +56,36 @@ function InlineCodeEditor({block, readOnly, onChange, onRemove}: {block: NoteCod
             <textarea ref={textarea} aria-label="Code source" autoFocus={!block.closed} readOnly={readOnly} value={block.source} spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off" onKeyDown={indent}
                 onChange={event => onChange(event.target.value, block.language, block.theme)} onScroll={event => {if (highlighted.current) {highlighted.current.scrollTop = event.currentTarget.scrollTop; highlighted.current.scrollLeft = event.currentTarget.scrollLeft}}}/>
         </div>
-        <div className="note-code-editor-hint">Tab indents · Shift+Tab moves focus · Continue your note below</div>
+        <div className="note-code-editor-hint">Tab indents · Shift+Tab moves focus · Continue writing below</div>
     </section>
 }
 
-export function NoteBodyEditor({body, onChange, readOnly}: {body: string; onChange: (body: string) => void; readOnly: boolean}) {
+export function NoteBodyEditor({
+    body,
+    onChange,
+    readOnly,
+    contentId = "sticky-note-body",
+    contentLabel = "Note content",
+    placeholder,
+}: {
+    body: string
+    onChange: (body: string) => void
+    readOnly: boolean
+    contentId?: string
+    contentLabel?: string
+    placeholder?: string
+}) {
     const [atLimit, setAtLimit] = useState(false)
     const segments = splitNoteBody(body)
     function update(next: string) {
-        setAtLimit(next.length > 10000)
-        if (next.length <= 10000) onChange(next)
+        setAtLimit(next.length > noteBodyMaxLength)
+        if (next.length <= noteBodyMaxLength) onChange(next)
     }
     return <div className="note-body-editor">
         {segments.map((segment, index) => segment.type === "code"
             ? <InlineCodeEditor key={index} block={segment} readOnly={readOnly} onChange={(source, language, theme) => update(replaceNoteCode(body, segment, source, language, theme))} onRemove={() => update(body.slice(0, segment.start) + body.slice(segment.end))}/>
-            : <Textarea key={index} id={index === 0 ? "sticky-note-body" : undefined} aria-label={index === 0 ? "Note content" : `Note content after code block ${Math.ceil(index / 2)}`} readOnly={readOnly} maxLength={Math.max(segment.text.length, 10000 - body.length + segment.text.length)} rows={segments.length > 1 ? 2 : 9}
+            : <Textarea key={index} id={index === 0 ? contentId : undefined} aria-label={index === 0 ? contentLabel : `${contentLabel} after code block ${Math.ceil(index / 2)}`} readOnly={readOnly} maxLength={Math.max(segment.text.length, noteBodyMaxLength - body.length + segment.text.length)} rows={segments.length > 1 ? 2 : 9}
+                placeholder={segments.length === 1 ? placeholder : undefined}
                 className={segments.length > 1 ? "note-body-text-segment" : undefined} value={segment.text}
                 onChange={event => {
                     const text = event.target.value
@@ -80,6 +97,6 @@ export function NoteBodyEditor({body, onChange, readOnly}: {body: string; onChan
                     } else if (index > 0 && !segment.text && text) update(body.slice(0, segment.start) + (body[segment.start - 1] === "\n" ? "" : "\n") + text + body.slice(segment.end))
                     else update(body.slice(0, segment.start) + text + body.slice(segment.end))
                 }}/>) }
-        {atLimit && <WorkshopToast variant="warning">Notes can contain up to 10,000 characters, including code formatting.</WorkshopToast>}
+        {atLimit && <WorkshopToast variant="warning">{contentLabel} can contain up to 10,000 characters, including code formatting.</WorkshopToast>}
     </div>
 }

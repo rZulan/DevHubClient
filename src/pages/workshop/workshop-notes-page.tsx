@@ -3,7 +3,7 @@ import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {WorkshopNoProject, WorkshopEmptyState} from "@/features/workshop/workshop-empty-state"
 import {useEffect, useRef, useState, type FormEvent} from "react"
 import {useOutletContext} from "react-router-dom"
-import {Check, Download, Eye, LoaderCircle, Pencil, Plus, StickyNote as StickyNoteIcon, Trash2, X} from "lucide-react"
+import {Check, Download, Eye, LoaderCircle, Pencil, Plus, StickyNote as StickyNoteIcon, Trash2} from "lucide-react"
 import {useAppSelector} from "@/app/hooks"
 import {Button} from "@/components/ui/button"
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/ui/dialog"
@@ -130,7 +130,14 @@ function NotesBoard() {
                 {[...document.notes].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).map(note => <article key={note.id} className="workshop-sticky-note connection-node-anchor" style={noteStyle(note.color)}
                     onPointerEnter={event => {if (event.pointerType === "mouse") beginNoteHover(event.currentTarget)}} onPointerLeave={event => endNoteHover(event.currentTarget)}>
                     <button type="button" className="sticky-note-open" onClick={event => openNote(note, event.currentTarget.closest("article"))} aria-label={`Open note: ${note.title}`}/>
-                    <span className="sticky-note-heading">{noteEmoji(note) && <span className="note-emoji" aria-hidden="true">{noteEmoji(note)}</span>}<strong>{note.title}</strong><ConnectionLightning className="pointer-events-auto relative z-10" node={{kind: "sticky-note", id: note.id, label: note.title}}/>{canWrite && <button type="button" className="sticky-note-delete" disabled={!canEdit} aria-label={`Delete note: ${note.title}`} title="Delete note" onClick={event => {event.stopPropagation(); setDeleting(note)}}><X aria-hidden="true"/></button>}</span>
+                    <span className="sticky-note-heading">
+                        {noteEmoji(note) && <span className="note-emoji" aria-hidden="true">{noteEmoji(note)}</span>}
+                        <strong>{note.title}</strong>
+                        <ConnectionLightning className="pointer-events-auto relative z-10" node={{kind: "sticky-note", id: note.id, label: note.title}}/>
+                        {canWrite && <button type="button" className="sticky-note-delete" disabled={!canEdit} aria-label={`Delete note: ${note.title}`} data-tooltip="Delete note" onClick={event => {event.stopPropagation(); setDeleting(note)}}>
+                            <Trash2 aria-hidden="true"/>
+                        </button>}
+                    </span>
                     <div className={`sticky-note-body ${note.body ? "" : "empty"}`}>{note.body ? <NoteMarkdown body={note.body} compact/> : "No details yet."}</div>
                     <span className="sticky-note-footer"><time dateTime={note.updatedAt}>{new Date(note.updatedAt).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"})}</time></span>
                 </article>)}
@@ -162,7 +169,7 @@ function NotesBoard() {
                         </button>
                         {noteColors.map(({name, color}) => {
                             const selected = draft.color?.toLowerCase() === color
-                            return <button type="button" key={color} style={noteStyle(color)} aria-label={`${name} note color`} aria-pressed={selected} title={name} onClick={() => updateDraft({...draft, color})}>{selected && <Check/>}</button>
+                            return <button type="button" key={color} style={noteStyle(color)} aria-label={`${name} note color`} aria-pressed={selected} data-tooltip={name} onClick={() => updateDraft({...draft, color})}>{selected && <Check/>}</button>
                         })}
                         <label className="note-custom-color"><span className="note-custom-color-swatch" style={noteStyle(draft.color ?? noteColors[0].color)}><input type="color" aria-label="Custom note color" value={draft.color ?? noteColors[0].color} onInput={event => updateDraft({...draft, color: event.currentTarget.value})}/></span><span>Custom</span></label>
                     </div></fieldset>}
@@ -176,7 +183,21 @@ function NotesBoard() {
             </DialogContent>
         </Dialog>
         <Dialog open={!!deleting} onOpenChange={open => {if (!open) setDeleting(null)}}>
-            <DialogContent><DialogHeader><DialogTitle>Delete this note?</DialogTitle><DialogDescription>“{deleting?.title}” will be removed from this project.</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={() => setDeleting(null)}>Keep note</Button><Button variant="destructive" disabled={!canEdit} onClick={deleteNote}>Delete note</Button></DialogFooter></DialogContent>
+            <DialogContent className="gap-5 [--dialog-inset:1.25rem]">
+                <div className="flex items-start gap-3 pe-6">
+                    <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-destructive/10 text-destructive">
+                        <Trash2 className="size-4"/>
+                    </span>
+                    <DialogHeader className="min-w-0 gap-1.5">
+                        <DialogTitle className="leading-snug font-semibold">Delete this note?</DialogTitle>
+                        <DialogDescription className="leading-relaxed wrap-anywhere">“{deleting?.title}” will be removed from this project.</DialogDescription>
+                    </DialogHeader>
+                </div>
+                <DialogFooter className="flex-row flex-wrap justify-end py-3">
+                    <Button className="cursor-pointer" type="button" variant="outline" onClick={() => setDeleting(null)}>Keep note</Button>
+                    <Button className="cursor-pointer" type="button" variant="destructive" disabled={!canEdit} onClick={deleteNote}>Delete note</Button>
+                </DialogFooter>
+            </DialogContent>
         </Dialog>
     </div>
 }
