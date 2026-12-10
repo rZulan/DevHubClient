@@ -117,16 +117,15 @@ button.connection-lightning-trigger > svg[aria-hidden] {
 }
 .connection-index-body > button {align-self: start}
 .connection-index-filter {display: grid; gap: .45rem}
-.connection-index-list, .connection-rule-list, .connection-node-list, .connection-node-group ul {display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none}
-.connection-index-list button, .connection-rule-list button, .connection-node-group button {
+.connection-index-list, .connection-rule-list, .connection-node-list {display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none}
+.connection-index-list button, .connection-rule-list button {
     display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; min-width: 0; padding: .5rem .6rem;
     border-radius: .5rem; border: 1px solid transparent; background: var(--background); text-align: left; cursor: pointer;
 }
-.connection-node-group button {border-color: var(--border)}
-.connection-index-list button:hover, .connection-rule-list button:hover, .connection-node-group button:hover:not(:disabled) {background: var(--muted)}
+.connection-index-list button:hover, .connection-rule-list button:hover {background: var(--muted)}
 .connection-index-list button[aria-pressed="true"], .connection-rule-list .connection-rule-selected {background: color-mix(in oklab, var(--primary) 15%, var(--background))}
-.connection-index-list strong, .connection-rule-list strong, .connection-node-card strong, .connection-node-group strong {display: block; font-weight: 600; font-size: .82rem; overflow-wrap: anywhere}
-.connection-index-list small, .connection-rule-list small, .connection-node-card small, .connection-node-group small {display: block; color: var(--muted-foreground); font-size: .73rem; overflow-wrap: anywhere}
+.connection-index-list strong, .connection-rule-list strong, .connection-node-card strong {display: block; font-weight: 600; font-size: .82rem; overflow-wrap: anywhere}
+.connection-index-list small, .connection-rule-list small, .connection-node-card small {display: block; color: var(--muted-foreground); font-size: .73rem; overflow-wrap: anywhere}
 .connection-index-list button > small, .connection-rule-list button > small {flex: none; white-space: nowrap}
 .connection-index-list li {min-width: 0}
 
@@ -162,11 +161,48 @@ button.connection-lightning-trigger > svg[aria-hidden] {
 }
 .connection-node-card > a {display: flex; flex: 1; min-width: 0; color: var(--foreground); text-decoration: none; gap: .45rem; align-items: center; justify-content: space-between}
 .connection-node-card a:hover strong {text-decoration: underline; text-underline-offset: .15em}
-.connection-node-card a svg, .connection-node-group svg {flex: none; width: .9rem; height: .9rem; color: var(--muted-foreground)}
+.connection-node-card a svg {flex: none; width: .9rem; height: .9rem; color: var(--muted-foreground)}
 .connection-deleted-node {flex: 1; min-width: 0}
 
-.connection-node-picker {display: grid; gap: .6rem; min-width: 0; padding: .6rem; border-radius: .55rem; background: color-mix(in oklab, var(--muted) 42%, var(--workshop-card-surface))}
+.connection-node-picker[data-slot="dialog-content"] {
+    z-index: 61; width: min(36rem, calc(100% - 1.5rem)); max-width: none; height: min(35rem, calc(100dvh - 1.5rem));
+    grid-template-rows: auto auto minmax(0, 1fr) auto; gap: .8rem; overflow: hidden;
+}
+.connection-node-picker-overlay[data-slot="dialog-overlay"] {z-index: 60; background: rgb(0 0 0 / .38); backdrop-filter: none}
+.connection-node-picker [data-slot="dialog-header"] {padding-inline-end: 2rem}
 .connection-picker-filter, .connection-step-controls, .connection-arguments {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; min-width: 0}
+.connection-picker-filter {grid-template-columns: minmax(0, 1fr) minmax(8rem, 36%); align-items: stretch}
+.connection-picker-results {
+    min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
+    padding: .35rem; border: 1px solid var(--border); border-radius: .6rem; background: var(--background);
+}
+.connection-picker-results > .connection-muted {padding: .55rem}
+.connection-node-tree, .connection-tree-children {list-style: none; margin: 0; padding: 0}
+.connection-node-tree {--connection-tree-action-width: 2.05rem}
+.connection-tree-children {margin-inline-start: .86rem; padding-inline-start: .5rem; border-inline-start: 1px solid var(--border)}
+.connection-tree-folder {display: flex; align-items: center; gap: .2rem; border-radius: .35rem}
+.connection-tree-row, .connection-tree-add {
+    display: flex; align-items: center; gap: .42rem; min-height: 2.05rem; min-width: 0;
+    padding: .2rem .42rem; border-radius: .35rem; color: var(--foreground); text-align: start; font-size: .83rem;
+}
+.connection-tree-row {flex: 1; width: 100%}
+.connection-tree-folder > .connection-tree-row {font-weight: 550}
+.connection-tree-folder-label, .connection-tree-leaf {padding-inline-start: 1.7rem}
+.connection-tree-leaf {display: grid; grid-template-columns: .88rem minmax(0, 1fr) var(--connection-tree-action-width); padding-block: 0; padding-inline-end: 0}
+.connection-tree-leaf-action {display: grid; place-items: center; align-self: stretch; border-radius: .35rem}
+.connection-tree-label {flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis}
+.connection-tree-row svg, .connection-tree-add svg {flex: none; width: .88rem; height: .88rem; color: var(--muted-foreground)}
+.connection-tree-folder .connection-tree-folder-icon {color: var(--primary)}
+.connection-tree-row[aria-expanded="true"] > .connection-tree-chevron {rotate: 90deg}
+.connection-tree-add {flex: none; display: grid; place-items: center; inline-size: var(--connection-tree-action-width)}
+button.connection-tree-row:not([aria-disabled="true"]), .connection-tree-add:not([aria-disabled="true"]) {cursor: pointer}
+.connection-tree-row[aria-expanded]:hover, .connection-tree-add:not([aria-disabled="true"]):hover,
+.connection-tree-leaf:not([aria-disabled="true"]) > .connection-tree-leaf-action:hover {background: var(--muted)}
+:is(.connection-tree-row, .connection-tree-add):focus-visible {outline: 1px solid var(--ring); outline-offset: -1px}
+:is(.connection-tree-row, .connection-tree-add)[aria-disabled="true"] .lucide-check {color: var(--primary)}
+.connection-picker-more {display: flex; margin: .5rem auto .2rem}
+.connection-picker-footer[data-slot="dialog-footer"] {flex-direction: row; align-items: center; justify-content: space-between}
+@media (max-width: 420px) {.connection-picker-filter {grid-template-columns: minmax(0, 1fr)}}
 .connection-step-controls.with-control {grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center}
 .connection-search {position: relative; min-width: 0; display: block}
 .connection-search > svg {position: absolute; z-index: 1; left: .6rem; top: 50%; width: .84rem; height: .84rem; transform: translateY(-50%); color: var(--muted-foreground); pointer-events: none}
@@ -176,8 +212,6 @@ button.connection-lightning-trigger > svg[aria-hidden] {
     color: var(--foreground); background: var(--background); font: inherit; font-size: .8rem;
 }
 .connection-index select:focus-visible, .connection-node-picker select:focus-visible, .connection-editor select:focus-visible, .connection-runs-list select:focus-visible {outline: 2px solid var(--ring); outline-offset: 1px}
-.connection-node-group h4 {margin: .1rem 0 .3rem; font-size: .75rem; font-weight: 600; color: var(--muted-foreground)}
-.connection-node-group button:disabled {cursor: default; color: var(--muted-foreground); opacity: .78}
 
 .connection-rules-layout, .connection-rule-editor {display: grid; min-width: 0; gap: .62rem}
 .connection-rule-preview {padding: .64rem; border-radius: .5rem; background: var(--muted); color: var(--foreground); font-size: .8rem; overflow-wrap: anywhere}

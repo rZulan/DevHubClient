@@ -52,13 +52,15 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
 }) {
     const navigate = useNavigate()
     const [focusedNode, setFocusedNode] = useState<ConnectionNode | null>(null)
+    const [localSelection, setLocalSelection] = useState<string | null>(null)
+    const selectedId = selection === undefined ? localSelection : selection
     const list = useListConnectionsQuery(scope, {refetchOnFocus: true, refetchOnMountOrArgChange: true})
     const access = useConnectionAccessQuery(scope)
     const catalog = useConnectionCatalogQuery(scope)
     const anchorLookup = useConnectionNodesQuery({...scope, kind: anchor?.kind,
         id: anchor?.id ?? undefined, parentId: anchor?.parentId ?? undefined, page: 1}, {skip: !anchor})
     const roadmapAnchor = focusedNode?.reference ?? anchor
-    const showRoadmapConnection = !roadmapAnchor || sdlcTodoConnection.nodes.some(node => sameNode(node.reference, roadmapAnchor))
+    const showRoadmapConnection = selectedId === sdlcTodoConnection.id || !roadmapAnchor || sdlcTodoConnection.nodes.some(node => sameNode(node.reference, roadmapAnchor))
     const roadmap = useGetToolDocumentQuery(showRoadmapConnection ? {...scope, tool: "sdlc"} : skipToken,
         {refetchOnFocus: true, refetchOnMountOrArgChange: true})
     const sdlcTodoEnabled = isSdlcTodoConnected(roadmap.currentData?.document)
@@ -69,7 +71,6 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
     const [save, saveResult] = useSaveConnectionMutation()
     const [validate, validationResult] = useValidateConnectionMutation()
     const [remove, removeResult] = useDeleteConnectionMutation()
-    const [localSelection, setLocalSelection] = useState<string | null>(null)
     const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
     const [editing, setEditing] = useState<ConnectionDraft | null>(initialDraft ?? null)
     const [search, setSearch] = useState("")
@@ -84,13 +85,12 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
     const indexId = useId()
     const editorTrigger = useRef<HTMLButtonElement>(null)
     const q = useDeferredValue(search.trim().toLocaleLowerCase())
-    const selectedId = selection === undefined ? localSelection : selection
     const selectedTodoCalendar = selectedId === todoCalendarConnection.id
     const selectedSdlcTodo = sdlcTodoEnabled && selectedId === sdlcTodoConnection.id
     const selectedBuiltIn = selectedTodoCalendar ? todoCalendarConnection : selectedSdlcTodo ? sdlcTodoConnection : undefined
     const connections = useMemo(() => (list.currentData ?? []).filter(item => !anchor || item.nodes.some(node => sameNode(node.reference, anchor))),
         [list.currentData, anchor])
-    const selected = connections.find(item => item.id === selectedId)
+    const selected = list.currentData?.find(item => item.id === selectedId)
     const sourceDraft = editing ?? selected
     const liveAnchor = anchorLookup.currentData?.find(node => anchor && sameNode(node.reference, anchor))
     const draft = sourceDraft && liveAnchor ? {...sourceDraft, nodes: sourceDraft.nodes.map(node => sameNode(node.reference, liveAnchor.reference) ? liveAnchor : node)} : sourceDraft
@@ -199,10 +199,15 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
 
     const capabilities = catalog.currentData
     const updateDraft = (next: ConnectionDraft) => {setEditing(next); setNotice(""); setProblem(""); setValidation(null)}
+    const builtInDetails = selectedSdlcTodo ? <div className="connection-editor-footer">
+        <Button asChild variant="outline"><Link to={connectionNodeLink(scope, {kind: "sdlc"})} onClick={onClose}>Open roadmap<ArrowUpRight/></Link></Button>
+        <Button asChild><Link to={connectionNodeLink(scope, {kind: "todo"})} onClick={onClose}>Open TODOs<ArrowUpRight/></Link></Button>
+    </div> : selectedTodoCalendar ? <TodoCalendarConnectionSettings scope={scope} enabled={todoCalendarEnabled} writable={writable}/> : null
 
     if (anchor) {
         const source = liveAnchor ?? anchorNode(anchor)
-        const hasSelection = connections.length > 0 || !!draft
+        const activeConnection = selectedBuiltIn ?? draft
+        const hasSelection = connections.length > 0 || !!activeConnection
         const linkedBuiltIns = builtIns.filter(connection => connection.nodes.some(node => sameNode(node.reference, anchor)))
         function openConnection(id: string) {
             if (linkedBuiltIns.some(connection => connection.id === id)) {
@@ -215,12 +220,12 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
         }
         function editConnections() {
             const first = connections[0]
-            if (!draft && first) open(first.id)
-            else if (!draft) create()
+            if (!activeConnection && first) open(first.id)
+            else if (!activeConnection) create()
             setShowEditor(true)
         }
 
-        if (!showEditor || !draft) {
+        if (!showEditor || !activeConnection) {
             const label = hasSelection ? writable ? "Edit connections" : "View connections" : writable ? "New connection" : "Open Connections"
             const Icon = hasSelection ? writable ? Pencil : Link2 : writable ? Plus : ArrowUpRight
             const action = <><Icon aria-hidden="true"/><span className="connection-overview-action-label" aria-hidden="true"><span>{label}</span></span></>
@@ -234,12 +239,23 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
                     </Button>}/>
         }
 
-        const rule = draft.rules.find(item => item.id === previewRuleId)
-        const focusedGraph = focusedNode && overviewGraph(focusedNode, [
-            ...builtIns,
-            ...list.currentData.filter(connection => connection.id !== draft.id),
-            {...draft, id: draft.id ?? "", title: draft.title.trim() || "New connection"},
-        ], {focus: setFocusedNode})
+        const activeId = activeConnection.id ?? ""
+        const previewSource = findNode(activeConnection.nodes, anchor) ?? activeConnection.nodes[0] ?? source
+        const rule = activeConnection.rules.find(item => item.id === previewRuleId)
+        const graphConnections = [...builtIns, ...list.currentData.filter(connection => connection.id !== draft?.id)]
+        if (draft) graphConnections.push({...draft, id: draft.id ?? "", title: draft.title.trim() || "New connection"})
+        const sidebarConnections = graphConnections.filter(connection => connection.id &&
+            (connection.id === activeId || findNode(connection.nodes, (focusedNode ?? source).reference)))
+        if (selectedBuiltIn && !sidebarConnections.some(connection => connection.id === activeId)) sidebarConnections.push(selectedBuiltIn)
+        function selectInSidebar(id: string, node: ConnectionNode | null) {
+            if (saveResult.isLoading) return
+            if (id !== activeId) open(id)
+            setFocusedNode(node)
+        }
+        const focusedGraph = focusedNode && overviewGraph(focusedNode, graphConnections, {focus: (node, matches) => {
+            const connection = matches.find(item => item.id === activeId) ?? matches.find(item => !builtIns.some(builtIn => builtIn.id === item.id)) ?? matches[0]
+            selectInSidebar(connection.id, node)
+        }})
         return <div className="connection-dialog-workspace">
             <div className="connection-dialog-sidebar">
                 <div className="connection-dialog-sidebar-heading">
@@ -252,36 +268,36 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
                     <div className="connection-dialog-picker">
                         <label className="connection-field"><span>Connection</span>
                             <WorkshopSelect aria-label="Connection" menuClassName="connection-dialog-picker-menu"
-                                disabled={saveResult.isLoading} value={draft.id ?? ""} onValueChange={open}>
-                                {!draft.id && <option value="" disabled>New connection</option>}
-                                {connections.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+                                disabled={saveResult.isLoading} value={activeId} onValueChange={id => selectInSidebar(id, focusedNode)}>
+                                {!activeId && <option value="" disabled>New connection</option>}
+                                {sidebarConnections.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
                             </WorkshopSelect>
                         </label>
                         {writable && <Button type="button" size="icon-sm" variant="outline" title="New connection" aria-label="New connection"
-                            disabled={!draft.id || saveResult.isLoading} onClick={create}><Plus/></Button>}
+                            disabled={!activeId || saveResult.isLoading} onClick={create}><Plus/></Button>}
                     </div>
                     {notice && <p className="connection-notice" role="status">{notice}</p>}
-                    <fieldset className="connection-dialog-fields" disabled={saveResult.isLoading}>
+                    {selectedBuiltIn ? builtInDetails : draft && <fieldset className="connection-dialog-fields" disabled={saveResult.isLoading}>
                         <ConnectionEditor key={draft.id ?? "new"} scope={scope} draft={draft} catalog={capabilities} writable={writable} busy={saveResult.isLoading}
                             checking={validationResult.isLoading} problem={problem} anchor={anchor} onChange={updateDraft}
                             ruleSelection={{rule, onSelect: id => {setFocusedNode(null); setPreviewRuleId(id)}}} onSave={() => void saveDraft()} onCheck={() => void checkDraft()}/>
-                    </fieldset>
-                    {validation && validation.draft === sourceDraft && <DraftValidation result={validation.result} draft={draft} catalog={capabilities}/>}
+                    </fieldset>}
+                    {draft && validation && validation.draft === sourceDraft && <DraftValidation result={validation.result} draft={draft} catalog={capabilities}/>}
                     <div className="connection-editor-footer">
-                        <Button variant="ghost" size="sm" asChild><Link to={connectionPageLink(scope, draft.id)} state={{draft, projectId: scope.projectId} satisfies ConnectionCarry}
+                        <Button variant="ghost" size="sm" asChild><Link to={connectionPageLink(scope, activeConnection.id)} state={draft ? {draft, projectId: scope.projectId} satisfies ConnectionCarry : undefined}
                             onClick={onClose}>Open in Connections<ArrowUpRight/></Link></Button>
-                        {draft.id && <Button variant="ghost" size="sm" asChild><Link to={connectionPageLink(scope, draft.id, "runs")} onClick={onClose}>View run history</Link></Button>}
+                        {draft?.id && <Button variant="ghost" size="sm" asChild><Link to={connectionPageLink(scope, draft.id, "runs")} onClick={onClose}>View run history</Link></Button>}
                     </div>
                 </div>
             </div>
             {focusedNode && focusedGraph ? <ConnectionGraph key={nodeKey(focusedNode.reference)} title="Connections" graph={focusedGraph} centerOnRoot recenterOnDrop={false}
                 toolbar={<Button type="button" variant="outline" size="sm" autoFocus onClick={() => setFocusedNode(null)}><ArrowLeft/>Back to preview</Button>}/>
-                : <ConnectionGraph key={draft.id ?? "new"} title={rule ? rule.title.trim() || "Rule preview" : "Connection preview"}
-                graph={previewGraph(source, draft.nodes, capabilities, rule, setFocusedNode)}
+                : <ConnectionGraph key={activeConnection.id ?? "new"} title={rule ? rule.title.trim() || "Rule preview" : "Connection preview"}
+                graph={previewGraph(previewSource, activeConnection.nodes, capabilities, rule, saveResult.isLoading ? undefined : setFocusedNode)}
                 toolbar={rule && <Button type="button" variant="outline" size="sm" onClick={() => setPreviewRuleId("")}>Show all nodes</Button>}
-                message={draft.nodes.length < 2 && <p>Add a node to preview its link to {source.label}.</p>}
+                message={activeConnection.nodes.length < 2 && <p>Add a node to preview its link to {previewSource.label}.</p>}
                 legend={rule ? <><span data-tone="source">Trigger</span><span data-tone="condition">Condition</span><span data-tone="action">Action</span></>
-                    : <><span data-tone="source">Source</span><span>{draft.nodes.length - 1} linked {draft.nodes.length === 2 ? "node" : "nodes"}</span></>}/>}
+                    : <><span data-tone="source">Source</span><span>{Math.max(0, activeConnection.nodes.length - 1)} linked {activeConnection.nodes.length === 2 ? "node" : "nodes"}</span></>}/>}
         </div>
     }
 
@@ -352,11 +368,7 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
                             selectedTodoCalendar ? "Show dated TODO boards and tasks in this project’s Calendar." : "Review the project nodes and rules for this connection."}
                     </DialogDescription>
                 </DialogHeader>
-                {selectedSdlcTodo ? <div className="connection-editor-footer">
-                    <Button asChild variant="outline"><Link to={connectionNodeLink(scope, {kind: "sdlc"})}>Open roadmap<ArrowUpRight/></Link></Button>
-                    <Button asChild><Link to={connectionNodeLink(scope, {kind: "todo"})}>Open TODOs<ArrowUpRight/></Link></Button>
-                </div> : selectedTodoCalendar ? <TodoCalendarConnectionSettings scope={scope} enabled={todoCalendarEnabled} writable={writable}/>
-                    : draft && <div className="connection-main-editor">
+                {selectedBuiltIn ? builtInDetails : draft && <div className="connection-main-editor">
                     {notice && <p className="connection-notice" role="status">{notice}</p>}
                     <ConnectionEditor key={draft.id ?? "new"} scope={scope} draft={draft} catalog={capabilities} writable={writable} busy={saveResult.isLoading}
                         checking={validationResult.isLoading} problem={problem} onChange={updateDraft}

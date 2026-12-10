@@ -1,67 +1,19 @@
-import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
-import {workshopQueryPending} from "@/features/workshop/workshop-query-pending"
-import {useEffect, useState} from "react"
+import {useState} from "react"
 import {Link} from "react-router-dom"
-import {ArrowDown, ArrowRight, ArrowUp, ExternalLink, GitBranch, Plus, Search, Trash2, X, Zap} from "lucide-react"
+import {ArrowDown, ArrowRight, ArrowUp, ExternalLink, GitBranch, Plus, Trash2, X, Zap} from "lucide-react"
 import {Button} from "@/components/ui/button"
 import {Input} from "@/components/ui/input"
 import {Textarea} from "@/components/ui/textarea"
 import {createClientId} from "@/lib/create-client-id"
 import {cn} from "@/lib/utils"
 import {useConnectionNodesQuery, type ConnectionArguments, type ConnectionBindings, type ConnectionCapability, type ConnectionChoice, type ConnectionDraft, type ConnectionField, type ConnectionNode, type ConnectionNodeRef, type ConnectionRule, type ConnectionScope} from "./connections-api"
-import {ConnectionLoadError} from "./connection-load-error"
+import {ConnectionNodePicker} from "./connection-node-picker"
 import {WorkshopSelect} from "../workshop-select"
 import {actionOutputTargets, compatibleEventField, connectionNodeLink, findCapability, findNode, newConnectionRule, nodeKey, nodeTool, sameNode, toolLabels, validateConnection} from "./connections-model"
 
 type Catalog = ConnectionCapability[]
 const choiceLabel = (choices: ConnectionChoice[] | undefined, key: string) => choices?.find(choice => choice.kind === key)?.label ?? key
 const nodeLabel = (nodes: ConnectionNode[], ref: ConnectionNodeRef) => findNode(nodes, ref)?.label ?? (ref.kind ? "Unavailable node" : "Choose a node")
-
-function NodePicker({scope, nodes, catalog, add}: {scope: ConnectionScope; nodes: ConnectionNode[]; catalog: Catalog; add: (node: ConnectionNode) => void}) {
-    const [search, setSearch] = useState("")
-    const [q, setQuery] = useState("")
-    const [kind, setKind] = useState("")
-    const [page, setPage] = useState(1)
-    useEffect(() => {
-        const timer = window.setTimeout(() => {setQuery(search.trim()); setPage(1)}, 180)
-        return () => window.clearTimeout(timer)
-    }, [search])
-    const {currentData, isFetching, isError, error, refetch} = useConnectionNodesQuery({...scope, q: q || undefined, kind: kind || undefined, page})
-    const groups = (currentData ?? []).reduce<Record<string, ConnectionNode[]>>((result, node) => {
-        const tool = nodeTool(node.reference.kind)
-        const group = result[tool] ??= []
-        group.push(node)
-        return result
-    }, {})
-    return <div className="connection-node-picker">
-        <div className="connection-picker-filter">
-            <label className="connection-search"><Search aria-hidden="true"/><Input aria-label="Search project nodes" placeholder="Search project nodes" value={search}
-                maxLength={150} onChange={event => setSearch(event.target.value)}/></label>
-            <select aria-label="Filter by node type" value={kind} onChange={event => {setKind(event.target.value); setPage(1)}}>
-                <option value="">All node types</option>
-                {catalog.map(item => <option key={item.nodeKind} value={item.nodeKind}>{item.label}</option>)}
-            </select>
-        </div>
-        {isError && <ConnectionLoadError error={error} fallback="Could not load project nodes." retry={() => void refetch()}/>}
-        {workshopQueryPending({currentData, isFetching, isError}) && <WorkshopSkeleton label="Finding nodes…"/>}
-        {currentData?.length === 0 && <p className="connection-muted">No matching nodes.</p>}
-        {Object.entries(groups).map(([tool, group]) => <div key={tool} className="connection-node-group">
-            <h4>{toolLabels[tool] ?? tool}</h4>
-            <ul>{group.map(node => {
-                const selected = nodes.some(item => sameNode(item.reference, node.reference))
-                return <li key={nodeKey(node.reference)}><button type="button" disabled={selected} onClick={() => add(node)}>
-                    <span><strong>{node.label}</strong><small>{node.path}</small></span>
-                    {selected ? <small>Added</small> : <Plus aria-hidden="true"/>}
-                </button></li>
-            })}</ul>
-        </div>)}
-        {(page > 1 || (currentData?.length ?? 0) >= 50) && <div className="connection-row">
-            <Button type="button" variant="outline" size="sm" disabled={page === 1 || isFetching} onClick={() => setPage(page - 1)}>Previous</Button>
-            <span className="connection-muted">Page {page}</span>
-            <Button type="button" variant="outline" size="sm" disabled={(currentData?.length ?? 0) < 50 || isFetching} onClick={() => setPage(page + 1)}>Next</Button>
-        </div>}
-    </div>
-}
 
 function NodeSelect({label, placeholder, nodes, value, onChange, disabled, outputId, outputs = []}: {
     label: string; nodes: ConnectionNode[]; value: ConnectionNodeRef; onChange: (ref: ConnectionNodeRef, outputId?: string) => void; disabled: boolean
@@ -315,7 +267,6 @@ export function ConnectionEditor({scope, draft, catalog, writable, busy, checkin
     onChange: (draft: ConnectionDraft) => void; onSave: () => void; onCheck: () => void
 }) {
     const [ruleId, setRuleId] = useState("")
-    const [picking, setPicking] = useState(draft.nodes.length < 2 && writable)
     const [validation, setValidation] = useState("")
     const rule = ruleSelection ? ruleSelection.rule : draft.rules.find(item => item.id === ruleId) ?? draft.rules[0]
     const selectRule = ruleSelection?.onSelect ?? setRuleId
@@ -330,6 +281,11 @@ export function ConnectionEditor({scope, draft, catalog, writable, busy, checkin
         if (inUse) {setValidation(`Remove the rules that use ${node.label} before removing this node.`); return}
         setValidation("")
         onChange({...draft, nodes: draft.nodes.filter(item => !sameNode(item.reference, node.reference))})
+    }
+    function addNode(node: ConnectionNode) {
+        if (draft.nodes.some(item => sameNode(item.reference, node.reference))) return
+        setValidation("")
+        onChange({...draft, nodes: [...draft.nodes, node]})
     }
     function addRule() {
         if (!canAddRule) return
@@ -350,7 +306,7 @@ export function ConnectionEditor({scope, draft, catalog, writable, busy, checkin
         </div>
         <div className="connection-node-section">
             <div className="connection-section-title"><h3>Connected nodes</h3>
-                {writable && <Button type="button" variant="outline" size="sm" aria-expanded={picking} onClick={() => setPicking(value => !value)}>{picking ? <X/> : <Plus/>}{picking ? "Close node picker" : "Add nodes"}</Button>}
+                {writable && <ConnectionNodePicker scope={scope} nodes={draft.nodes} catalog={catalog} onAdd={addNode}/>}
             </div>
             <ul className="connection-node-list">{draft.nodes.map(node => <li key={nodeKey(node.reference)} className="connection-node-card">
                 {node.unavailable ? <span className="connection-deleted-node"><small>{node.path} · Unavailable</small><strong>{node.label}</strong></span> : <Link to={connectionNodeLink(scope, node.reference)} aria-label={`Open ${node.label} in ${toolLabels[nodeTool(node.reference.kind)] ?? node.path}`}>
@@ -358,11 +314,6 @@ export function ConnectionEditor({scope, draft, catalog, writable, busy, checkin
                 </Link>}
                 {writable && (!anchor || !sameNode(anchor, node.reference)) && <Button type="button" size="icon-sm" variant="ghost" aria-label={`Remove ${node.label}`} onClick={() => removeNode(node)}><X/></Button>}
             </li>)}</ul>
-            {picking && writable && <NodePicker scope={scope} nodes={draft.nodes} catalog={catalog} add={node => {
-                if (draft.nodes.some(item => sameNode(item.reference, node.reference))) return
-                setValidation("")
-                onChange({...draft, nodes: [...draft.nodes, node]})
-            }}/>}
         </div>
         <div className="connection-rule-section">
             <div className="connection-section-title"><h3>Rules</h3>

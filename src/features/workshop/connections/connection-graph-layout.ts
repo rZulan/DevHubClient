@@ -20,7 +20,7 @@ export function projectVertex(node: ConnectionNode, id: string, position: Point)
 }
 
 export function overviewGraph(source: ConnectionNode, connections: ConnectionSummary[], {open, focus}: {
-    open?: (id: string) => void; focus?: (node: ConnectionNode) => void
+    open?: (id: string) => void; focus?: (node: ConnectionNode, matches: ConnectionSummary[]) => void
 }): Graph {
     const root = {...projectVertex(source, nodeKey(source.reference), origin), tone: "source"} satisfies Vertex
     const targets = new Map<string, {node: ConnectionNode; matches: ConnectionSummary[]}>()
@@ -49,7 +49,7 @@ export function overviewGraph(source: ConnectionNode, connections: ConnectionSum
         } else {
             leaf.detail = `${leaf.detail} · ${matches.length} connections`
         }
-        if (focus && !node.unavailable) leaf.focus = () => focus(node)
+        if (focus && !node.unavailable) leaf.focus = () => focus(node, matches)
         return leaf
     })
     return {vertices: [root, ...leaves], edges: leaves.map(to => ({from: root, to, tone: "connection"})), rootId: root.id}

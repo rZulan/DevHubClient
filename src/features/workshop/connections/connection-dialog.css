@@ -81,7 +81,7 @@ body:has(.connection-dialog[data-state="open"]) .workshop-shell {
 .connection-dialog .connection-editor {gap: .85rem; padding: 0; border: 0; background: transparent}
 .connection-dialog .connection-node-list {grid-template-columns: minmax(0, 1fr)}
 .connection-dialog .connection-node-section {padding-bottom: .8rem}
-.connection-dialog :is(.connection-picker-filter, .connection-arguments, .connection-step-controls, .connection-step-controls.with-control) {
+.connection-dialog :is(.connection-arguments, .connection-step-controls, .connection-step-controls.with-control) {
     grid-template-columns: minmax(0, 1fr);
 }
 .connection-dialog .connection-step-controls.with-control > button {justify-self: end}
