@@ -2,6 +2,7 @@ import {combinedBounds} from "./canvas-view.ts"
 import {presetItems, type ShapePreset} from "./shape-catalog.ts"
 import {defaultTextStyle, normalizeCanvasItem, type CanvasItem} from "./shape-clipboard.ts"
 import {umlPresets} from "./uml-catalog.ts"
+import {defaultUmlShapeColors} from "./uml-colors.ts"
 import {canConnectUmlShape, isUmlConnector, syncUmlConnections, translateUmlItems, umlEndpointPoint, umlLocalPoint} from "./uml-connections.ts"
 import type {UmlEndpoint, UmlPoint} from "./uml-connection-types.ts"
 
@@ -10,7 +11,7 @@ export type UmlConnectionSuggestion = {connectionId:string; end:"start"|"end"; p
 export function createUmlPresetItems(preset:ShapePreset,origin:UmlPoint,createId:()=>string):CanvasItem[] {
     const parts=presetItems(preset),groupId=parts.length>1 ? createId() : undefined
     return parts.map(part=>normalizeCanvasItem({
-        ...defaultTextStyle,width:190,height:105,appearance:"outlined",fillColor:"#a78bfa",outlineColor:"#a78bfa",
+        ...defaultTextStyle, ...defaultUmlShapeColors, width:190,height:105,appearance:"outlined",
         text:"",textAlign:"center",verticalAlign:"center",cornerRadius:0,outlineWidth:2,outlineStyle:"solid",
         ...part,id:createId(),groupId,x:origin.x+(part.x??0),y:origin.y+(part.y??0),
     }))

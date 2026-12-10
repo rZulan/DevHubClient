@@ -1,5 +1,6 @@
 import {normalizeCanvasItem, type CanvasItem} from "./shape-clipboard.ts"
 import {createClientId} from "../../lib/create-client-id.ts"
+import {defaultUmlShapeColors} from "./uml-colors.ts"
 import {umlConnectorSymbols, umlSides, type UmlConnection, type UmlConnectorSymbol, type UmlEndpoint, type UmlPoint, type UmlSide} from "./uml-connection-types.ts"
 
 export const isUmlConnector = (item: CanvasItem) => !!item.umlSymbol && (umlConnectorSymbols as readonly string[]).includes(item.umlSymbol)
@@ -27,7 +28,7 @@ export function umlEndpointAt(items: CanvasItem[], point: UmlPoint, tolerance = 
     return hit ? {shapeId:hit.item.id,side:hit.side,offset:hit.offset} : null
 }
 export function newUmlConnection(items: CanvasItem[], start: UmlEndpoint, end: UmlEndpoint, symbol: UmlConnectorSymbol = "directed", routing: UmlConnection["routing"] = "orthogonal") {
-    const item=normalizeCanvasItem({id:createClientId(),kind:"arrow",umlSymbol:symbol,x:0,y:0,width:24,height:24,appearance:"outlined",fillColor:"#a78bfa",outlineColor:"#a78bfa",outlineWidth:2,outlineStyle:["realization","dependency","include","extend","reply","create-message","note-link"].includes(symbol)?"dashed":"solid",cornerRadius:0,text:symbol==="include"?"«include»":symbol==="extend"?"«extend»":"",fontSize:12,
+    const item=normalizeCanvasItem({id:createClientId(),kind:"arrow",umlSymbol:symbol,x:0,y:0,width:24,height:24,appearance:"outlined",...defaultUmlShapeColors,outlineWidth:2,outlineStyle:["realization","dependency","include","extend","reply","create-message","note-link"].includes(symbol)?"dashed":"solid",cornerRadius:0,text:symbol==="include"?"«include»":symbol==="extend"?"«extend»":"",fontSize:12,
         connection:{start,end,routing,bends:[],sourceMultiplicity:"",targetMultiplicity:"",sourceRole:"",targetRole:"",guard:"",effect:"",number:null}})
     return syncUmlConnections([...items,item]).find(n=>n.id===item.id)!
 }

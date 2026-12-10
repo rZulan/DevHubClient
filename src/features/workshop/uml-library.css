@@ -27,10 +27,12 @@
 .workshop-shape-sections button[draggable=true]:active { cursor: grabbing; }
 @media (max-width: 600px) { .uml-directory { padding: 16px; }.uml-directory-heading { align-items: flex-start; }.uml-directory-heading > span { display: none; }.uml-directory-grid { grid-template-columns: 1fr; } }
 .uml-live-connections {position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+.uml-live-connection:focus { outline: none; }
 .uml-connection-line {fill:none;pointer-events:none;stroke-linejoin:round;stroke-linecap:round}
 .uml-connection-hit {fill:none;stroke:transparent;pointer-events:stroke;cursor:pointer}
 .uml-live-connection text {paint-order:stroke;stroke:var(--background);stroke-width:4px;stroke-linejoin:round;pointer-events:all;cursor:text;white-space:pre}
 .uml-live-connection.selected .uml-connection-hit {stroke:color-mix(in srgb,var(--primary) 16%,transparent)}
+.uml-live-connection:focus-visible .uml-connection-hit { stroke: color-mix(in srgb, var(--primary) 45%, transparent); }
 .uml-live-connection.preview {opacity:.75;pointer-events:none}
 .uml-end-label {fill:var(--foreground);font-size:12px}
 .uml-reconnect-handle,.uml-bend-handle {fill:var(--background);stroke:var(--primary);stroke-width:1.5;pointer-events:all;cursor:crosshair}
@@ -49,14 +51,58 @@
 .uml-suggestion small {font-size:10px;overflow-wrap:anywhere}
 .uml-suggestion-preview {position:relative;display:block;width:40px;height:28px;flex:none}
 .uml-suggestions-grid>p {grid-column:1/-1;padding:16px 6px;font-size:11px;color:var(--muted-foreground)}
-.uml-edge-handle {position:absolute;z-index:15;width:var(--uml-handle-size);height:var(--uml-handle-size);border:1.5px solid var(--primary);background:var(--background);border-radius:50%;opacity:0;pointer-events:none;cursor:crosshair;transform:translate(-50%,-50%);touch-action:none}
-.uml-edge-handle[data-side=top] {left:50%;top:0}.uml-edge-handle[data-side=bottom] {left:50%;top:100%}.uml-edge-handle[data-side=left] {left:0;top:50%}.uml-edge-handle[data-side=right] {left:100%;top:50%}
+.uml-edge-handle {
+    --uml-port-offset: calc(11px * var(--canvas-ui-scale));
+    position: absolute;
+    z-index: 15;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    opacity: 0;
+    pointer-events: none;
+    cursor: crosshair;
+    transform: translate(-50%, -50%) scale(var(--canvas-ui-scale));
+    touch-action: none;
+}
+.workshop-diagram-node[data-selected=true] > .uml-edge-handle {
+    --uml-port-offset: calc(20px * var(--canvas-ui-scale));
+}
+.uml-edge-handle[data-side=top] { left: 50%; top: calc(-1 * var(--uml-port-offset)); }
+.uml-edge-handle[data-side=bottom] { left: 50%; top: calc(100% + var(--uml-port-offset)); }
+.uml-edge-handle[data-side=left] { left: calc(-1 * var(--uml-port-offset)); top: 50%; }
+.uml-edge-handle[data-side=right] { left: calc(100% + var(--uml-port-offset)); top: 50%; }
 .workshop-diagram-node:hover>.uml-edge-handle,.workshop-diagram-node[data-selected=true]>.uml-edge-handle,.uml-connecting .uml-edge-handle,.uml-edge-handle:focus-visible {opacity:1;pointer-events:all}
-.uml-edge-handle::after {content:"+";display:block;font-size:calc(var(--uml-handle-size)*.8);line-height:.8;color:var(--primary)}
-.workshop-diagram-node[data-selected=true]>.uml-edge-handle[data-side=top] {top:calc(var(--uml-handle-size)*-1.8)}
-.workshop-diagram-node[data-selected=true]>.uml-edge-handle[data-side=bottom] {top:calc(100% + var(--uml-handle-size)*1.8)}
-.workshop-diagram-node[data-selected=true]>.uml-edge-handle[data-side=left] {left:calc(var(--uml-handle-size)*-1.8)}
-.workshop-diagram-node[data-selected=true]>.uml-edge-handle[data-side=right] {left:calc(100% + var(--uml-handle-size)*1.8)}
+.uml-edge-handle::before,
+.workshop-diagram-node > .workshop-resize-handle::before {
+    width: 10px;
+    height: 10px;
+    border: 1px solid var(--primary);
+    background: color-mix(in oklab, var(--primary) 36%, white);
+    pointer-events: none;
+    content: "";
+}
+.uml-edge-handle::before { border-radius: 50%; }
+.workshop-diagram-node > .workshop-resize-handle {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border: 0;
+    background: transparent;
+}
+.workshop-diagram-node > .workshop-resize-handle::before {
+    width: 9px;
+    height: 9px;
+    border-radius: 1px;
+}
+.uml-edge-handle:is(:hover, :focus-visible)::before,
+.workshop-diagram-node > .workshop-resize-handle:is(:hover, :focus-visible)::before {
+    background: var(--primary);
+}
 .uml-node-hit {position:absolute;inset:0;z-index:10;pointer-events:none}
 .uml-connecting .uml-node-hit {pointer-events:all;cursor:crosshair}
 .uml-node-hit[data-locked=true] {pointer-events:all;cursor:default}
@@ -78,7 +124,7 @@
 .uml-connector-panel>strong {display:block;margin-bottom:12px}
 .uml-layer-list {overflow:auto;min-height:0;flex:1}.uml-layer-list>div {display:flex;align-items:center;gap:2px;border-radius:6px;margin:4px}.uml-layer-list>div.selected {background:var(--accent)}
 .uml-layer-name {display:grid;gap:2px;min-width:0;flex:1;text-align:left;padding:8px;cursor:pointer}.uml-layer-name span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}.uml-layer-name small {font-size:10px;color:var(--muted-foreground)}
-@media(pointer:coarse) {.uml-edge-handle {opacity:.8;pointer-events:all;min-width:18px;min-height:18px}}
+@media(pointer:coarse) {.uml-edge-handle {opacity:.8;pointer-events:all}}
 
 .uml-editor {
     display: flex;
@@ -145,8 +191,6 @@
 .uml-connection-tools [data-workshop-select] { min-width: 0; max-width: 152px; margin-inline-start: 4px; font-size: 12px; }
 .uml-editor-body { display: flex; flex: 1; min-width: 0; min-height: 0; }
 .uml-editor-body > .workshop-ideation { flex: 1; width: auto; min-width: 0; }
-.uml-editor-body > .workshop-ideation:focus { outline: none; }
-.uml-editor-body > .workshop-ideation:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .uml-editor-body .workshop-ideas-limit-notice { top: 12px; }
 
 .uml-editor-rail,

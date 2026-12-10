@@ -1,6 +1,7 @@
 import {type ShapeKind, shapeKinds} from "./shape-catalog.ts"
 import {isShapeFont, type ShapeFont} from "./shape-fonts.ts"
 import {umlSymbolKinds, type UmlSymbol} from "./uml-catalog.ts"
+import {validUmlThemeColors, type UmlThemeColors} from "./uml-colors.ts"
 import {validUmlConnection, validUmlDetails, type UmlConnection, type UmlDetails} from "./uml-connection-types.ts"
 
 export {shapeFonts} from "./shape-fonts.ts"
@@ -62,6 +63,7 @@ export type CanvasItem = {
     appearance: "fill" | "outlined"
     fillColor: string
     outlineColor: string
+    themeColors?: UmlThemeColors
     cornerRadius: number
     outlineWidth: number
     outlineStyle: "solid" | "dashed" | "dotted" | "double" | "none"
@@ -115,6 +117,7 @@ export function decodeShapes(text: string): CanvasItem[] {
             && (item.textColor === "auto" || color.test(item.textColor))
             && [item.textRuns, item.noteHeaderRuns, item.noteBodyRuns].every((runs) => runs === undefined || validRuns(runs))
             && validNoteTextStyle(item.noteHeaderStyle) && validNoteTextStyle(item.noteBodyStyle)
+            && (item.themeColors === undefined || validUmlThemeColors(item.themeColors))
             && color.test(item.fillColor) && color.test(item.outlineColor))) return []
         return data.items
     } catch {

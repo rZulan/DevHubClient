@@ -18,10 +18,11 @@ function harness(canEdit=true,items=[shape('a',0,0),shape('b',450,300)],viewStor
  let cursor=0,dirty=false,diagram={id:'diagram',name:'Model',type:'class',items,updatedAt:new Date().toISOString()}
  const root={clientWidth:1200,clientHeight:800,focus(){},getBoundingClientRect:()=>({left:220,top:80}),setPointerCapture(){},hasPointerCapture:()=>true,releasePointerCapture(){}}
  const react={useState(initial){const i=cursor++;if(!(i in hooks))hooks[i]=typeof initial==='function'?initial():initial;return[hooks[i],next=>{const value=typeof next==='function'?next(hooks[i]):next;if(!Object.is(value,hooks[i])){hooks[i]=value;dirty=true}}]},useRef(initial){return hooks[cursor++]??={current:initial}},useMemo(fn){return fn()},useEffect(fn,deps){const i=cursor++,old=hooks[i];if(!old||deps.some((d,j)=>!Object.is(d,old[j]))){hooks[i]=deps;effects.push(fn)}}};react.useLayoutEffect=react.useEffect
- const pure=new Set(['canvas-view','canvas-view-storage','shape-catalog','shape-clipboard','uml-catalog','uml-connections','uml-connection-drop','uml-connection-types','resize-selection','rotate-selection','snap-shape','shape-groups'])
+ const pure=new Set(['canvas-view','canvas-view-storage','shape-catalog','shape-clipboard','uml-catalog','uml-colors','uml-connections','uml-connection-drop','uml-connection-types','resize-selection','rotate-selection','snap-shape','shape-groups'])
  vm.runInNewContext(source,{exports,Element:class{},HTMLElement:class{},window:{addEventListener:(name,fn)=>listeners.set(name,[...(listeners.get(name)??[]),fn]),removeEventListener(){},confirm:()=>true},ResizeObserver:class{constructor(fn){this.fn=fn}observe(){this.fn()}disconnect(){}},require:name=>{
    if(name==='react')return react
    if(name==='react-router-dom')return {useOutletContext:()=>({project:{id:'project',name:'Project'}})}
+   if(name==='@/components/theme-provider')return {useResolvedTheme:()=>'light'}
    if(name.endsWith('/use-compact-workshop'))return {useCompactWorkshopContent:()=>false}
    if(name.endsWith('/use-canvas-touch'))return {useCanvasTouch:()=>({})}
    if(name.endsWith('/create-client-id'))return require('../src/lib/create-client-id.ts')

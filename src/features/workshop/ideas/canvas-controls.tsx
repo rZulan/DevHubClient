@@ -17,11 +17,11 @@ type CanvasToolbarProps = {
 export function CanvasToolbar({children, nameInput, tool, onBack, onSelectTool, onHandTool}: CanvasToolbarProps) {
     return <div className="uml-editor-toolbar" role="group" aria-label="Canvas tools">
         <div className="uml-toolbar-group">
-            <Button type="button" size="icon-sm" variant="ghost" aria-label="Back to UML diagrams" title="Back to UML diagrams" onClick={onBack}><ArrowLeft/></Button>
+            <Button type="button" size="icon-sm" variant="ghost" aria-label="Back to UML diagrams" data-tooltip="Back to UML diagrams" onClick={onBack}><ArrowLeft/></Button>
             {nameInput}
-            <Button aria-label="Select tool" title="Select tool" aria-pressed={tool === "select"}
+            <Button aria-label="Select tool" data-tooltip="Select tool" aria-pressed={tool === "select"}
                     onClick={onSelectTool} size="icon-sm" type="button" variant="ghost"><MousePointer2/></Button>
-            <Button aria-label="Hand tool" title="Hand tool" aria-pressed={tool === "hand"} onClick={onHandTool} size="icon-sm"
+            <Button aria-label="Hand tool" data-tooltip="Hand tool" aria-pressed={tool === "hand"} onClick={onHandTool} size="icon-sm"
                     type="button" variant="ghost"><Hand/></Button>
         </div>
         {children}
@@ -36,12 +36,12 @@ export function ZoomControls({zoom, onZoom, onFit}: {
     return <div className="workshop-zoom-control" onPointerDown={(event) => event.stopPropagation()}>
         <Button aria-label="Zoom out" onClick={() => onZoom(zoom / 1.2)} size="icon-sm" type="button"
                 variant="ghost"><Minus/></Button>
-        <Button aria-label="Reset zoom to 100%" title="Reset to 100%" onClick={() => onZoom(1)} size="sm" type="button"
+        <Button className="workshop-zoom-value" aria-label="Reset zoom to 100%" data-tooltip="Reset to 100%" onClick={() => onZoom(1)} size="sm" type="button"
                 variant="ghost">{Number((zoom * 100).toPrecision(3))}%</Button>
         <Button aria-label="Zoom in" onClick={() => onZoom(zoom * 1.2)} size="icon-sm" type="button"
                 variant="ghost"><Plus/></Button>
         <span/>
-        <Button aria-label="Center and fit all shapes" title="Center and fit all shapes" onClick={onFit} size="icon-sm"
+        <Button aria-label="Center and fit all shapes" data-tooltip="Center and fit all shapes" onClick={onFit} size="icon-sm"
                 type="button" variant="ghost"><Focus/></Button>
     </div>
 }

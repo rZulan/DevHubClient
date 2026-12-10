@@ -16,6 +16,20 @@ test('standalone SVG exports actual sized UML shapes, compartment text, relation
  const diagram=fixture();diagram.name='<script>title</script>';diagram.items[0].umlDetails.name='<img src=x onerror=alert(1)>';diagram.items[2].text='owns <children>';diagram.items[2].connection.effect='attach()'
  const svg=umlSvg(diagram);assert.match(svg,/xmlns="http:\/\/www.w3.org\/2000\/svg"/);assert.match(svg,/width="200" height="180"/);assert.match(svg,/0\.\.\*/);assert.match(svg,/attach\(\)/);assert.match(svg,/&lt;img/);assert.equal(svg.includes('<script>'),false);assert.equal(svg.includes('<img'),false);assert.match(svg,/marker-start="url\(#/);assert.match(svg,/- id: UUID/)
 })
+test('SVG exports the current theme’s shape and connection colors', () => {
+    const diagram = fixture()
+    diagram.items[0].themeColors = {light: {outlineColor: '#ffff00'}, dark: {outlineColor: '#ffffff'}}
+    diagram.items[2].themeColors = {light: {outlineColor: '#008000'}, dark: {outlineColor: '#00ff00'}}
+    const light = umlSvg(diagram, 'light'), dark = umlSvg(diagram, 'dark')
+    assert.match(light, /stroke="#ffff00"/)
+    assert.match(light, /stroke="#008000"/)
+    assert.match(light, /fill="#ffffff"/)
+    assert.match(dark, /stroke="#ffffff"/)
+    assert.match(dark, /stroke="#00ff00"/)
+    assert.match(dark, /fill="#151212"/)
+    assert.doesNotMatch(dark, /stroke="#ffff00"/)
+})
+
 test('hidden nodes and their incident edges do not leak into an export or break rendering',()=>{
  const diagram=fixture();diagram.items[1].hidden=true;const svg=umlSvg(diagram);assert.equal(svg.includes('Related'),false);assert.equal(svg.includes('owns'),false);assert.equal(svg.includes('marker-start='),false)
  const empty=umlSvg({...diagram,items:[]});assert.match(empty,/<svg/);assert.equal(empty.includes('NaN'),false)

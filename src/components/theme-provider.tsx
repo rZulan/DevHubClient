@@ -1,4 +1,4 @@
-import {createContext, type ReactNode, useContext, useEffect, useLayoutEffect, useState,} from "react"
+import {createContext, type ReactNode, useContext, useEffect, useLayoutEffect, useState, useSyncExternalStore,} from "react"
 import {flushSync} from "react-dom"
 
 export type Theme = "light" | "dark" | "system"
@@ -15,11 +15,12 @@ declare global {
 }
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined)
+const systemDarkModeQuery = "(prefers-color-scheme: dark)"
 
 function resolveTheme(theme: Theme) {
     return (
         theme === "system"
-            ? window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? window.matchMedia(systemDarkModeQuery).matches
                 ? "dark"
                 : "light"
             : theme
@@ -63,7 +64,7 @@ export function ThemeProvider({children}: { children: ReactNode }) {
     }, [])
 
     useEffect(() => {
-        const systemTheme = window.matchMedia("(prefers-color-scheme: dark)")
+        const systemTheme = window.matchMedia(systemDarkModeQuery)
         const handleSystemThemeChange = () => applyTheme("system")
 
         if (theme === "system") {
@@ -113,4 +114,16 @@ export function useTheme() {
     }
 
     return context
+}
+
+function subscribeToSystemTheme(onChange: () => void) {
+    const query = window.matchMedia(systemDarkModeQuery)
+    query.addEventListener("change", onChange)
+    return () => query.removeEventListener("change", onChange)
+}
+
+export function useResolvedTheme(): "light" | "dark" {
+    const {theme} = useTheme()
+    const prefersDark = useSyncExternalStore(subscribeToSystemTheme, () => window.matchMedia(systemDarkModeQuery).matches, () => false)
+    return theme === "system" ? (prefersDark ? "dark" : "light") : theme
 }

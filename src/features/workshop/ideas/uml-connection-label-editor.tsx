@@ -40,7 +40,7 @@ export function UmlConnectionLabelEditor({item, items, zoom, onCommit, onCancel}
     }} onPointerDown={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}
         onWheel={event => event.stopPropagation()}>
         <textarea ref={input} aria-label="Connection label" value={text} rows={1} maxLength={100000}
-            placeholder="Label" title="Enter to save · Shift+Enter for a new line · Escape to cancel"
+            placeholder="Label" data-tooltip="Enter to save · Shift+Enter for a new line · Escape to cancel"
             style={{fontSize: 14 / zoom, lineHeight: `${20 / zoom}px`, padding: `${8 / zoom}px`, borderWidth: 1 / zoom, borderRadius: 6 / zoom}}
             onChange={event => setText(event.target.value)} onBlur={() => finish(false, false)}
             onKeyDown={event => {

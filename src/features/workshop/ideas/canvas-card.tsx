@@ -1,7 +1,7 @@
 import {UmlElementContent, UmlStateText} from "./uml-element-content"
 import {ShapeGeometry} from "./shape-geometry"
 import {shapeLabel} from "../shape-catalog"
-import {Bold, Italic, Strikethrough, Underline,} from "lucide-react"
+import {Bold, Italic, RotateCcw, Strikethrough, Underline} from "lucide-react"
 import {
     type CSSProperties,
     type ReactNode,
@@ -31,6 +31,7 @@ import {
     type TextPart
 } from "./rich-text"
 import {shapeTextColor} from "./shape-presentation"
+import {withUmlThemeColors, type UmlColorMode} from "../uml-colors"
 
 type CanvasCardProps = {
     children?: ReactNode
@@ -38,6 +39,7 @@ type CanvasCardProps = {
     showResizeHandles?: boolean
     canDrag: boolean
     item: CanvasItem
+    umlTheme?: UmlColorMode
     onChange: (next: CanvasItem) => void
     onRotateChange?: (next: CanvasItem) => void
     onDragChange: (next: CanvasItem, direction: ResizeDirection | undefined, bypass: boolean) => void
@@ -60,6 +62,7 @@ export function CanvasCard({
                                showResizeHandles = true,
                                canDrag,
                                item,
+                               umlTheme,
                                onChange,
                                onRotateChange,
                                onDragChange,
@@ -87,7 +90,6 @@ export function CanvasCard({
         pointerAngle: number;
         rotation: number;
     } | null>(null)
-    const rotationGuideHide = useRef<number | undefined>(undefined)
     const editRef = useRef<HTMLElement | null>(null)
     const editingInitialRuns = useRef(runsFor(item, "text"))
     const savedSelection = useRef<TextSelection | undefined>(undefined)
@@ -227,11 +229,11 @@ export function CanvasCard({
     }
 
     function moveRotate(event: PointerEvent<Element>) {
-        updateRotationGuide(event)
         const start = rotateStart.current
         if (!start || start.pointerId !== event.pointerId) return
         event.preventDefault()
         event.stopPropagation()
+        updateRotationGuide(event)
         const angle = Math.atan2(event.clientY - start.centerY, event.clientX - start.centerX) * 180 / Math.PI
         const unsnapped = normalizeRotation(start.rotation + angle - start.pointerAngle)
         const rotation = event.shiftKey ? Math.round(unsnapped / 15) * 15 : Math.round(unsnapped);
@@ -245,14 +247,12 @@ export function CanvasCard({
         event.stopPropagation()
         rotateStart.current = null
         setRotating(false)
+        setRotationGuideAngle(undefined)
         onDragEnd()
         if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
-        if (document.elementFromPoint(event.clientX, event.clientY)?.closest(".workshop-rotation-hit-ring")) updateRotationGuide(event)
-        else scheduleRotationGuideHide()
     }
 
     function updateRotationGuide(event: PointerEvent<Element>, shape = event.currentTarget.closest<HTMLElement>(".workshop-diagram-node")) {
-        window.clearTimeout(rotationGuideHide.current)
         if (!shape) return
         const bounds = shape.getBoundingClientRect()
         const screenAngle = Math.atan2(event.clientY - (bounds.top + bounds.height / 2), event.clientX - (bounds.left + bounds.width / 2)) * 180 / Math.PI
@@ -267,12 +267,6 @@ export function CanvasCard({
             while (continuousAngle - previous < -180) continuousAngle += 360
             return continuousAngle
         })
-    }
-
-    function scheduleRotationGuideHide() {
-        if (rotateStart.current) return
-        window.clearTimeout(rotationGuideHide.current)
-        rotationGuideHide.current = window.setTimeout(() => setRotationGuideAngle(undefined), 100)
     }
 
     const dragHandlers = {
@@ -379,7 +373,9 @@ export function CanvasCard({
     const textAlignment = item.verticalAlign === "top" ? "flex-start" : item.verticalAlign === "bottom" ? "flex-end" : "center"
     const textInset = Math.max(8, item.outlineStyle === "none" ? 0 : item.outlineWidth + 4)
 
+    const displayItem = umlTheme ? withUmlThemeColors(item, umlTheme) : item
     const style = {
+        "--canvas-ui-scale": screenScale,
         left: item.x,
         top: item.y,
         width: item.width,
@@ -391,7 +387,7 @@ export function CanvasCard({
         zIndex: layer,
         transform: `rotate(${item.rotation}deg) scaleX(${item.flipHorizontal ? -1 : 1}) scaleY(${item.flipVertical ? -1 : 1})`,
         transformOrigin: "center",
-    }
+    } as CSSProperties
 
     return (
         <section aria-label={selectionBox ? "Selection bounds" : shapeLabel(item.kind,item.umlSymbol)}
@@ -428,12 +424,12 @@ export function CanvasCard({
                             event.stopPropagation();
                             formatSelection(format)
                         }}
-                        title={`${label} selected text`}
+                        data-tooltip={`${label} selected text`}
                         type="button"
                     ><Icon/></button>)}
                 </div>}
             {children}
-            {!selectionBox && item.umlSymbol ? <ShapeGeometry item={item}/> : selectionBox || ["rectangle", "note", "entity", "text"].includes(item.kind) ?
+            {!selectionBox && item.umlSymbol ? <ShapeGeometry item={displayItem}/> : selectionBox || ["rectangle", "note", "entity", "text"].includes(item.kind) ?
                 <span aria-hidden="true" className="workshop-shape-outline" style={{
                     borderColor: item.outlineColor,
                     borderWidth: item.outlineWidth,
@@ -444,20 +440,20 @@ export function CanvasCard({
                     {remoteSelectors.map(username => <span key={username}>{username}</span>)}
                 </div>}
             {!selectionBox && item.kind === "note" && <div className="workshop-note-content">
-                <strong data-note-part="header" style={noteTextCss(item.noteHeaderStyle, item.fillColor)}
+                <strong data-note-part="header" style={noteTextCss(item.noteHeaderStyle, displayItem.fillColor)}
                         onDoubleClick={(event) => beginEditing("noteHeader", event)} {...editorProps("noteHeader", 10000)}><RichTextContent
                     runs={editingPart === "noteHeader" ? editingInitialRuns.current : runsFor(item, "noteHeader")}/></strong>
-                <p data-note-part="body" style={{...noteTextCss(item.noteBodyStyle, item.fillColor), opacity: 1}}
+                <p data-note-part="body" style={{...noteTextCss(item.noteBodyStyle, displayItem.fillColor), opacity: 1}}
                    onDoubleClick={(event) => beginEditing("noteBody", event)} {...editorProps("noteBody", 100000)}>
                     <RichTextContent
                         runs={editingPart === "noteBody" ? editingInitialRuns.current : runsFor(item, "noteBody")}/></p>
             </div>}
-            {!selectionBox && item.umlDetails && !isState && <UmlElementContent item={item}/>}
+            {!selectionBox && item.umlDetails && !isState && <UmlElementContent item={displayItem}/>}
             {!selectionBox && showShapeText &&
                 <div className={`workshop-shape-text${showStateCompartments ? " uml-state-text" : ""}`} style={{
                     textAlign: item.textAlign,
                     justifyContent: showStateCompartments && item.verticalAlign !== "top" ? `safe ${textAlignment}` : textAlignment,
-                    color: item.textColor !== "auto" ? item.textColor : item.appearance === "fill" ? shapeTextColor(item.fillColor) : "var(--foreground)",
+                    color: item.textColor !== "auto" ? item.textColor : item.appearance === "fill" ? shapeTextColor(displayItem.fillColor) : "var(--foreground)",
                     fontFamily: shapeFontStack(item.fontFamily),
                     fontSize: item.fontSize,
                     letterSpacing: item.letterSpacing,
@@ -467,7 +463,7 @@ export function CanvasCard({
                     fontStyle: item.italic ? "italic" : "normal",
                     textDecoration: [item.underline ? "underline" : "", item.strikethrough ? "line-through" : ""].filter(Boolean).join(" ") || "none",
                     padding: showStateCompartments ? `${textInset}px 0` : textInset,
-                }}>{showStateCompartments ? <UmlStateText item={item} inset={textInset}/> :
+                }}>{showStateCompartments ? <UmlStateText item={displayItem} inset={textInset}/> :
                     <span {...editorProps("text", 100000)}><RichTextContent
                         runs={editingPart === "text" ? editingInitialRuns.current : runsFor(item, "text")}/></span>}
                 </div>}
@@ -479,29 +475,16 @@ export function CanvasCard({
                     height: rotationGuideDiameter,
                 } as CSSProperties}>
                     <circle className="workshop-rotation-track" cx="50" cy="50" r="48"/>
-                    <circle className="workshop-rotation-hit-ring" cx="50" cy="50" r="48"
-                            onLostPointerCapture={endRotate}
-                            onPointerCancel={endRotate}
-                            onPointerDown={beginRotate}
-                            onPointerEnter={updateRotationGuide}
-                            onPointerLeave={scheduleRotationGuideHide}
-                            onPointerMove={moveRotate}
-                            onPointerUp={endRotate}/>
                     <line className="workshop-rotation-tracker" x1="44" y1="2" x2="56" y2="2"/>
                 </svg>}
-            {selected && canDrag && !editingPart && showResizeHandles && rotationCorners.map(({corner, label}) => <button
-                aria-label={`Rotate ${selectionBox ? "selection" : shapeLabel(item.kind).toLowerCase()} from ${label}`}
+            {selected && canDrag && !editingPart && showResizeHandles && <button
+                aria-label={`Rotate ${selectionBox ? "selection" : shapeLabel(item.kind, item.umlSymbol).toLowerCase()}`}
                 className="workshop-rotate-corner"
-                data-corner={corner}
-                key={corner}
-                title="Drag to rotate · Hold Shift to snap to 15°"
+                data-tooltip="Drag to rotate · Hold Shift to snap to 15°"
                 type="button"
-                style={{"--canvas-ui-scale": screenScale} as CSSProperties}
                 onLostPointerCapture={endRotate}
                 onPointerCancel={endRotate}
                 onPointerDown={beginRotate}
-                onPointerEnter={updateRotationGuide}
-                onPointerLeave={scheduleRotationGuideHide}
                 onPointerMove={moveRotate}
                 onPointerUp={endRotate}
                 onKeyDown={(event) => {
@@ -510,12 +493,12 @@ export function CanvasCard({
                     event.stopPropagation()
                     const step = event.shiftKey ? 15 : 1;
                     (onRotateChange ?? onChange)({...item, rotation: normalizeRotation(item.rotation + (event.key === "ArrowLeft" ? -step : step))})
-                }}/>) }
+                }}><RotateCcw aria-hidden="true"/></button>}
             {selected && canDrag && !editingPart && showResizeHandles && resizeHandles.map(({direction, label}) => (
                 <button
                     aria-label={`Resize ${selectionBox ? "selection" : shapeLabel(item.kind).toLowerCase()} ${label}`}
                     className="workshop-resize-handle" data-direction={direction} key={direction} type="button"
-                    style={{"--canvas-ui-scale": screenScale} as CSSProperties} {...dragHandlers}
+                    {...dragHandlers}
                     onPointerDown={(event) => beginDrag(event, direction)} onKeyDown={(event) => {
                     const offsets: Record<string, [number, number]> = {
                         ArrowLeft: [-1, 0],
@@ -540,18 +523,9 @@ export function CanvasCard({
 }
 
 const resizeHandles: { direction: ResizeDirection; label: string }[] = [
-    {direction: "n", label: "top"}, {direction: "s", label: "bottom"},
-    {direction: "e", label: "right"}, {direction: "w", label: "left"},
     {direction: "nw", label: "top left"}, {direction: "ne", label: "top right"},
     {direction: "sw", label: "bottom left"}, {direction: "se", label: "bottom right"},
 ]
-
-const rotationCorners = [
-    {corner: "nw", label: "top left"},
-    {corner: "ne", label: "top right"},
-    {corner: "sw", label: "bottom left"},
-    {corner: "se", label: "bottom right"},
-] as const
 
 function restoreTextSelection(root: HTMLElement, start: number, end: number) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)

@@ -77,7 +77,7 @@ export function ShapeSelector({onAdd, onClose, umlType, allowDrag = umlType !== 
         }}>
         <header className="shape-library-header">
             <div><Shapes aria-hidden="true"/><strong id={headingId}>Shapes</strong></div>
-            <button className="shape-library-close" type="button" aria-label="Close shapes" title="Close · Esc" onClick={onClose}><X/></button>
+            <button className="shape-library-close" type="button" aria-label="Close shapes" data-tooltip="Close · Esc" onClick={onClose}><X/></button>
         </header>
         <div className="shape-library-tools">
             <div className="shape-library-search">
@@ -103,7 +103,7 @@ export function ShapeSelector({onAdd, onClose, umlType, allowDrag = umlType !== 
                 {sections.length > 1 && <h3 className="shape-library-section-heading">{name}</h3>}
                 <div className="shape-library-grid">{shapes.map(preset =>
                     <button className="shape-library-card" type="button" key={preset.id} aria-label={"Add " + preset.label.toLowerCase()}
-                        title={`${preset.label} · Click to add${allowDrag ? " or drag to canvas" : ""}`} draggable={allowDrag}
+                        data-tooltip={`${preset.label} · Click to add${allowDrag ? " or drag to canvas" : ""}`} draggable={allowDrag}
                         onDragStart={event => {event.dataTransfer.setData("application/x-zevont-uml-preset", preset.id); event.dataTransfer.effectAllowed = "copy"}}
                         onClick={() => {onAdd(preset); setNotice(preset.kind === "arrow" && isUml ? `${preset.label} connector selected` : `${preset.label} added to canvas`)}}>
                         <PresetPreview preset={preset}/><span className="shape-library-name">{preset.label}</span>

@@ -1,5 +1,5 @@
-import {shapeLabel} from "../shape-catalog"
-import type {CanvasItem} from "../shape-clipboard"
+import {shapeLabel} from "../shape-catalog.ts"
+import type {CanvasItem} from "../shape-clipboard.ts"
 
 export function shapeTextColor(fillColor: string) {
     const channels = [1, 3, 5].map((offset) => {

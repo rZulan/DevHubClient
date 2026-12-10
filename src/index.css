@@ -5254,11 +5254,16 @@
     .workshop-rotate-corner {
         position: absolute;
         z-index: 4;
+        top: calc(-14px * var(--canvas-ui-scale));
+        left: calc(-14px * var(--canvas-ui-scale));
+        display: grid;
+        place-items: center;
         width: 24px;
         height: 24px;
         padding: 0;
         border: 0;
         background: transparent;
+        color: var(--primary);
         cursor: grab;
         touch-action: none;
         transform: translate(-50%, -50%) scale(var(--canvas-ui-scale));
@@ -5268,24 +5273,10 @@
         cursor: grabbing;
     }
 
-    .workshop-rotate-corner[data-corner="nw"] {
-        top: -14px;
-        left: -14px;
-    }
-
-    .workshop-rotate-corner[data-corner="ne"] {
-        top: -14px;
-        left: calc(100% + 14px);
-    }
-
-    .workshop-rotate-corner[data-corner="sw"] {
-        top: calc(100% + 14px);
-        left: -14px;
-    }
-
-    .workshop-rotate-corner[data-corner="se"] {
-        top: calc(100% + 14px);
-        left: calc(100% + 14px);
+    .workshop-rotate-corner > svg {
+        width: 16px;
+        height: 16px;
+        pointer-events: none;
     }
 
     .workshop-rotate-corner:focus-visible {
@@ -5310,18 +5301,6 @@
         stroke-width: calc(1px * var(--canvas-ui-scale));
         stroke-dasharray: calc(4px * var(--canvas-ui-scale)) calc(4px * var(--canvas-ui-scale));
         filter: drop-shadow(0 0 calc(2px * var(--canvas-ui-scale)) color-mix(in oklab, var(--background) 85%, transparent));
-    }
-
-    .workshop-rotation-hit-ring {
-        fill: none;
-        stroke: transparent;
-        stroke-width: calc(18px * var(--canvas-ui-scale));
-        pointer-events: stroke;
-        cursor: grab;
-    }
-
-    .workshop-rotation-hit-ring:active {
-        cursor: grabbing;
     }
 
     .workshop-rotation-tracker {

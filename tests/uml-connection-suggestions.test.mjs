@@ -23,13 +23,13 @@ function popup(failure=''){
 }
 
 test('the picker is a small non-modal popup with six suggestions and no forced keyboard focus',()=>{
- const p=popup(),tree=p.render(),suggestions=all(tree).filter(n=>n.props.className==='uml-suggestion');assert.equal(tree.type,'div');assert.equal(tree.props['aria-modal'],false);assert.equal(suggestions.length,6);assert.equal(suggestions[0].props.title,'State');assert.equal(tree.props.style.left,212);assert.equal(tree.props.style.top,112);assert.equal(p.find(n=>n.type==='input').props.autoFocus,undefined)
+ const p=popup(),tree=p.render(),suggestions=all(tree).filter(n=>n.props.className==='uml-suggestion');assert.equal(tree.type,'div');assert.equal(tree.props['aria-modal'],false);assert.equal(suggestions.length,6);assert.equal(suggestions[0].props['data-tooltip'],'State');assert.equal(tree.props.style.left,212);assert.equal(tree.props.style.top,112);assert.equal(p.find(n=>n.type==='input').props.autoFocus,undefined)
  suggestions[0].props.onClick();assert.equal(p.choices[0],catalog.umlPresets.find(p=>p.category==='State Machine'&&p.changes.umlSymbol==='state').id)
 })
 
 test('search can choose other UML shapes without offering connector glyphs',()=>{
- const p=popup();p.query('Deep history');const match=p.find(n=>n.props.className==='uml-suggestion');assert.equal(match.props.title,'Deep history');match.props.onClick();assert.equal(p.choices.length,1)
- p.query('Merge');assert.equal(p.find(n=>n.props.className==='uml-suggestion').props.title,'Merge','alternate names for the same geometry remain searchable')
+ const p=popup();p.query('Deep history');const match=p.find(n=>n.props.className==='uml-suggestion');assert.equal(match.props['data-tooltip'],'Deep history');match.props.onClick();assert.equal(p.choices.length,1)
+ p.query('Merge');assert.equal(p.find(n=>n.props.className==='uml-suggestion').props['data-tooltip'],'Merge','alternate names for the same geometry remain searchable')
  p.query('Synchronous message');assert.equal(p.find(n=>n.props.className==='uml-suggestion'),undefined)
 })
 

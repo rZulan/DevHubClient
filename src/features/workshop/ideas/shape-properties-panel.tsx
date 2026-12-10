@@ -114,19 +114,19 @@ export function ShapePropertiesPanel({
                         if (Number.isFinite(value)) onUpdate({rotation: normalizeRotation(Math.round(value))})
                     }}/></label>
                     <div className="workshop-transform-options" role="group" aria-label="Rotate shape">
-                        <Button aria-label="Rotate left 90 degrees" title="Rotate left 90°"
+                        <Button aria-label="Rotate left 90 degrees" data-tooltip="Rotate left 90°"
                                 onClick={() => onUpdate({rotation: normalizeRotation(selectedItem.rotation - 90)})}
                                 size="sm" type="button" variant="outline"><RotateCcw/> Left 90°</Button>
-                        <Button aria-label="Rotate right 90 degrees" title="Rotate right 90°"
+                        <Button aria-label="Rotate right 90 degrees" data-tooltip="Rotate right 90°"
                                 onClick={() => onUpdate({rotation: normalizeRotation(selectedItem.rotation + 90)})}
                                 size="sm" type="button" variant="outline"><RotateCw/> Right 90°</Button>
                     </div>
                     <div className="workshop-transform-options" role="group" aria-label="Flip shape">
-                        <Button aria-pressed={selectedItem.flipHorizontal} title="Flip horizontally"
+                        <Button aria-pressed={selectedItem.flipHorizontal} data-tooltip="Flip horizontally"
                                 onClick={() => onUpdate({flipHorizontal: !selectedItem.flipHorizontal})}
                                 size="sm" type="button"
                                 variant={selectedItem.flipHorizontal ? "secondary" : "outline"}><FlipHorizontal2/> Horizontal</Button>
-                        <Button aria-pressed={selectedItem.flipVertical} title="Flip vertically"
+                        <Button aria-pressed={selectedItem.flipVertical} data-tooltip="Flip vertically"
                                 onClick={() => onUpdate({flipVertical: !selectedItem.flipVertical})}
                                 size="sm" type="button"
                                 variant={selectedItem.flipVertical ? "secondary" : "outline"}><FlipVertical2/> Vertical</Button>
@@ -174,10 +174,10 @@ export function ShapePropertiesPanel({
                                 size="sm" type="button" variant="outline">Send to front</Button>
                     </div>
                     <div className="workshop-shape-layer-options">
-                        <Button disabled={selectedItems.length < 2} title="Group selected shapes (Ctrl+G)"
+                        <Button disabled={selectedItems.length < 2} data-tooltip="Group selected shapes (Ctrl+G)"
                                 onClick={onGroup} size="sm" type="button" variant="outline"><Group/> Group</Button>
                         <Button disabled={!selectedItems.some((item) => item.groupId)}
-                                title="Ungroup selected shapes (Ctrl+Shift+G)" onClick={onUngroup} size="sm"
+                                data-tooltip="Ungroup selected shapes (Ctrl+Shift+G)" onClick={onUngroup} size="sm"
                                 type="button" variant="outline"><Ungroup/> Ungroup</Button>
                     </div>
                 </PropertySection>
@@ -285,7 +285,7 @@ function NoteTextStyleProperties({
         <div className="workshop-property-field"><span>Alignment</span>
             <div className="workshop-text-buttons" role="group" aria-label={`${title} alignment`}>
                 {alignments.map(({value, icon: Icon}) => <Button key={value} aria-label={`${title} align ${value}`}
-                                                                 title={`Align ${value}`}
+                                                                 data-tooltip={`Align ${value}`}
                                                                  aria-pressed={style.textAlign === value}
                                                                  onClick={() => update({textAlign: value})}
                                                                  size="icon-sm"
@@ -364,7 +364,7 @@ function TypographyProperties({
             <div className="workshop-property-field"><span>Horizontal</span>
                 <div className="workshop-text-buttons" role="group" aria-label="Horizontal text alignment">
                     {alignments.map(({value, icon: Icon}) => <Button key={value} aria-label={`Align ${value}`}
-                                                                     title={`Align ${value}`}
+                                                                     data-tooltip={`Align ${value}`}
                                                                      aria-pressed={propertyItems.every((candidate) => candidate.textAlign === value)}
                                                                      onClick={() => onUpdate({textAlign: value})}
                                                                      size="icon-sm"
@@ -376,7 +376,7 @@ function TypographyProperties({
                 <div className="workshop-text-buttons" role="group" aria-label="Vertical text alignment">
                     {(["top", "center", "bottom"] as const).map((value) => <Button key={value}
                                                                                    aria-label={`Align ${value === "center" ? "middle" : value}`}
-                                                                                   title={`Align ${value === "center" ? "middle" : value}`}
+                                                                                   data-tooltip={`Align ${value === "center" ? "middle" : value}`}
                                                                                    aria-pressed={propertyItems.every((candidate) => candidate.verticalAlign === value)}
                                                                                    onClick={() => onUpdate({verticalAlign: value})}
                                                                                    size="icon-sm"
@@ -419,7 +419,7 @@ function CharacterColorField({label, value, fallback, onChange}: {
     return <label className="workshop-shape-color"><span>Text color</span><span className="workshop-color-value">
     <span className={mixed ? "workshop-mixed-color" : undefined}><input aria-label={label} type="color" value={color}
                                                                         onChange={(event) => onChange(event.target.value)}/></span>
-    <Button aria-pressed={value === "auto"} title="Automatic text contrast" size="sm"
+    <Button aria-pressed={value === "auto"} data-tooltip="Automatic text contrast" size="sm"
             variant={value === "auto" ? "secondary" : "ghost"} type="button" onClick={(event) => {
         event.preventDefault();
         onChange("auto")

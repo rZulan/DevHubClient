@@ -5,6 +5,7 @@ import {Button} from "@/components/ui/button"
 import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@/components/ui/dropdown-menu"
 import {validUmlLibrary, type UmlDiagram} from "../uml-library"
 import type {CanvasItem} from "../shape-clipboard"
+import type {UmlColorMode} from "../uml-colors"
 import {arrangeUmlItems, autoLayoutUml, type UmlArrangement} from "../uml-layout"
 import {downloadUmlFile} from "./uml-download"
 import {exportManager} from "@/features/exports/export-manager"
@@ -16,8 +17,9 @@ const arrangements: [UmlArrangement,string][] = [
     ["distribute-x","Distribute horizontally"], ["distribute-y","Distribute vertically"],
 ]
 
-export function UmlCanvasActions({diagram, selectedIds, canEdit, onItems}: {
+export function UmlCanvasActions({diagram, theme, selectedIds, canEdit, onItems}: {
     diagram: UmlDiagram
+    theme: UmlColorMode
     selectedIds: string[]
     canEdit: boolean
     onItems: (items: CanvasItem[]) => void
@@ -33,11 +35,11 @@ export function UmlCanvasActions({diagram, selectedIds, canEdit, onItems}: {
             void exportManager.run({key: exportKey, label: "UML · PNG", detail: diagram.name}, async context => {
                 const {umlSvg, exportUmlPng} = await import("./uml-export")
                 context.signal.throwIfAborted()
-                await exportUmlPng(umlSvg(diagram), `${base}.png`, context)
+                await exportUmlPng(umlSvg(diagram, theme), `${base}.png`, context)
             }).catch(() => {})
         } else {
             const {umlSvg} = await import("./uml-export")
-            downloadUmlFile(`${base}.svg`,new Blob([umlSvg(diagram)],{type:"image/svg+xml"}))
+            downloadUmlFile(`${base}.svg`,new Blob([umlSvg(diagram, theme)],{type:"image/svg+xml"}))
         }
     }
 
