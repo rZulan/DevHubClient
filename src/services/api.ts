@@ -31,6 +31,7 @@ import type {
     OrganizationDashboard,
     PersonalDashboard,
     SaveColorSchemeInput,
+    WorkshopConnectionDefaults,
     SaveOrganizationRoleInput,
     SaveProjectInput,
 } from "@/features/workshop/workshop-types"
@@ -238,6 +239,24 @@ export const api = createApi({
                 body: organization,
             }),
             invalidatesTags: ["Organizations"],
+        }),
+        updateOrganizationConnectionDefaults: builder.mutation<void, {
+            organizationId: string
+            changes: Partial<WorkshopConnectionDefaults>
+        }>({
+            query: ({organizationId, changes}) => ({
+                url: `/organizations/${organizationId}/connection-defaults`,
+                method: "PATCH",
+                body: changes,
+            }),
+            async onQueryStarted({organizationId, changes}, {dispatch, queryFulfilled}) {
+                if (!await queryFulfilled.then(() => true, () => false)) return
+                dispatch(api.util.updateQueryData("listOrganizations", undefined, organizations => {
+                    const organization = organizations.find(item => item.id === organizationId)
+                    if (organization?.connectionDefaults) Object.assign(organization.connectionDefaults, changes)
+                }))
+            },
+            invalidatesTags: (_data, error) => error ? [] : ["Organizations"],
         }),
         setOrganizationAvatar: builder.mutation<ApiOrganization, {organizationId: string; avatarUrl: string | null}>({
             query: ({organizationId, avatarUrl}) => ({url: `/organizations/${organizationId}/avatar`, method: "PUT", body: {avatarUrl}}),
@@ -710,6 +729,7 @@ export const {
     useListOrganizationsQuery,
     useCreateOrganizationMutation,
     useUpdateOrganizationMutation,
+    useUpdateOrganizationConnectionDefaultsMutation,
     useSetOrganizationAvatarMutation,
     useCreateOrganizationInviteMutation,
     useListOrganizationInvitesQuery,

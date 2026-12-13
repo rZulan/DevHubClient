@@ -1,6 +1,6 @@
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {type CSSProperties, type FormEvent, useEffect, useMemo, useRef, useState} from "react"
-import {Check, ChevronDown, GripVertical, LockKeyhole, Pencil, Plus, Trash2, Users, X} from "lucide-react"
+import {Check, ChevronDown, GripVertical, Info, LockKeyhole, Pencil, Plus, Trash2, Users, X} from "lucide-react"
 import {Accordion} from "radix-ui"
 import {useOutletContext} from "react-router-dom"
 
@@ -10,6 +10,7 @@ import {Checkbox} from "@/components/ui/checkbox"
 import {Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle,} from "@/components/ui/dialog"
 import {Input} from "@/components/ui/input"
 import {Label} from "@/components/ui/label"
+import {Tooltip} from "@/components/ui/tooltip"
 import {getApiErrorMessage} from "@/features/auth/api-error"
 import {
     canAssignWorkshopRole,
@@ -20,7 +21,7 @@ import type {WorkshopMember, WorkshopPermission, WorkshopRole,} from "@/features
 import {OwnershipTransferDialog} from "@/features/workshop/ownership-transfer-dialog"
 import {useRoleReorder} from "@/features/workshop/use-role-reorder"
 import type {WorkshopOutletContext} from "@/layouts/workshop-layout"
-import {availablePermissions, permissionGroups, permissionDescriptions, permissionLabels, impliedPermissionSources} from "@/features/workshop/workshop-permissions"
+import {availablePermissions, permissionGroups, legacyPermissionGroup, permissionDescriptions, permissionLabels, impliedPermissionSources} from "@/features/workshop/workshop-permissions"
 import {
     api,
     useAssignOrganizationRoleMutation,
@@ -160,8 +161,8 @@ export function WorkshopRolesPage() {
                         title,
                         permissions: role.permissions.filter(permission => permissions.includes(permission)),
                     })).filter(group => group.permissions.length > 0)
-                    const otherPermissions = role.permissions.filter(permission => !availablePermissions.includes(permission))
-                    if (otherPermissions.length) groups.push({title: "Other", permissions: otherPermissions})
+                    if (!role.isOwnerRole && !role.permissions.includes("Administrator") && role.permissions.includes("Edit ideation"))
+                        groups.push(legacyPermissionGroup)
 
                     return (
                         <Accordion.Item asChild key={role.id} value={role.id}>
@@ -211,7 +212,7 @@ export function WorkshopRolesPage() {
                                     </div>
                                 </header>
                                 <Accordion.Content className="workshop-role-card-permissions">
-                                    <h4>Permissions <span>{role.permissions.length}</span></h4>
+                                    <h4>Permissions <span>{groups.reduce((count, group) => count + group.permissions.length, 0)}</span></h4>
                                     {groups.length ? (
                                         <div className="workshop-role-permission-groups">
                                             {groups.map(({title, permissions}) => (
@@ -331,6 +332,9 @@ function RoleDialog({
     }, [open, role])
 
     const administrator = role?.isOwnerRole || permissions.has("Administrator")
+    const groups = !administrator && role?.permissions.includes("Edit ideation")
+        ? [...permissionGroups, legacyPermissionGroup]
+        : permissionGroups
 
     function canGrantPermission(permission: WorkshopPermission) {
         return Boolean(organization && hasWorkshopPermission(organization, currentUserId, permission))
@@ -364,16 +368,12 @@ function RoleDialog({
             if (!nextOpen && !busy) onClose()
         }}>
             {open && (
-                <DialogContent className="workshop-modal workshop-role-modal grid-rows-[minmax(0,1fr)] gap-0 border-0 p-0 shadow-2xl ring-0 sm:max-w-2xl" showCloseButton={false}>
+                <DialogContent className="workshop-modal workshop-role-modal grid-rows-[minmax(0,1fr)] gap-0 border-0 p-0 shadow-2xl ring-0 sm:max-w-2xl"
+                    showCloseButton={false} aria-describedby={undefined}>
                     <form onSubmit={submit}>
                         <header className="workshop-role-editor-header">
                             <DialogHeader className="min-w-0 gap-1.5">
                                 <DialogTitle className="leading-snug">{role ? `Manage ${role.name}` : "Create a custom role"}</DialogTitle>
-                                <DialogDescription>
-                                    {role?.isOwnerRole
-                                        ? "The owner role is protected. Only the current owner can transfer ownership."
-                                        : "Configure permissions and assign this role only to members below you."}
-                                </DialogDescription>
                             </DialogHeader>
                             <DialogClose asChild>
                                 <Button aria-label="Close" className="cursor-pointer" disabled={busy} size="icon-sm" type="button" variant="ghost"><X/></Button>
@@ -391,26 +391,36 @@ function RoleDialog({
                             </div>
                             <fieldset>
                                 <legend>Permissions</legend>
-                                <p className="text-xs leading-relaxed text-muted-foreground">Members can view projects available to their teams. Tool editing permissions do not grant access to other teams’ projects.</p>
-                                {permissionGroups.map(group => (
+                                {groups.map(group => (
                                     <div key={group.title} className="workshop-role-permission-options" role="group" aria-label={group.title}>
                                         <h4>{group.title}</h4>
                                         {group.permissions.map((permission) => {
+                                            const label = permissionLabels[permission] ?? permission
                                             const includedBy = (impliedPermissionSources[permission] ?? []).filter(source => permissions.has(source))
+                                            const description = permissionDescriptions[permission] + (includedBy.length
+                                                ? ` Included through ${includedBy.map(source => permissionLabels[source] ?? source).join(", ")}.`
+                                                : "")
                                             const locked = Boolean(
                                                 role?.isOwnerRole ||
                                                 (administrator && permission !== "Administrator") ||
                                                 !canGrantPermission(permission),
                                             ) || includedBy.length > 0
                                             return (
-                                                <Label className="leading-snug" key={permission}>
-                                                    <Checkbox
-                                                        checked={administrator || permissions.has(permission) || includedBy.length > 0}
-                                                        disabled={locked || busy}
-                                                        onCheckedChange={(checked) => togglePermission(permission, checked === true)}
-                                                    />
-                                                    <span><strong>{permissionLabels[permission] ?? permission}</strong><small>{permissionDescriptions[permission]}{includedBy.length > 0 && ` Included through ${includedBy.map(source => permissionLabels[source] ?? source).join(", ")}.`}</small></span>
-                                                </Label>
+                                                <div className="workshop-role-permission-row" key={permission}>
+                                                    <Label className="leading-snug">
+                                                        <Checkbox
+                                                            checked={administrator || permissions.has(permission) || includedBy.length > 0}
+                                                            disabled={locked || busy}
+                                                            onCheckedChange={(checked) => togglePermission(permission, checked === true)}
+                                                        />
+                                                        <strong>{label}</strong>
+                                                    </Label>
+                                                    <Tooltip label={description} side="right">
+                                                        <button type="button" className="workshop-role-permission-info" aria-label={`About ${label}`}>
+                                                            <Info aria-hidden="true"/>
+                                                        </button>
+                                                    </Tooltip>
+                                                </div>
                                             )
                                         })}
                                     </div>

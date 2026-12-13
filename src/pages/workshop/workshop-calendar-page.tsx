@@ -26,7 +26,7 @@ export function WorkshopCalendarPage() {
 function CalendarContent() {
     const {organization, project, isPersistedOrganization} = useOutletContext<WorkshopOutletContext>(), navigate = useNavigate()
     const userId = useAppSelector(state => state.auth.user?.id) ?? "current", scope = {organizationId: organization.id, projectId: project!.id}
-    const canWrite = hasWorkshopPermission(organization, userId, "Manage tasks")
+    const canWrite = hasWorkshopPermission(organization, userId, "Manage calendar")
     const editor = useToolDocument({...scope, tool: "calendar"}, userId, canWrite, isPersistedOrganization)
     const showTodos = isPersistedOrganization && project!.todoCalendarEnabled !== false
     const todos = useListTodosQuery(scope, {skip: !showTodos, refetchOnMountOrArgChange: true, refetchOnFocus: true, refetchOnReconnect: true})

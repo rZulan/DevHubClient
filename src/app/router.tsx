@@ -218,6 +218,12 @@ export const router = createBrowserRouter([
                                                     Component: (await import("@/pages/workshop/organization/workshop-roles-page")).WorkshopRolesPage,
                                                 }),
                                             },
+                                            {
+                                                path: "connections",
+                                                lazy: async () => ({
+                                                    Component: (await import("@/pages/workshop/settings/connections-settings-page")).ConnectionsSettingsPage,
+                                                }),
+                                            },
                                         ],
                                     },
                                 ],

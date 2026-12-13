@@ -103,15 +103,15 @@ function PlannedPhases({phases, boards = false}: {phases: PhasePlan[]; boards?: 
     </ul>
 }
 
-export function SdlcSetupDialog({projectName, replacing, opener, connectionUnavailable, onClose, onInitialize}: {
-    projectName: string; replacing: boolean; opener: HTMLElement | null
+export function SdlcSetupDialog({projectName, replacing, opener, defaultConnectToTodo, connectionUnavailable, onClose, onInitialize}: {
+    projectName: string; replacing: boolean; opener: HTMLElement | null; defaultConnectToTodo: boolean
     connectionUnavailable?: string
     onClose: () => void; onInitialize: (values: SdlcSetup) => Promise<void>
 }) {
     const [step, setStep] = useState(0)
     const [model, setModel] = useState<SdlcModel | null>(null)
     const [drafts, setDrafts] = useState<Partial<Record<SdlcModel, DeliverableDraft>>>({})
-    const [connectToTodo, setConnectToTodo] = useState(!connectionUnavailable)
+    const [connectToTodo, setConnectToTodo] = useState(defaultConnectToTodo)
     const connectionEnabled = !connectionUnavailable && connectToTodo
     const [confirmed, setConfirmed] = useState(false)
     const [saving, setSaving] = useState(false)

@@ -61,21 +61,21 @@ export const seedOrganizations: WorkshopOrganization[] = [
                 name: "Product Staff",
                 color: "#a78bfa",
                 order: 1,
-                permissions: ["Manage teams", "Manage projects", "Edit ideation", "Manage tasks", "View all projects"],
+                permissions: ["Manage teams", "Manage projects", "Edit ideation", "Manage tasks", "Manage calendar", "View all projects"],
             },
             {
                 id: "lead",
                 name: "Team Leads",
                 color: "#38bdf8",
                 order: 2,
-                permissions: ["Manage projects", "Edit ideation", "Manage tasks"],
+                permissions: ["Manage projects", "Edit ideation", "Manage tasks", "Manage calendar"],
             },
             {
                 id: "member",
                 name: "Makers",
                 color: "#34d399",
                 order: 3,
-                permissions: ["Edit ideation", "Manage tasks"],
+                permissions: ["Edit ideation", "Manage tasks", "Manage calendar"],
             },
         ],
         teams: [
@@ -360,6 +360,7 @@ export function createWorkshopOrganization(
         tasks: [],
         memberCount: organization.memberCount,
         teamCount: organization.teamCount,
+        connectionDefaults: organization.connectionDefaults,
     }
 }
 

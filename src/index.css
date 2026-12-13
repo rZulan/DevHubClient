@@ -3942,11 +3942,54 @@
         cursor: pointer;
     }
 
-    .workshop-role-permission-options label {
+    .workshop-role-permission-row {
+        display: flex;
+        align-items: center;
+        gap: .25rem;
         border-top: 1px solid var(--border);
+        padding-inline-end: .625rem;
     }
 
-    .workshop-role-modal fieldset label:not(:has([data-disabled])):hover {
+    .workshop-role-permission-options .workshop-role-permission-row > label {
+        min-width: 0;
+        padding-inline-end: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .workshop-role-permission-info {
+        display: grid;
+        width: 1.5rem;
+        height: 1.5rem;
+        flex: none;
+        place-items: center;
+        border-radius: .25rem;
+        color: var(--muted-foreground);
+        cursor: help;
+    }
+
+    .workshop-role-permission-info:is(:hover, :focus-visible) {
+        color: var(--foreground);
+    }
+
+    .workshop-role-permission-info:focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 1px;
+    }
+
+    .workshop-role-permission-info svg {
+        width: .875rem;
+        height: .875rem;
+    }
+
+    @media (hover: hover) and (not (any-pointer: coarse)) {
+        .workshop-role-permission-row:not(:hover) .workshop-role-permission-info:not(:focus-visible) {
+            opacity: 0;
+            pointer-events: none;
+        }
+    }
+
+    .workshop-role-permission-row:has(label:hover):not(:has([data-disabled])),
+    .workshop-role-member-picker label:not(:has([data-disabled])):hover {
         background: color-mix(in oklab, var(--muted) 40%, var(--popover));
     }
 
@@ -11017,12 +11060,13 @@
 }
 
 .workshop-settings-link.active {
-    background: var(--accent);
-    box-shadow: inset 2px 0 var(--primary);
+    background: color-mix(in oklab, var(--primary) 16%, transparent);
+    color: var(--foreground);
 }
 
-.workshop-settings-link.active > svg {
-    color: var(--primary);
+.workshop-settings-link:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
 }
 
 .workshop-settings-content {
@@ -11090,6 +11134,66 @@
     margin-top: .2rem;
     color: var(--muted-foreground);
     font-size: 0.8125rem;
+}
+
+.workshop-connection-default {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: .85rem;
+    border-top: 1px solid var(--border);
+    padding-top: .85rem;
+}
+
+.workshop-connection-default strong {
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.workshop-connection-default p {
+    color: var(--muted-foreground);
+    font-size: .8125rem;
+}
+
+.workshop-connection-switch {
+    display: flex;
+    align-items: center;
+    flex: 0 0 2.5rem;
+    height: 1.5rem;
+    padding: .2rem;
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    background: var(--muted);
+    color: var(--muted-foreground);
+    cursor: pointer;
+}
+
+.workshop-connection-switch span {
+    width: .875rem;
+    height: .875rem;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.workshop-connection-switch[aria-checked="true"] {
+    justify-content: flex-end;
+    background-color: var(--primary);
+    color: var(--workshop-gradient-switch-text, var(--primary-foreground));
+}
+
+.workshop-connection-switch:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+}
+
+.workshop-connection-switch:disabled {
+    cursor: default;
+    opacity: .65;
+}
+
+.workshop-connection-switch[aria-disabled="true"] {
+    cursor: wait;
 }
 
 .workshop-settings-card.danger {
@@ -12040,9 +12144,6 @@
         flex: none;
     }
 
-    .workshop-settings-link.active {
-        box-shadow: inset 0 -2px var(--primary);
-    }
 }
 
 @media (max-width: 760px) {

@@ -63,6 +63,7 @@ function SdlcWorkspace({project, userId}: {project: NonNullable<WorkshopOutletCo
                     : "A member with Manage roadmap permission can initialize the project’s roadmap."}
                 action={canWrite && <Button type="button" disabled={!editor.canEdit} onClick={openSetup}><Stars/>Initialize roadmap</Button>}/>}
         {setup && <SdlcSetupDialog projectName={project.name} replacing={setup.expected !== null} opener={setup.opener} connectionUnavailable={connectionUnavailable}
+            defaultConnectToTodo={organization.connectionDefaults?.sdlcTodoEnabled ?? true}
             onClose={() => setSetup(null)} onInitialize={initialize}/>}
     </>
 }

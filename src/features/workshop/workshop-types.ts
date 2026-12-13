@@ -9,14 +9,17 @@ export type WorkshopPermission =
     | "View all projects"
     | "Manage projects"
     | "Manage connections"
+    | "Manage connection defaults"
     | "Manage tasks"
+    | "Manage calendar"
     | "Edit ideation"
     | "Edit ERD"
-    | "Edit state machines"
     | "Edit UML diagrams"
     | "Manage notes"
     | "Manage wiki"
     | "Manage bug reports"
+    | "Report issues"
+    | "Manage issue portal"
     | "Manage roadmap"
     | "Manage dashboard"
     | "Manage invites"
@@ -106,6 +109,11 @@ export type WorkshopTask = {
     label: string
 }
 
+export type WorkshopConnectionDefaults = {
+    todoCalendarEnabled: boolean
+    sdlcTodoEnabled: boolean
+}
+
 export type WorkshopOrganization = {
     id: string
     ownerUserId: string
@@ -120,6 +128,7 @@ export type WorkshopOrganization = {
     tasks: WorkshopTask[]
     memberCount?: number
     teamCount?: number
+    connectionDefaults?: WorkshopConnectionDefaults
 }
 
 export type ApiOrganization = {
@@ -132,6 +141,7 @@ export type ApiOrganization = {
     updatedAtUtc?: string | null
     memberCount: number
     teamCount: number
+    connectionDefaults?: WorkshopConnectionDefaults
 }
 
 export type ApiOrganizationInvite = {
