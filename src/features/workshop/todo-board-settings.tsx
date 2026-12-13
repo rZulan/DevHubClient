@@ -6,9 +6,10 @@ import {Dialog, DialogContent, DialogHeader, DialogTitle} from "@/components/ui/
 import {Input} from "@/components/ui/input"
 import {type Todo, type TodoColumn, useConfigureTodoColumnsMutation} from "./todo-api"
 
-export function TodoBoardSettings({todo, organizationId, onClose}: {
+export function TodoBoardSettings({todo, organizationId, movesPending, onClose}: {
     todo: Todo;
     organizationId: string;
+    movesPending: boolean;
     onClose: () => void
 }) {
     const [columns, setColumns] = useState<TodoColumn[]>(() => todo.columns.map(column => ({...column})))
@@ -34,7 +35,7 @@ export function TodoBoardSettings({todo, organizationId, onClose}: {
 
     async function submit(event: FormEvent) {
         event.preventDefault()
-        if (isLoading) return
+        if (isLoading || movesPending) return
         setError("")
         try {
             await save({
@@ -96,7 +97,7 @@ export function TodoBoardSettings({todo, organizationId, onClose}: {
                                                                          disabled={isLoading}
                                                                          onClick={onClose}>Cancel</Button><Button
                     type="submit"
-                    disabled={isLoading || columns.some(column => !column.name.trim())}>{isLoading ? "Saving…" : "Save columns"}</Button>
+                    disabled={isLoading || movesPending || columns.some(column => !column.name.trim())}>{isLoading ? "Saving…" : "Save columns"}</Button>
                 </div>
             </form>
         </DialogContent>

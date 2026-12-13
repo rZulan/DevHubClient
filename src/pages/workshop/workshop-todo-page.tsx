@@ -28,6 +28,7 @@ import {Textarea} from "@/components/ui/textarea"
 import {WorkshopAssignees} from "@/features/workshop/workshop-assignees"
 import {TodoBoardSettings} from "@/features/workshop/todo-board-settings"
 import {useTodoBoardDrag} from "@/features/workshop/use-todo-board-drag"
+import {useTodoBoardMoves} from "@/features/workshop/use-todo-board-moves"
 import {getTodoBoardProgress, TodoBoardProgress, TodoBoardProgressSummary} from "@/features/workshop/todo-board-progress"
 import {TodoTaskCard} from "@/features/workshop/todo-task-card"
 import {TodoTaskEditDialog, TodoTaskDeleteDialog} from "@/features/workshop/todo-task-dialogs"
@@ -49,7 +50,6 @@ import {
     useCreateTodoMutation,
     useCreateTodoTaskMutation,
     useGetTodoQuery,
-    useMoveTodoTaskMutation,
     useTodoPagesInfiniteQuery
 } from "@/features/workshop/todo-api"
 import type {WorkshopOutletContext} from "@/layouts/workshop-layout"
@@ -175,7 +175,8 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
     }, {skip: !!selectedId || columnCount === null})
     const detail = useGetTodoQuery({...scope, todoId: selectedId ?? ""}, {skip: !selectedId})
     const todos = [...new Map(list.currentData?.pages.flatMap(page => page.items).map(todo => [todo.id, todo])).values()]
-    const selected = detail.currentData
+    const [error, setError] = useState("")
+    const {displayedBoard: selected, movesPending, queueMove, waitForMoves} = useTodoBoardMoves(scope, detail.currentData, setError)
     const linkedTask = params.get("task")
     const linkedColumn = params.get("column")
     const linkedTaskExists = selected?.tasks.some(task => task.id === linkedTask) ?? false
@@ -200,7 +201,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
     }, [selectedTasks])
     const {isFetching, isError, refetch} = selectedId ? detail : list
     const boardProgress = useMemo(() =>
-        selectedTasks && !isError ? getTodoBoardProgress(selectedTasks, columns) : null, [selectedTasks, columns, isError])
+        selectedTasks ? getTodoBoardProgress(selectedTasks, columns) : null, [selectedTasks, columns])
     const initialLoading = selectedId ? workshopQueryPending(detail) : columnCount !== null && workshopQueryPending(list)
     const loadMoreRef = useRef<HTMLDivElement>(null)
     const {fetchNextPage, hasNextPage, isFetchingNextPage} = list
@@ -219,7 +220,6 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
     }, [selectedId, hasNextPage, isFetching, isError, fetchNextPage, todos.length])
     const [createTodo, {isLoading: creatingTodo}] = useCreateTodoMutation()
     const [createTask, {isLoading: creatingTask}] = useCreateTodoTaskMutation()
-    const [moveTask, {isLoading: movingTask, originalArgs: movingTaskArgs}] = useMoveTodoTaskMutation()
     const [assignTask, {isLoading: assigningTask}] = useAssignTodoTaskMutation()
     const [updateTask, {isLoading: updatingTask}] = useUpdateTodoTaskMutation()
     const [deleteTask, {isLoading: deletingTask}] = useDeleteTodoTaskMutation()
@@ -233,17 +233,15 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
     const [customizing, setCustomizing] = useState(false)
     const [draftAssignees, setDraftAssignees] = useState<string[]>([])
     const [addingTo, setAddingTo] = useState<string | null>(null)
-    const [error, setError] = useState("")
     const saving = useRef(false)
     const canManage = hasWorkshopPermission(organization, userId ?? "current", "Manage tasks")
-    const editingBusy = creatingTodo || creatingTask || assigningTask || updatingTask || deletingTask || updatingDates
-    const busy = editingBusy || movingTask
-    const movingTaskId = movingTask ? movingTaskArgs?.taskId : undefined
+    const busy = creatingTodo || creatingTask || assigningTask || updatingTask || deletingTask || updatingDates
+    const boardWriteBusy = busy || movesPending
 
     const taskActions = useRef<TodoBoardTaskActions | null>(null)
     useLayoutEffect(() => {
         // Keep handlers stable for unchanged cards while applying the current board revision and save lock.
-        if (!selected || !canManage || busy || isFetching) {
+        if (!selected || !canManage || busy) {
             taskActions.current = null
             return
         }
@@ -252,21 +250,21 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
             edit: task => setEditing({task, boardRevision: selected.boardRevision}),
             remove: task => setDeleting({task, boardRevision: selected.boardRevision}),
             duplicate: task => void duplicateTask(task),
-            move: (task, status) => void moveBoardTask(task.id, status),
+            move: (task, status) => {if (!saving.current) queueMove(task.id, status)},
             moveWithinColumn: (task, direction) => {
                 const column = tasksByColumn.get(task.status)
                 const index = column?.findIndex(candidate => candidate.id === task.id) ?? -1
                 const position = index + direction
                 if (column && index >= 0 && position >= 0 && position < column.length) {
-                    void moveBoardTask(task.id, task.status, position)
+                    if (!saving.current) queueMove(task.id, task.status, position)
                 }
             },
             assign: (task, id, remove) => void changeAssignee(task.id, id, remove),
         }
     })
 
-    const boardDrag = useTodoBoardDrag(selected, canManage && !busy && !isFetching, (taskId, todoId, columnId, position, revision) => {
-        if (selected?.id === todoId && canManage && !busy) void moveBoardTask(taskId, columnId, position, revision)
+    const boardDrag = useTodoBoardDrag(selected, canManage && !busy, (taskId, todoId, columnId, position, revision) => {
+        if (selected?.id === todoId && canManage && !saving.current) queueMove(taskId, columnId, position, revision)
     })
 
     function closeCreationDialog() {
@@ -324,7 +322,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
 
     async function submitTask(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
-        if (!selected || !addingTo || !canManage || saving.current) return
+        if (!selected || !addingTo || !canManage || boardWriteBusy || saving.current) return
         const form = new FormData(event.currentTarget)
         const title = String(form.get("title") ?? "").trim()
         const dates = readTodoDates(form), invalid = todoDateError(dates.startDate, dates.targetDate)
@@ -358,6 +356,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
         saving.current = true
         setError("")
         try {
+            if (await waitForMoves(selected.id) === false) return
             await assignTask({...scope, todoId: selected.id, taskId, userId, remove}).unwrap()
         } catch {
             setError("The assignee could not be saved. Please try again.")
@@ -366,43 +365,22 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
         }
     }
 
-    async function moveBoardTask(taskId: string, status: string, position?: number, boardRevision = selected?.boardRevision) {
-        const task = selected?.tasks.find(t => t.id === taskId)
-        if (!selected || !task || !canManage || saving.current) return
-        if (position !== undefined && boardRevision !== selected.boardRevision) {
-            setError("The board changed while you were dragging. Try again.")
-            return
-        }
-        if (task.status === status && (position === undefined || selected.tasks.filter(t => t.status === status).indexOf(task) === position)) return
-        saving.current = true
-        setError("")
-        try {
-            await moveTask({...scope, todoId: selected.id, taskId, status, position, boardRevision: position === undefined ? undefined : boardRevision}).unwrap()
-        } catch (error) {
-            setError(typeof error === "object" && error && "status" in error && error.status === 409
-                ? "The board changed before the move could be saved. Try again."
-                : "The task could not be moved. Please try again.")
-        } finally {
-            saving.current = false
-        }
-    }
-
     async function saveTask(details: TodoTaskDetails) {
-        if (!editing || !canManage || saving.current) throw new Error("Task unavailable")
+        if (!editing || !canManage || boardWriteBusy || saving.current) throw new Error("Task unavailable")
         saving.current = true
         try {await updateTask({...scope, todoId: editing.task.todoId, taskId: editing.task.id, boardRevision: editing.boardRevision, ...details}).unwrap()}
         finally {saving.current = false}
     }
 
     async function saveDates(dates: TodoDates) {
-        if (!dating || !canManage || saving.current) throw new Error("TODO unavailable")
+        if (!dating || !canManage || boardWriteBusy || saving.current) throw new Error("TODO unavailable")
         saving.current = true
         try {await updateDates({...scope, todoId: dating.id, boardRevision: dating.boardRevision, ...dates}).unwrap()}
         finally {saving.current = false}
     }
 
     async function removeTask() {
-        if (!deleting || !canManage || saving.current) throw new Error("Task unavailable")
+        if (!deleting || !canManage || boardWriteBusy || saving.current) throw new Error("Task unavailable")
         saving.current = true
         try {await deleteTask({...scope, todoId: deleting.task.todoId, taskId: deleting.task.id, boardRevision: deleting.boardRevision}).unwrap()}
         finally {saving.current = false}
@@ -411,8 +389,11 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
     async function duplicateTask(task: TodoTask) {
         if (!selected || !canManage || saving.current) return
         saving.current = true; setError("")
-        try {await createTask({...scope, todoId: selected.id, title: `${task.title.slice(0, 145)} copy`, description: task.description, status: task.status,
-            assigneeIds: (task.assigneeIds ?? []).filter(id => members.some(member => member.id === id)), startDate: task.startDate ?? null, targetDate: task.targetDate ?? null}).unwrap()}
+        try {
+            if (await waitForMoves(selected.id) === false) return
+            await createTask({...scope, todoId: selected.id, title: `${task.title.slice(0, 145)} copy`, description: task.description, status: task.status,
+                assigneeIds: (task.assigneeIds ?? []).filter(id => members.some(member => member.id === id)), startDate: task.startDate ?? null, targetDate: task.targetDate ?? null}).unwrap()
+        }
         catch {setError("The task could not be duplicated. Please try again.")}
         finally {saving.current = false}
     }
@@ -434,7 +415,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                             {selected?.targetDate && <TodoTargetDate todo={selected} prefix="Target: "/>}
                         </div>
                         {(boardProgress || selected?.description) && <div className="workshop-todo-heading-meta">
-                            {boardProgress && <TodoBoardProgressSummary progress={boardProgress} busy={busy || isFetching}/>}
+                            {boardProgress && <TodoBoardProgressSummary progress={boardProgress} busy={boardWriteBusy || isFetching}/>}
                             {selected?.description && <p>{selected.description}</p>}
                         </div>}
                     </div>
@@ -450,9 +431,9 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                         } else setCreating(true)
                     }}><Plus/>{selected ? "Add task" : "Create TODO"}</Button></div>}
             </section>
-            {boardProgress && <TodoBoardProgress progress={boardProgress} busy={busy || isFetching}/>}
+            {boardProgress && <TodoBoardProgress progress={boardProgress} busy={boardWriteBusy || isFetching}/>}
             {error && !creating && !addingTo && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}
-            {isError && (selectedId || !todos.length) ?
+            {isError && (selectedId ? !selected : !todos.length) ?
                 <WorkshopEmptyState icon={CheckCircle2} title="Could not load TODOs" description="Please try again to retrieve your saved work." action={<Button onClick={() => void refetch()}>Retry</Button>}/>
                 : initialLoading ? <WorkshopSkeleton layout={selectedId ? "board" : "cards"} label={selectedId ? "Loading task board…" : "Loading TODOs…"}/>
                     : !selectedId && columnCount === null ? null
@@ -463,7 +444,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                             <div className="workshop-board workshop-todo-board"
                                  {...boardDrag}
                                  onDragStart={event => event.preventDefault()}
-                                 aria-busy={busy || isFetching}>
+                                 aria-busy={boardWriteBusy || isFetching}>
                                 {columns.map(({id, name}, columnIndex) => {
                                     const isComplete = columnIndex === columns.length - 1
                                     const Icon = isComplete ? CheckCircle2 : columnIndex === 0 ? Circle : Clock3
@@ -478,7 +459,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                                         <div className="workshop-task-list" role="region" aria-label={`${name} tasks`} tabIndex={0}>
                                             {tasks.map((task, index) =>
                                                 <TodoBoardTaskCard key={task.id} task={task} columns={columns} members={members} userId={userId}
-                                                    canManage={canManage} disabled={editingBusy || task.id === movingTaskId}
+                                                    canManage={canManage} disabled={busy}
                                                     canMoveUp={index > 0} canMoveDown={index < tasks.length - 1}
                                                     actions={taskActions} onError={setError}/>)}
                                             {!tasks.length && <p className="workshop-todo-empty-column">No tasks yet</p>}
@@ -524,25 +505,23 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                 </div>}
 
             {customizing && selected &&
-                <TodoBoardSettings key={selected.id} todo={selected} organizationId={organization.id}
+                <TodoBoardSettings key={selected.id} todo={selected} organizationId={organization.id} movesPending={movesPending}
                                    onClose={() => setCustomizing(false)}/>}
 
-            {editing && <TodoTaskEditDialog key={editing.task.id} task={editing.task} columns={columns} members={members} disabled={!canManage || busy}
+            {editing && <TodoTaskEditDialog key={editing.task.id} task={editing.task} columns={columns} members={members} disabled={!canManage || boardWriteBusy}
                 onClose={() => setEditing(null)} onSave={saveTask}/>}
-            {deleting && <TodoTaskDeleteDialog key={deleting.task.id} task={deleting.task} disabled={!canManage || busy}
+            {deleting && <TodoTaskDeleteDialog key={deleting.task.id} task={deleting.task} disabled={!canManage || boardWriteBusy}
                 onClose={() => setDeleting(null)} onDelete={removeTask}/>}
 
-            {dating && <TodoDatesDialog key={dating.id} todo={dating} disabled={!canManage || busy} onSave={saveDates} onClose={() => setDating(null)}/>}
+            {dating && <TodoDatesDialog key={dating.id} todo={dating} disabled={!canManage || boardWriteBusy} onSave={saveDates} onClose={() => setDating(null)}/>}
             <Dialog open={creating || addingTo !== null} onOpenChange={open => {if (!open) closeCreationDialog()}}>
-                <DialogContent className="workshop-task-edit-dialog workshop-task-create-dialog" showCloseButton={!busy}>
+                <DialogContent className="workshop-task-edit-dialog workshop-task-create-dialog" showCloseButton={!busy}
+                    {...(!creating && {"aria-describedby": undefined})}>
                     <DialogHeader className="task-edit-header">
-                        <span className="task-edit-icon" aria-hidden="true"><ClipboardList/></span>
+                        {creating && <span className="task-edit-icon" aria-hidden="true"><ClipboardList/></span>}
                         <div>
                             <DialogTitle>{creating ? "Create a TODO" : "Add a task"}</DialogTitle>
-                            <DialogDescription>{creating
-                                ? "Give this TODO a name. You can add individual tasks on the next screen."
-                                : <>New task in <strong>{columns.find(column => column.id === addingTo)?.name}</strong>.</>}
-                            </DialogDescription>
+                            {creating && <DialogDescription>Give this TODO a name. You can add individual tasks on the next screen.</DialogDescription>}
                         </div>
                     </DialogHeader>
                     <form className="task-edit-form" onSubmit={creating ? submitTodo : submitTask}>
@@ -572,7 +551,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                         </fieldset>
                         <footer className="task-edit-footer">
                             <Button variant="outline" type="button" disabled={busy} onClick={closeCreationDialog}>Cancel</Button>
-                            <Button type="submit" disabled={busy}>
+                            <Button type="submit" disabled={boardWriteBusy}>
                                 {busy && <LoaderCircle className="animate-spin"/>}
                                 {busy ? "Saving…" : creating ? "Create TODO & open board" : "Add task"}
                             </Button>

@@ -33,6 +33,14 @@ export type Todo = {
     columns: TodoColumn[];
     boardRevision: number
 }
+
+export function placeTodoTask(board: Todo, task: TodoTask, status: string, position: number): Todo {
+    const tasks = board.tasks.filter(item => item.id !== task.id)
+    const followingTask = tasks.filter(item => item.status === status)[position]
+    tasks.splice(followingTask ? tasks.indexOf(followingTask) : tasks.length, 0, {...task, status})
+    return {...board, boardRevision: board.boardRevision + 1, tasks}
+}
+
 type Scope = { organizationId: string; projectId: string }
 export type TodoDates = {startDate: string | null; targetDate: string | null}
 export type TodoTaskDetails = {title: string; description: string; status: string; assigneeIds: string[]} & TodoDates
@@ -76,6 +84,10 @@ export const todoApi = api.enhanceEndpoints({addTagTypes: ["Todos"]}).injectEndp
         }),
         getTodo: builder.query<Todo, Scope & { todoId: string }>({
             query: ({todoId, ...scope}) => `${path(scope)}/${todoId}`,
+            merge(board, incoming) {
+                // A refetch started during a move can return before the latest saved revision.
+                if (incoming.boardRevision >= board.boardRevision) return incoming
+            },
             providesTags: (_data, _error, scope) => [{type: "Todos", id: path(scope)}],
         }),
         listTodos: builder.query<Todo[], Scope>({
@@ -164,29 +176,17 @@ export const todoApi = api.enhanceEndpoints({addTagTypes: ["Todos"]}).injectEndp
                 method: "PATCH",
                 body: {status, position, boardRevision}
             }),
-            async onQueryStarted({todoId, taskId, status, position, boardRevision, ...scope}, {dispatch, queryFulfilled}) {
-                if (position === undefined) return
-                const key = {...scope, todoId}
-                let previousTasks: TodoTask[] | undefined
-                dispatch(todoApi.util.updateQueryData("getTodo", key, board => {
+            async onQueryStarted({todoId, position, boardRevision, ...scope}, {dispatch, queryFulfilled}) {
+                if (position === undefined || boardRevision === undefined) return
+                const {data: task} = await queryFulfilled.catch(() => ({data: undefined}))
+                if (!task) return
+                const {organizationId, projectId} = scope
+                dispatch(todoApi.util.updateQueryData("getTodo", {organizationId, projectId, todoId}, board => {
                     if (board.boardRevision !== boardRevision) return
-                    const originalTasks = current(board).tasks
-                    const task = originalTasks.find(item => item.id === taskId)
-                    if (!task) return
-                    previousTasks = originalTasks
-                    const tasks = originalTasks.filter(item => item.id !== taskId)
-                    const nextTask = tasks.filter(item => item.status === status)[position]
-                    tasks.splice(nextTask ? tasks.indexOf(nextTask) : tasks.length, 0, {...task, status})
-                    board.tasks = tasks
+                    const snapshot = current(board)
+                    const previousIndex = snapshot.tasks.filter(item => item.status === task.status).findIndex(item => item.id === task.id)
+                    if (previousIndex !== position) return placeTodoTask(snapshot, task, task.status, position)
                 }))
-                try {
-                    await queryFulfilled
-                } catch {
-                    const tasks = previousTasks
-                    if (tasks) dispatch(todoApi.util.updateQueryData("getTodo", key, board => {
-                        if (board.boardRevision === boardRevision) board.tasks = tasks
-                    }))
-                }
             },
             invalidatesTags: (_data, _error, scope) => [{type: "Todos", id: path(scope)}],
         }),
