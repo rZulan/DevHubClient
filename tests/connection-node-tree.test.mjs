@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 import ts from 'typescript'
+import {projectToolLabels} from '../src/features/workshop/project-tools.ts'
 
 function load(module, imports = {}) {
     const exports = {}
@@ -15,7 +16,7 @@ function load(module, imports = {}) {
     return exports
 }
 
-const model = load('connections-model', {'@/lib/create-client-id': {}})
+const model = load('connections-model', {'@/lib/create-client-id': {}, '../project-tools': {projectToolLabels}})
 const {buildConnectionNodeTree} = load('connection-node-tree', {'./connections-model': model})
 const node = (kind, label, path, id, parentId) => ({reference: {kind, id, parentId}, label, path})
 

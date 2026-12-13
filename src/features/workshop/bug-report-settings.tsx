@@ -1,5 +1,5 @@
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
-import {useRef, useState, type FormEvent, type Ref} from "react"
+import {useRef, useState, type FormEvent, type Ref, type RefObject} from "react"
 import {Check, Copy, Ellipsis, Link2, LoaderCircle, RefreshCw, Tags} from "lucide-react"
 import {Button} from "@/components/ui/button"
 import {Input} from "@/components/ui/input"
@@ -55,7 +55,7 @@ export function BugPortalSettings({scope}: {scope: BugScope}) {
             <p className="bug-portal-loading" role="status"><LoaderCircle className="animate-spin"/>Loading link…</p>
         ) : !portal.error && link ? (
             <div className="bug-portal-link">
-                <Input value={link} aria-label={showShort ? "Short public bug report URL" : "Public bug report URL"}
+                <Input value={link} aria-label={showShort ? "Short public issue report URL" : "Public issue report URL"}
                     readOnly onFocus={event => event.currentTarget.select()}/>
                 <Button className="bug-portal-copy" variant="outline" disabled={!enabled || mutation.isLoading}
                     onClick={() => void copy()} aria-label={copied ? "Link copied" : `Copy ${showShort ? "short" : "full"} link`}>
@@ -98,21 +98,25 @@ export function BugPortalSettings({scope}: {scope: BugScope}) {
             <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>
         </div>}
         <Dialog open={rotating} onOpenChange={setRotating}>
-            <DialogContent onCloseAutoFocus={event => {event.preventDefault(); optionsButton.current?.focus()}}>
+            <DialogContent onCloseAutoFocus={event => {event.preventDefault(); optionsButton.current?.focus()}} footer={
+                <DialogFooter className="py-3">
+                    <Button variant="outline" onClick={() => setRotating(false)}>Cancel</Button>
+                    <Button disabled={mutation.isLoading} onClick={() => void update(enabled, true)}>Replace link</Button>
+                </DialogFooter>
+            }>
                 <DialogHeader>
                     <DialogTitle>Replace the public link?</DialogTitle>
                     <DialogDescription>The current URLs will stop accepting reports.</DialogDescription>
                 </DialogHeader>
-                <DialogFooter>
-                    <Button variant="outline" onClick={() => setRotating(false)}>Cancel</Button>
-                    <Button disabled={mutation.isLoading} onClick={() => void update(enabled, true)}>Replace link</Button>
-                </DialogFooter>
             </DialogContent>
         </Dialog>
     </section>
 }
 
-export function BugCategoryManager({scope, categories, open, onOpenChange, focusedCategory}: {scope: BugScope; categories: BugCategory[]; open: boolean; onOpenChange: (open: boolean) => void; focusedCategory?: string}) {
+export function BugCategoryManager({scope, categories, open, onOpenChange, focusedCategory, returnFocus}: {
+    scope: BugScope; categories: BugCategory[]; open: boolean; onOpenChange: (open: boolean) => void
+    focusedCategory?: string; returnFocus: RefObject<HTMLButtonElement | null>
+}) {
     const [save, mutation] = useSaveBugCategoryMutation(), [name, setName] = useState(""), [error, setError] = useState("")
     const focusedInput = useRef<HTMLInputElement>(null)
     async function add(event: FormEvent) {
@@ -120,18 +124,31 @@ export function BugCategoryManager({scope, categories, open, onOpenChange, focus
         try {await save({...scope, name: name.trim(), archived: false}).unwrap(); setName("")}
         catch (failure) {setError(bugError(failure))}
     }
-    return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="bug-categories-dialog sm:max-w-lg" onOpenAutoFocus={event => {
-        const input = focusedInput.current
-        if (!input) return
-        event.preventDefault()
-        input.scrollIntoView({block: "nearest"})
-        input.focus({preventScroll: true})
-    }}><DialogHeader><DialogTitle><Tags className="inline-block size-4 mr-2"/>Bug categories</DialogTitle><DialogDescription>Archived categories are hidden from new reports.</DialogDescription></DialogHeader>
-        <form className="bug-category-add" onSubmit={add}><Input aria-label="New category name" placeholder="Category name" maxLength={50} value={name} onChange={event => setName(event.target.value)}/><Button type="submit" disabled={mutation.isLoading || !name.trim() || categories.length >= 100}>Add category</Button></form>
-        {error && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}
-        <div className="bug-category-list">{categories.length ? categories.map(category => <CategoryRow key={`${category.id}:${category.name}:${category.archived}`} scope={scope} category={category} nameRef={category.id === focusedCategory ? focusedInput : undefined}/>) : <p className="bug-field-help">No categories yet.</p>}</div>
-        <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Done</Button></DialogFooter>
-    </DialogContent></Dialog>
+    return <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="bug-categories-dialog sm:max-w-lg" onOpenAutoFocus={event => {
+            const input = focusedInput.current
+            if (!input) return
+            event.preventDefault()
+            input.scrollIntoView({block: "nearest"})
+            input.focus({preventScroll: true})
+        }} onCloseAutoFocus={event => {
+            const trigger = returnFocus.current
+            if (!trigger?.isConnected || trigger.disabled) return
+            event.preventDefault()
+            trigger.focus({preventScroll: true})
+        }} footer={<DialogFooter className="py-3"><Button variant="outline" onClick={() => onOpenChange(false)}>Done</Button></DialogFooter>}>
+            <DialogHeader>
+                <DialogTitle><Tags className="inline-block size-4 mr-2"/>Issue categories</DialogTitle>
+                <DialogDescription>Archived categories are hidden from new reports.</DialogDescription>
+            </DialogHeader>
+            <form className="bug-category-add" onSubmit={add}>
+                <Input ref={focusedCategory ? undefined : focusedInput} aria-label="New category name" placeholder="Category name" maxLength={50} value={name} onChange={event => setName(event.target.value)}/>
+                <Button type="submit" disabled={mutation.isLoading || !name.trim() || categories.length >= 100}>Add category</Button>
+            </form>
+            {error && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}
+            <div className="bug-category-list">{categories.length ? categories.map(category => <CategoryRow key={`${category.id}:${category.name}:${category.archived}`} scope={scope} category={category} nameRef={category.id === focusedCategory ? focusedInput : undefined}/>) : <p className="bug-field-help">No categories yet.</p>}</div>
+        </DialogContent>
+    </Dialog>
 }
 function CategoryRow({scope, category, nameRef}: {scope: BugScope; category: BugCategory; nameRef?: Ref<HTMLInputElement>}) {
     const [name, setName] = useState(category.name), [error, setError] = useState(""), [save, mutation] = useSaveBugCategoryMutation()

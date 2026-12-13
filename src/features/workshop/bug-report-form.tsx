@@ -63,6 +63,6 @@ export function BugReportForm({categories, initialEmail = "", onSubmit, onSucces
             {!!files.length && <ul className="bug-file-list">{files.map((file, index) => <li key={`${file.name}:${index}`}><Paperclip/><span>{file.name}<small>{bugFileSize(file.size)}</small></span><Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove ${file.name}`} onClick={() => setFiles(current => current.filter((_, i) => i !== index))}><X/></Button></li>)}</ul>}
         </fieldset>
         {error && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}
-        <div className="bug-form-footer">{onCancel && <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Keep draft & close</Button>}<Button type="submit" disabled={busy || !values.email.trim() || !values.title.trim() || !values.description.trim()}>{busy ? <LoaderCircle className="animate-spin"/> : <Paperclip/>}{busy ? "Sending report…" : "Submit bug report"}</Button></div>
+        <div className="bug-form-footer">{onCancel && <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Keep draft & close</Button>}<Button type="submit" disabled={busy || !values.email.trim() || !values.title.trim() || !values.description.trim()}>{busy ? <LoaderCircle className="animate-spin"/> : <Paperclip/>}{busy ? "Sending report…" : "Submit issue report"}</Button></div>
     </form>
 }

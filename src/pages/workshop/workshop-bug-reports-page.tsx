@@ -3,7 +3,7 @@ import {workshopQueryPending} from "@/features/workshop/workshop-query-pending"
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {WorkshopNoProject, WorkshopEmptyState} from "@/features/workshop/workshop-empty-state"
 import {WorkshopSelect} from "@/features/workshop/workshop-select"
-import {useEffect, useState} from "react"
+import {useEffect, useRef, useState} from "react"
 import {useOutletContext, useSearchParams} from "react-router-dom"
 import {Bug, Check, Circle, Inbox, Mail, Paperclip, Plus, RefreshCw, Search, Tags, X} from "lucide-react"
 import {useAppDispatch, useAppSelector} from "@/app/hooks"
@@ -30,7 +30,11 @@ export function WorkshopBugReportsPage() {
 function BugReportsInbox() {
     const {organization, project, isPersistedOrganization} = useOutletContext<WorkshopOutletContext>(), user = useAppSelector(state => state.auth.user)
     const dispatch = useAppDispatch()
-    const scope = {organizationId: organization.id, projectId: project!.id}, canManage = hasWorkshopPermission(organization, user?.id ?? "current", "Manage bug reports")
+    const scope = {organizationId: organization.id, projectId: project!.id}
+    const userId = user?.id ?? "current"
+    const canManage = hasWorkshopPermission(organization, userId, "Manage bug reports")
+    const canReport = hasWorkshopPermission(organization, userId, "Report issues")
+    const canManagePortal = hasWorkshopPermission(organization, userId, "Manage issue portal")
     const [status, setStatus] = useState(""), [categoryId, setCategoryId] = useState(""), [search, setSearch] = useState(""), [term, setTerm] = useState(""), [page, setPage] = useState(0)
     const [params, setParams] = useSearchParams()
     const selected = params.get("project") === project!.id ? params.get("report") : null
@@ -39,6 +43,7 @@ function BugReportsInbox() {
     }
     const [categoriesOpen, setCategoriesOpen] = useState(false), [creating, setCreating] = useState(false), [formVersion, setFormVersion] = useState(0), [receipt, setReceipt] = useState("")
     const [focusedCategory, setFocusedCategory] = useState<string>()
+    const categoryButton = useRef<HTMLButtonElement>(null)
     useEffect(() => {const timer = setTimeout(() => {setTerm(search.trim()); setPage(0)}, 300); return () => clearTimeout(timer)}, [search])
     const inbox = useListBugReportsQuery({...scope, status, categoryId, search: term, page}, {pollingInterval: 30000, skipPollingIfUnfocused: true, refetchOnMountOrArgChange: true})
     useProjectToolUpdates({...scope, tool: "bug-reports"}, isPersistedOrganization, () => {
@@ -77,10 +82,10 @@ function BugReportsInbox() {
                 <h2>{projectToolLabels["bug-reports"]}</h2>
                 <p>{project!.name}</p>
             </div>
-            {canManage && <div className="bug-actions">
-                <Button variant="outline" onClick={() => {setFocusedCategory(undefined); setCategoriesOpen(true)}} disabled={!data}>
+            {canReport && <div className="bug-actions">
+                {canManage && <Button ref={categoryButton} variant="outline" onClick={() => {setFocusedCategory(undefined); setCategoriesOpen(true)}} disabled={!data}>
                     <Tags/>Categories
-                </Button>
+                </Button>}
                 <Button onClick={() => {setCreating(value => !value); setReceipt("")}} disabled={!data}
                     aria-expanded={creating} aria-controls="team-bug-report-form">
                     {creating ? <X/> : <Plus/>}{creating ? "Hide draft" : "New report"}
@@ -88,9 +93,9 @@ function BugReportsInbox() {
             </div>}
         </header>
 
-        {canManage && <BugPortalSettings scope={scope}/>}
+        {canManagePortal && <BugPortalSettings scope={scope}/>}
         {receipt && <WorkshopToast variant="success"><Check/>Report {receipt} added.</WorkshopToast>}
-        {canManage && data && <section id="team-bug-report-form" hidden={!creating} className="bug-team-form">
+        {canReport && data && <section id="team-bug-report-form" hidden={!creating} className="bug-team-form">
             <header><h3>New report</h3></header>
             <BugReportForm
                 key={formVersion} categories={categories} initialEmail={user?.email ?? ""}
@@ -113,7 +118,7 @@ function BugReportsInbox() {
         </dl>
 
         <div className={`bug-inbox-layout${selected ? " has-detail" : ""}`}>
-            <section className="bug-report-list" aria-label="Project bug reports">
+            <section className="bug-report-list" aria-label="Project issue reports">
                 <header className="bug-inbox-toolbar">
                     <div className="bug-inbox-title">
                         <h3>Reports {data && <span>{data.total}</span>}</h3>
@@ -122,7 +127,7 @@ function BugReportsInbox() {
                     <div className="bug-filter-bar">
                         <label className="bug-search">
                             <Search aria-hidden="true"/>
-                            <Input aria-label="Search bug reports" maxLength={200} placeholder="Search reports…" value={search} onChange={event => setSearch(event.target.value)}/>
+                            <Input aria-label="Search issue reports" maxLength={200} placeholder="Search reports…" value={search} onChange={event => setSearch(event.target.value)}/>
                         </label>
                         <WorkshopSelect aria-label="Filter by status" value={status} onValueChange={value => {setStatus(value); setPage(0)}}>
                             <option value="">All statuses</option>
@@ -132,7 +137,7 @@ function BugReportsInbox() {
                             <option value="">All categories</option>
                             {categories.map(category => <option key={category.id} value={category.id}>{category.name}{category.archived ? " (archived)" : ""}</option>)}
                         </WorkshopSelect>
-                        <Button variant="outline" size="icon" aria-label="Refresh bug reports" data-tooltip="Refresh reports" disabled={inbox.isFetching} onClick={() => void inbox.refetch()}>
+                        <Button variant="outline" size="icon" aria-label="Refresh issue reports" data-tooltip="Refresh reports" disabled={inbox.isFetching} onClick={() => void inbox.refetch()}>
                             <RefreshCw className={inbox.isFetching ? "animate-spin" : ""}/>
                         </Button>
                     </div>
@@ -151,7 +156,7 @@ function BugReportsInbox() {
                         {hasFilters && <Button size="sm" variant="ghost" onClick={clearFilters}>Clear filters</Button>}
                     </div>
                 ) : data.items.map(report => (
-                    <button type="button" key={report.id} className={`bug-report-row${selected === report.id ? " selected" : ""}`} onClick={() => setSelected(report.id)} aria-label={`Open report: ${report.title}`}>
+                    <button type="button" key={report.id} className={`bug-report-row${selected === report.id ? " selected" : ""}`} onClick={() => setSelected(report.id)}>
                         <div className="bug-report-row-top">
                             <span className="bug-reference">{report.reference}</span>
                             <span className={`bug-priority ${report.priority}`}>{report.priority}</span>
@@ -174,6 +179,7 @@ function BugReportsInbox() {
             </section>
             {selected && <BugReportDetail scope={scope} reportId={selected} categories={categories} canManage={canManage} onClose={() => setSelected(null)}/>}
         </div>
-        {canManage && <BugCategoryManager scope={scope} categories={categories} focusedCategory={focusedCategory} open={categoriesOpen} onOpenChange={setCategoriesOpen}/>}
+        {canManage && <BugCategoryManager scope={scope} categories={categories} focusedCategory={focusedCategory} open={categoriesOpen}
+            onOpenChange={setCategoriesOpen} returnFocus={categoryButton}/>}
     </div>
 }

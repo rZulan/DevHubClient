@@ -7,13 +7,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-[data-slot="dialog-content"]:has(
-    > [data-slot="dialog-footer"][data-layout="panel"],
-    > form > [data-slot="dialog-footer"][data-layout="panel"]
-) {
-    padding-block-end: 0;
-}
-
 :root {
     --background: oklch(0.93 0 0);
     --foreground: oklch(0.145 0 0);

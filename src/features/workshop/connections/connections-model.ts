@@ -1,9 +1,10 @@
 import {createClientId} from "@/lib/create-client-id"
+import {projectToolLabels} from "../project-tools"
 import type {SavedToolDocument} from "../tool-documents-api"
 import type {ConnectionAnchor, ConnectionBindings, ConnectionCapability, ConnectionChoice, ConnectionDefinition, ConnectionDraft, ConnectionField, ConnectionNode, ConnectionNodeRef, ConnectionRule, ConnectionScope} from "./connections-api"
 
 export const toolLabels: Record<string, string> = {
-    todo: "TODOs", erd: "ERD", calendar: "Calendar", "bug-reports": "Bug Reports",
+    todo: "TODOs", erd: "ERD", calendar: "Calendar", "bug-reports": projectToolLabels["bug-reports"],
     sdlc: "SDLC Roadmap", uml: "UML", wiki: "Project Wiki", notes: "Notes",
 }
 
