@@ -1,16 +1,35 @@
 import {useId, useLayoutEffect, useRef, type CSSProperties} from "react"
 
-export function SdlcStarGlyph() {
-    return <>
-        <path className="sdlc-star-flare" d="M-48 0L-6-1.4L0-3L6-1.4L48 0L6 1.4L0 3L-6 1.4ZM0-34L1.4-6L3 0L1.4 6L0 34L-1.4 6L-3 0L-1.4-6Z"/>
-        <path className="sdlc-star-rays" d="M0-28L3-8L13-13L8-3L28 0L8 3L13 13L3 8L0 28L-3 8L-13 13L-8 3L-28 0L-8-3L-13-13L-3-8Z"/>
-        <path className="sdlc-star-light" d="M0-20L3-4L20 0L3 4L0 20L-3 4L-20 0L-3-4Z"/>
-        <circle className="sdlc-star-center" r="3.2"/>
-    </>
+const starShapes = [
+    {horizontal: 11, vertical: 17, angle: -12, center: 2, accents: [[42, 14], [-45, 12]]},
+    {horizontal: 17, vertical: 19, angle: 0, center: 2.5, accents: [[30, 13], [59, 15], [-46, 14]]},
+    {horizontal: 12, vertical: 13, angle: 31, center: 1.8, accents: [[46, 11], [-41, 13]]},
+    {horizontal: 18, vertical: 10, angle: -6, center: 2.1, accents: [[33, 13], [63, 11], [-43, 15]]},
+    {horizontal: 9, vertical: 15, angle: 16, center: 1.7, accents: [[39, 12], [-48, 13]]},
+    {horizontal: 15, vertical: 12, angle: -23, center: 2.2, accents: [[44, 12], [-33, 14], [-63, 11]]},
+] as const
+
+export function SdlcStarGlyph({phaseIndex}: {phaseIndex: number}) {
+    const flareId = useId()
+    const flareFill = `url(#${flareId})`
+    const {horizontal, vertical, angle, center, accents} = starShapes[phaseIndex % starShapes.length]
+    return <g transform={`rotate(${angle})`}>
+        <defs><radialGradient id={flareId}>
+            <stop offset="0" stopColor="var(--sdlc-hot-core)"/>
+            <stop offset=".3" stopColor="var(--sdlc-hot-core)" stopOpacity=".56"/>
+            <stop offset="1" stopColor="var(--sdlc-hot-core)" stopOpacity="0"/>
+        </radialGradient></defs>
+        <circle className="sdlc-star-bloom" r={center * 2.8}/>
+        <ellipse rx={horizontal} ry="1.8" fill={flareFill}/>
+        <ellipse rx="1.8" ry={vertical} fill={flareFill}/>
+        {accents.map(([rotation, radius]) => <ellipse key={rotation} rx={radius} ry="1.3" opacity=".87"
+            transform={`rotate(${rotation})`} fill={flareFill}/>)}
+        <circle className="sdlc-star-center" r={center}/>
+    </g>
 }
 
 type Point = {x: number; y: number}
-const energyFlowSpeed = .0625
+const energyFlowSpeed = .078125
 
 function sampleEnergyRoute(guide: SVGPathElement, optional: boolean) {
     const length = guide.getTotalLength()
@@ -69,9 +88,10 @@ export function SdlcEnergyStream({path, optional = false, completed, upcoming, s
                 const ember = flamePulse(distance / 49 - time * 1.62 + phase * 1.4)
                 const sway = straight ? 0 : Math.sin(distance * .046 - time * 3.8 + phase)
                 const width = widthScale * taper * attenuation
-                const center = straight ? 0 : width * (.57 * sway + .28 * ember)
-                const outer = .16 * widthScale + width * (.28 + 3.7 * plume * (.42 + .58 * ember))
-                const hot = .08 * widthScale + width * (.12 + 1.55 * plume * (.56 + .44 * ember))
+                const center = straight ? 0 : width * (.92 * sway + .42 * ember)
+                // Smaller pulses carry the glow through the gaps between the larger plumes.
+                const outer = .16 * widthScale + width * (.86 + .62 * ember + 3.4 * plume * (.42 + .58 * ember))
+                const hot = .08 * widthScale + width * (.42 + .48 * ember + 1.8 * plume * (.56 + .44 * ember))
                 const bias = .29 * sway * plume
                 const offset = (amount: number) => ({x: x + normalX * amount, y: y + normalY * amount})
                 outerLeft.push(offset(center + outer * (1 + bias)))

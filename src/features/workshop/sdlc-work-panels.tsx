@@ -129,13 +129,17 @@ export function SdlcPhasePlan({phase, work, members, canEdit, canManageDeliverab
     </div>
 }
 
-export function SdlcOverview({title, phases, work, notes, selected, current, completed, isDone, members, archived, onSelect}: {
-    title: string; phases: readonly SdlcPhase[]; work?: SdlcWork; notes: Record<string, string>; selected: number; current: number; completed: boolean
-    isDone: (index: number) => boolean; members: WorkshopMember[]; archived: boolean; onSelect: (index: number) => void
+export function SdlcOverview({phases, work, notes, selected, current, completed, isDone, members, onSelect}: {
+    phases: readonly SdlcPhase[]; work?: SdlcWork; notes: Record<string, string>; selected: number; current: number; completed: boolean
+    isDone: (index: number) => boolean; members: WorkshopMember[]; onSelect: (index: number) => void
 }) {
     const overviewId = useId()
     const blocked = phases.filter((phase, index) => !isDone(index) && work?.[phase.id]?.blocked).length, overdue = phases.filter((phase, index) => sdlcOverdue(work?.[phase.id], isDone(index))).length
-    return <section className="sdlc-overview" aria-label="Roadmap phase overview"><header><div><span>{archived ? "ARCHIVED ROADMAP" : "THE WORK AHEAD"}</span><h2>{title}</h2><p>A clear view of ownership, readiness, and what needs attention.</p></div>{!!(blocked || overdue) && <div className="sdlc-attention-summary">{!!blocked && <span><Flag/>{blocked} blocked</span>}{!!overdue && <span><CalendarDays/>{overdue} overdue</span>}</div>}</header>
+    return <section className="sdlc-overview" aria-label="Roadmap phase overview">
+        {!!(blocked || overdue) && <div className="sdlc-attention-summary">
+            {!!blocked && <span><Flag aria-hidden="true"/>{blocked} blocked</span>}
+            {!!overdue && <span><CalendarDays aria-hidden="true"/>{overdue} overdue</span>}
+        </div>}
         <div className="sdlc-overview-list">{phases.map((phase, index) => {
             const detail = work?.[phase.id], done = isDone(index), state = sdlcPhaseState(phase, detail, done, index === current && !completed), readiness = sdlcReadiness(phase, detail)
             const assignees = sdlcAssignees(detail)

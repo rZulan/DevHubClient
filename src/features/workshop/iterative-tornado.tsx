@@ -57,9 +57,9 @@ export function IterativeTornado({ref, cycles, phases, currentPhase, completed, 
         tabIndex={0} role="region" aria-label="Iterative tornado 3D canvas" aria-describedby={helpId}
         data-layer-count={cycles} data-yaw={camera.yaw} data-pitch={camera.pitch} data-zoom={camera.zoom} {...navigation.handlers}>
         <svg className="tornado-scene" viewBox={`0 0 ${viewport.width} ${viewport.height}`} aria-label={`${cycles} iteration ${cycles === 1 ? "layer" : "layers"} in a 3D tornado`}>
-            <defs><g id={starId}><SdlcStarGlyph/></g>
+            <defs>{phases.map((phase, index) => <g key={phase.id} id={`${starId}-phase-${index}`}><SdlcStarGlyph phaseIndex={index}/></g>)}
                 {scene.layers.map(layer => <radialGradient key={layer.cycle} id={`${starId}-halo-${layer.cycle}`} style={colorStyle(layer.hue)}>
-                    <stop offset="0" stopColor="currentColor" stopOpacity=".65"/><stop offset=".3" stopColor="currentColor" stopOpacity=".24"/><stop offset="1" stopColor="currentColor" stopOpacity="0"/>
+                    <stop offset="0" stopColor="currentColor" stopOpacity=".38"/><stop offset=".3" stopColor="currentColor" stopOpacity=".14"/><stop offset="1" stopColor="currentColor" stopOpacity="0"/>
                 </radialGradient>)}
             </defs>
             <g className="tornado-guides" aria-hidden="true">{rendered.guides.map((path, index) => <path key={index} d={path}/>)}</g>
@@ -83,7 +83,7 @@ export function IterativeTornado({ref, cycles, phases, currentPhase, completed, 
                     onClick={() => choose(item.layer.cycle, phase)} onKeyDown={event => {if (event.key === "Enter" || event.key === " ") {event.preventDefault(); event.stopPropagation(); choose(item.layer.cycle, phase)}}}>
                     <circle className="tornado-hit-target" r={hitRadius}/>
                     {selected && <circle className="tornado-selected-ring" r={starSize + 4}/>}
-                    <g className={`tornado-star-glow ${phase % 2 ? "alternate" : ""}`} transform={`scale(${starSize / 24})`}><circle className="tornado-star-halo" r="42" fill={`url(#${starId}-halo-${item.layer.cycle})`}/><use href={`#${starId}`}/></g>
+                    <g className={`tornado-star-glow ${phase % 2 ? "alternate" : ""}`} transform={`scale(${starSize / 24})`}><circle className="tornado-star-halo" r="29" fill={`url(#${starId}-halo-${item.layer.cycle})`}/><use href={`#${starId}-phase-${phase}`}/></g>
                 </g>
             })}
             {rendered.energySegments.map((segment, index) => <SdlcEnergyStream key={index} path={segment.path} upcoming={segment.upcoming} widthScale={.74} style={colorStyle(rendered.layerHue)}/>)}

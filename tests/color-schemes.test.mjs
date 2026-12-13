@@ -89,9 +89,11 @@ test('gradient layouts and placement are independent for each mode, with a flat 
   assert.equal(aurora['--workshop-gradient-container'], 'none')
   assert.match(horizon['--workshop-gradient-background'], /^linear-gradient\(152deg/)
   assert.equal(horizon['--workshop-gradient-button'], 'none')
+  assert.match(horizon['--workshop-gradient-roadmap-action'], /^linear-gradient\(148deg/)
   assert.equal(corners['--workshop-gradient-background'], 'none')
   assert.match(corners['--workshop-gradient-button'], /^linear-gradient\(73deg/)
   assert.equal(paletteTokens(dark, 'dark')['--workshop-gradient-button'], 'none')
+  assert.equal(paletteTokens(dark, 'dark')['--workshop-gradient-roadmap-action'], 'initial')
 
   const css = buildColorSchemeCss({ ...ocean, id: 'default', dark: { ...dark, gradient } })
   assert.match(css, /:root\[data-workshop-scheme\]\{--workshop-gradient-background:none;/)
@@ -140,6 +142,20 @@ test('gradient color stops keep button labels readable and reject unsupported va
   for (const invalid of [{ ...gradient, layout: 'custom' }, { ...gradient, placement: 'all' },
     { ...gradient, placement: 'sidebars,sidebars' }, { ...gradient, third: '#abcdef\n' }]) {
     assert.equal(buildColorSchemeCss({ ...ocean, dark: { ...dark, gradient: invalid } }), '')
+  }
+})
+
+test('the roadmap gradient darkens or lightens its stops for the active mode', () => {
+  const palette = { ...dark, gradient: { ...gradient, first: '#000000', third: '#ffffff' } }
+  const stops = (mode) => paletteTokens(palette, mode)['--workshop-gradient-roadmap-action'].match(/#[a-f0-9]{6}/g)
+  const darkStops = stops('dark')
+  const lightStops = stops('light')
+  assert.equal(darkStops.length, 3)
+  assert.equal(lightStops.length, darkStops.length)
+  for (const [index, color] of darkStops.entries()) {
+    assert.ok(contrastRatio(color, '#ffffff') >= 7)
+    assert.ok(contrastRatio(lightStops[index], '#0a0a0a') >= 4.5)
+    assert.ok(relativeLuminance(lightStops[index]) > relativeLuminance(color))
   }
 })
 

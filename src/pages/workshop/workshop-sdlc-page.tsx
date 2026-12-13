@@ -31,6 +31,14 @@ import type {WorkshopOutletContext} from "@/layouts/workshop-layout"
 import "@/features/workshop/sdlc-inspector.css"
 import "@/features/workshop/sdlc-workflow.css"
 import "@/features/workshop/sdlc-studio.css"
+
+function SdlcAdvanceButton({label, disabled, onClick}: {label: string; disabled: boolean; onClick: () => void}) {
+    return <Button type="button" className="sdlc-advance-button" disabled={disabled} onClick={onClick}>
+        <span className="sdlc-advance-stars" aria-hidden="true"/>
+        <Check aria-hidden="true"/>{label}<ArrowRight aria-hidden="true"/>
+    </Button>
+}
+
 export function WorkshopSdlcPage() {
     const {organization, project} = useOutletContext<WorkshopOutletContext>()
     const userId = useAppSelector(state => state.auth.user?.id) ?? "current"
@@ -202,12 +210,12 @@ function SdlcRoadmap({editor, userId, canWrite, onReinitialize}: {
     function phaseActions() {
         if (archive) return <Button variant="secondary" onClick={() => viewCycle(document.cycle ?? 1)}>Return to current {model.cycle?.toLowerCase()}<ArrowRight/></Button>
         if (releaseView) return activeRelease!.completed ? <><p className="tool-help" role="status">Release roadmap complete.</p><Button disabled={!canEdit || (document.history?.length ?? 0) >= maxSdlcHistory} onClick={startCycle}><RotateCcw/>Start iteration {(document.cycle ?? 1) + 1}<ArrowRight/></Button><Button variant="secondary" disabled={!canEdit} onClick={() => current(selected)}>Reopen selected phase</Button></>
-            : selected === detailCurrent ? <Button disabled={!canEdit} onClick={advance}><Check/>{lastPhase ? "Complete release roadmap" : "Complete deployment"}<ArrowRight/></Button>
+            : selected === detailCurrent ? <SdlcAdvanceButton disabled={!canEdit} onClick={advance} label={lastPhase ? "Complete release roadmap" : "Complete deployment"}/>
             : <Button variant="secondary" disabled={!canEdit} onClick={() => current(selected)}>Set as current phase</Button>
         if (document.release) return <><p className="tool-help">Iteration work is preserved while you progress through release.</p><Button variant="secondary" onClick={() => selectRelease(document.release!.currentPhase)}>View release progress<ArrowRight/></Button></>
         if (document.completed && model.cycle) return <>{isIterative ? <section className="sdlc-iteration-decision" aria-label="Iteration decision"><strong>What comes next?</strong><p>Iterate on feedback, or release when the acceptance criteria are met.</p><Button disabled={!canEdit || (document.history?.length ?? 0) >= maxSdlcHistory} onClick={startCycle}><RotateCcw/>Start iteration {(document.cycle ?? 1) + 1}<ArrowRight/></Button><Button variant="secondary" disabled={!canEdit} onClick={proceedToRelease}>Proceed to release<ArrowRight/></Button></section>
             : <Button disabled={!canEdit || (document.history?.length ?? 0) >= maxSdlcHistory} onClick={startCycle}><RotateCcw/>Start {model.cycle.toLowerCase()} {(document.cycle ?? 1) + 1}<ArrowRight/></Button>}<Button variant="secondary" disabled={!canEdit} onClick={() => current(selected)}>Reopen selected phase</Button></>
-        return <>{document.completed ? <Button variant="secondary" disabled={!canEdit} onClick={() => current(selected)}>Reopen selected phase</Button> : selected === document.currentPhase ? <Button disabled={!canEdit} onClick={advance}><Check/>{sdlcAdvanceLabel(document.model, selected)}<ArrowRight/></Button> : <Button variant="secondary" disabled={!canEdit} onClick={() => current(selected)}>Set as current phase</Button>}
+        return <>{document.completed ? <Button variant="secondary" disabled={!canEdit} onClick={() => current(selected)}>Reopen selected phase</Button> : selected === document.currentPhase ? <SdlcAdvanceButton disabled={!canEdit} onClick={advance} label={sdlcAdvanceLabel(document.model, selected)}/> : <Button variant="secondary" disabled={!canEdit} onClick={() => current(selected)}>Set as current phase</Button>}
             {!document.completed && selected === document.currentPhase && <>{document.model === "agile" && selected === 4 && <Button variant="secondary" disabled={!canEdit} onClick={() => current(5)}>Release Done increment<ArrowRight/></Button>}{rework !== null && <Button variant="secondary" disabled={!canEdit} onClick={() => current(rework)}><RotateCcw/>{document.model === "agile" ? "Continue development" : "Fix defects & retest"}</Button>}</>}
         </>
     }
@@ -272,7 +280,7 @@ function SdlcRoadmap({editor, userId, canWrite, onReinitialize}: {
                             onClick={() => setInspectorOpen(true)}><PanelRight aria-hidden="true"/><span aria-hidden="true"><span>Details</span></span></button>}
                     </div>
                     <div className="sdlc-overview-container" role="tabpanel" id={`${viewId}-overview`} aria-labelledby={`${viewId}-overview-tab`} hidden={!overview}>
-                        {overview && <SdlcOverview title={`${model.title}${model.cycle ? ` · ${cycleName}` : ""}${releaseView ? " · Release path" : ""}`} phases={detailPhases} work={detailWork} notes={detailNotes} selected={selected} current={detailCurrent} completed={detailCompleted} isDone={detailDone} members={organization.members} archived={!!archive} onSelect={select}/>}
+                        {overview && <SdlcOverview phases={detailPhases} work={detailWork} notes={detailNotes} selected={selected} current={detailCurrent} completed={detailCompleted} isDone={detailDone} members={organization.members} onSelect={select}/>}
                     </div>
                     <div className="sdlc-scene-container" role="tabpanel" id={`${viewId}-map`} aria-labelledby={`${viewId}-map-tab`} hidden={overview}>
                     {!overview && (document.model === "iterative" ? <IterativeTornado ref={tornado} cycles={document.cycle ?? 1} phases={phases} currentPhase={document.currentPhase} completed={document.completed} work={document.work}
@@ -307,7 +315,7 @@ function SdlcRoadmap({editor, userId, canWrite, onReinitialize}: {
                         return <button type="button" key={`${document.model}:${item.id}`} data-phase={item.id} aria-label={`${item.title}, ${done ? "completed" : blocked ? "blocked" : currentPhase ? "current phase" : item.ongoing ? "ongoing" : item.optional ? "optional" : "upcoming"}`} aria-pressed={selected === index}
                             className={`sdlc-phase-star label-${positions[index].label} ${item.optional ? "optional" : ""} ${done ? "completed" : ""} ${currentPhase ? "current" : ""} ${blocked ? "blocked" : ""} ${selected === index ? "selected" : ""} ${pairedPhase === index ? "paired" : ""}`}
                             style={{left: positions[index].x, top: positions[index].y}} onFocus={event => {if (event.currentTarget.matches(":focus-visible")) navigation.reveal(positions[index])}} onClick={() => {setSelectedPhase({model: document.model, index}); openDetails()}}>
-                            <span className="sdlc-star-core"><svg viewBox="-32 -32 64 64" aria-hidden="true"><SdlcStarGlyph/></svg></span>
+                            <span className="sdlc-star-core"><svg viewBox="-24 -24 48 48" aria-hidden="true"><SdlcStarGlyph phaseIndex={index}/></svg></span>
                             <span className="sdlc-star-label"><span className="sdlc-star-label-content">
                                 <small>{item.optional ? "OPTIONAL" : item.ongoing ? "ONGOING" : String(phaseNumber(index)).padStart(2, "0")}</small>
                                 <strong>{item.title}</strong>

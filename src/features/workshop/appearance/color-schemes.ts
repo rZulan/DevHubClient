@@ -148,14 +148,19 @@ function gradientTokens(palette: ColorSchemePalette, mode: ColorSchemeMode) {
     let control = "none"
     let buttonHover = "none"
     let secondaryButton = "none"
+    let roadmapAction = "initial"
 
-    if (gradient && (paintButtons || paintSwitches)) {
+    if (gradient) {
         const angle = {aurora: 114, horizon: 148, corners: 73}[gradient.layout]
-        const stops = gradientStops.map((key) =>
-            contrastTint("#000000", blendHex(palette.accent, gradient[key], .82), 1, lightForeground, 5.2))
+        const colors = gradientStops.map((key) => blendHex(palette.accent, gradient[key], .82))
+        const stops = colors.map((color) => contrastTint("#000000", color, 1, lightForeground, 5.2))
         const controlGradient = (colors: string[]) =>
             `linear-gradient(${angle}deg in srgb, ${colors[0]} 0%, ${colors[1]} 52%, ${colors[2]} 100%)`
         control = controlGradient(stops)
+        const roadmapStops = mode === "dark"
+            ? stops.map((color) => blendHex("#000000", color, .68))
+            : colors.map((color) => blendHex("#ffffff", color, .46))
+        roadmapAction = controlGradient(roadmapStops)
         if (paintButtons) {
             buttonHover = controlGradient(stops.map((color) => contrastTint(color, lightForeground, .10, lightForeground, 4.6)))
             secondaryButton = controlGradient(stops.map((color) => `${color}${mode === "dark" ? "5c" : "24"}`))
@@ -173,6 +178,7 @@ function gradientTokens(palette: ColorSchemePalette, mode: ColorSchemeMode) {
         "--workshop-gradient-button-text": paintButtons ? lightForeground : "var(--primary-foreground)",
         "--workshop-gradient-switch": paintSwitches ? control : "none",
         "--workshop-gradient-switch-text": paintSwitches ? lightForeground : "initial",
+        "--workshop-gradient-roadmap-action": roadmapAction,
     }
 }
 
