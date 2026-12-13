@@ -58,76 +58,188 @@ button.connection-lightning-trigger > svg[aria-hidden] {
 
 .connections-page-map {
     --connection-map-inset: 1rem;
-    --connection-map-panel-width: min(18rem, calc(100% - 2 * var(--connection-map-inset)));
+    --connection-map-rail-width: 2.375rem;
+    --connection-map-panel-minimum: min(clamp(19rem, 24cqi, 22rem), calc(100cqi - var(--connection-map-rail-width)));
+    position: relative;
     height: 100%;
-    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    grid-template: minmax(0, 1fr) / minmax(var(--connection-map-rail-width), max-content) minmax(0, 1fr);
     gap: 0;
     isolation: isolate;
     overflow: hidden;
+    background: var(--background);
     container: connections-map / inline-size;
 }
-.connections-page-map > .connection-graph {grid-area: 1 / 1 / 3 / 2; box-shadow: none}
-.connections-page-map > :is(.connections-page-navigation, .connection-index) {
-    align-self: start;
-    justify-self: start;
-    z-index: 1;
-    width: var(--connection-map-panel-width);
-    margin-inline-start: var(--connection-map-inset);
-    border-radius: .7rem;
-    background: var(--workshop-gradient-container, none) var(--workshop-card-surface);
-    box-shadow: 0 .2rem .85rem color-mix(in oklab, #000 16%, transparent);
+.connections-page-map > .connection-graph {
+    grid-area: 1 / 2;
+    box-shadow: none;
 }
-.connections-page-map > .connections-page-navigation {
+
+.connection-map-panel {
+    position: relative;
     grid-area: 1 / 1;
-    gap: .4rem;
-    margin-block: var(--connection-map-inset) .65rem;
+    z-index: 1;
+    display: flex;
+    min-block-size: 0;
+    inline-size: var(--connection-map-rail-width);
+    border-inline-end: 1px solid var(--border);
+    background: var(--workshop-gradient-container, none) var(--workshop-card-surface);
 }
-.connections-page-map .connections-page-header {padding: .75rem .75rem 0; gap: .6rem}
-.connections-page-map .connections-page-header h1 {font-size: 1.25rem}
-.connections-page-map .connections-page-header p {margin-top: .1rem; font-size: .8rem; overflow-wrap: anywhere}
-.connections-page-map .connections-page-icon {flex: none; width: 2rem; height: 2rem}
-.connections-page-map .connections-tabs {padding-inline: .4rem; border-bottom: 0}
-.connections-page-map .connections-tabs a {padding: .5rem; font-size: .8rem}
-.connections-page-map > :is(.connection-muted, .connection-inline-error) {
-    grid-area: 2 / 1;
-    align-self: start;
-    margin-inline: var(--connection-map-inset);
+.connection-map-panel[data-expanded="true"] {inline-size: var(--connection-map-panel-minimum)}
+.connection-map-panel-minimum {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    inline-size: var(--connection-map-panel-minimum);
+    block-size: 0;
+    visibility: hidden;
 }
+.connection-map-panel[data-expanded="false"] {
+    flex-direction: column;
+    align-items: center;
+    gap: .5rem;
+    padding-block-start: .68rem;
+}
+.connection-map-panel-label {
+    writing-mode: vertical-rl;
+    color: var(--muted-foreground);
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .05em;
+}
+.connection-map-panel > .connection-map-panel-toggle[data-slot="button"] {
+    min-inline-size: 2.25rem;
+    min-block-size: 2.25rem;
+    border-radius: .5rem;
+    background: transparent;
+    color: var(--muted-foreground);
+}
+.connection-map-panel > .connection-map-panel-toggle[data-slot="button"]:hover {background: var(--muted); color: var(--foreground)}
+.connection-map-panel[data-expanded="true"] > .connection-map-panel-toggle {
+    position: absolute;
+    inset-block-start: .68rem;
+    inset-inline-end: .65rem;
+}
+.connection-map-panel-content:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    min-block-size: 0;
+}
+.connection-map-panel .connections-page-navigation {flex: none; gap: .7rem; padding: .75rem .75rem .7rem}
+.connection-map-panel .connections-page-header {gap: .6rem; min-block-size: 2.5rem; padding-inline-end: 2.35rem}
+.connection-map-panel .connections-page-header > div {min-inline-size: 0}
+.connection-map-panel .connections-page-header h1 {font-size: 1.125rem}
+.connection-map-panel .connections-page-header p {
+    margin-top: .16rem;
+    font-size: .75rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.connection-map-panel .connections-page-icon {flex: none; width: 2.25rem; height: 2.25rem}
+.connection-map-panel .connections-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .2rem;
+    padding: .2rem;
+    border: 0;
+    border-radius: .56rem;
+    background: var(--background);
+}
+.connection-map-panel .connections-tabs a {
+    padding: .38rem .2rem;
+    border: 0;
+    border-radius: .37rem;
+    font-size: .76rem;
+    text-align: center;
+}
+.connection-map-panel .connections-tabs a[aria-current] {
+    color: var(--foreground);
+    background: color-mix(in oklab, var(--primary) 14%, var(--workshop-card-surface));
+}
+.connection-map-panel .connections-tabs a:focus-visible,
+.connection-index-list button:focus-visible {outline: 2px solid var(--ring); outline-offset: -2px}
+.connection-index-message {margin: 0 .75rem .75rem}
 .connection-main-editor, .connection-catalog, .connection-runs-list {min-width: 0; display: grid; gap: .85rem; align-content: start}
 .connection-index {
-    grid-area: 2 / 1;
     display: flex;
     flex-direction: column;
-    gap: .6rem;
-    min-height: 0;
-    max-height: calc(100% - 3.5rem);
-    padding: .6rem .75rem .75rem;
+    flex: 1 1 auto;
+    min-block-size: 0;
 }
-.connection-index:has(.connection-index-body[hidden]) {padding-block-end: .6rem}
-.connection-index-body:not([hidden]) {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: .6rem;
-    min-height: 0;
+.connection-index-controls {
+    display: grid;
+    flex: none;
+    gap: .45rem;
+    padding: 0 .75rem .65rem;
+    border-bottom: 1px solid var(--border);
+}
+.connection-index-filter {display: flex; align-items: stretch; gap: .45rem}
+.connection-index-filter > [data-slot="button"] {min-block-size: 2rem}
+.connection-index-results {
+    flex: 1 1 auto;
+    min-block-size: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
-    padding: .15rem;
+    padding: .35rem .45rem .45rem;
 }
-.connection-index-body > button {align-self: start}
-.connection-index-filter {display: grid; gap: .45rem}
-.connection-index-list, .connection-rule-list, .connection-node-list {display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none}
-.connection-index-list button, .connection-rule-list button {
+.connection-index-results > p {padding: .65rem .3rem}
+.connection-index-list {display: grid; gap: .15rem; margin: 0; padding: 0; list-style: none}
+.connection-index-list li {min-inline-size: 0}
+.connection-index-list button {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .5rem;
+    inline-size: 100%;
+    min-block-size: 3.1rem;
+    padding: .3rem .42rem;
+    border: 1px solid transparent;
+    border-radius: .55rem;
+    background: transparent;
+    text-align: start;
+    cursor: pointer;
+}
+.connection-index-list button:hover {background: var(--muted)}
+.connection-index-list button[aria-pressed="true"] {
+    border-color: color-mix(in oklab, var(--primary) 26%, transparent);
+    background: color-mix(in oklab, var(--primary) 12%, var(--workshop-card-surface));
+}
+.connection-index-icon {display: grid; place-items: center; inline-size: 1.8rem; block-size: 1.8rem; border-radius: .45rem; background: var(--muted); color: var(--muted-foreground)}
+.connection-index-icon[data-builtin="true"] {color: var(--primary); background: color-mix(in oklab, var(--primary) 11%, var(--workshop-card-surface))}
+.connection-index-icon svg {width: .88rem; height: .88rem}
+.connection-index-label :is(strong, small) {display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap}
+.connection-index-label strong {font-size: .8rem; font-weight: 650}
+.connection-index-label small {color: var(--muted-foreground); font-size: .72rem}
+.connection-index-status {
+    --connection-status-color: var(--muted-foreground);
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    padding: .18rem .38rem;
+    border-radius: 1rem;
+    color: var(--connection-status-color);
+    background: color-mix(in oklab, var(--connection-status-color) 10%, var(--workshop-card-surface));
+    font-size: .68rem;
+    line-height: 1.35;
+    white-space: nowrap;
+}
+.connection-index-status::before {content: ""; width: .29rem; height: .29rem; border-radius: 50%; background: currentColor}
+.connection-index-status[data-status="enabled"] {--connection-status-color: light-dark(#197456, #79dcb8)}
+.connection-index-status[data-status="paused"] {--connection-status-color: light-dark(#875813, #ecc17e)}
+.connection-index-status[data-status="triggered"] {--connection-status-color: var(--primary)}
+.connection-rule-list, .connection-node-list {display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none}
+.connection-rule-list button {
     display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; min-width: 0; padding: .5rem .6rem;
     border-radius: .5rem; border: 1px solid transparent; background: var(--background); text-align: left; cursor: pointer;
 }
-.connection-index-list button:hover, .connection-rule-list button:hover {background: var(--muted)}
-.connection-index-list button[aria-pressed="true"], .connection-rule-list .connection-rule-selected {background: color-mix(in oklab, var(--primary) 15%, var(--background))}
-.connection-index-list strong, .connection-rule-list strong, .connection-node-card strong {display: block; font-weight: 600; font-size: .82rem; overflow-wrap: anywhere}
-.connection-index-list small, .connection-rule-list small, .connection-node-card small {display: block; color: var(--muted-foreground); font-size: .73rem; overflow-wrap: anywhere}
-.connection-index-list button > small, .connection-rule-list button > small {flex: none; white-space: nowrap}
-.connection-index-list li {min-width: 0}
+.connection-rule-list button:hover {background: var(--muted)}
+.connection-rule-list .connection-rule-selected {background: color-mix(in oklab, var(--primary) 15%, var(--background))}
+.connection-rule-list strong, .connection-node-card strong {display: block; font-weight: 600; font-size: .82rem; overflow-wrap: anywhere}
+.connection-rule-list small, .connection-node-card small {display: block; color: var(--muted-foreground); font-size: .73rem; overflow-wrap: anywhere}
+.connection-rule-list button > small {flex: none; white-space: nowrap}
 
 .connections-page-map > .connection-graph :is(.connection-graph-header, .connection-graph-footer) {padding-inline: var(--connection-map-inset)}
 .connections-page-map > .connection-graph .connection-graph-header {justify-content: flex-end}
@@ -268,9 +380,13 @@ button.connection-tree-row:not([aria-disabled="true"]), .connection-tree-add:not
 .connection-run-body li > div {display: flex; flex-wrap: wrap; gap: .25rem .65rem}
 .connection-run-body li > div span {color: var(--muted-foreground)}
 
-@container connections-map (max-width: 36rem) {
+@container connections-map (max-width: 42rem) {
     .connections-page-map > .connection-graph .connection-graph-header {align-self: end; padding-block-end: 3.5rem}
-    .connections-page-map > .connection-index {max-height: calc(100% - 6rem)}
+    .connection-map-panel[data-expanded="true"] {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 0;
+    }
 }
 
 @media (max-width: 580px) {

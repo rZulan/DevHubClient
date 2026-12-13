@@ -1,12 +1,14 @@
 import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
-import {useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState} from "react"
+import {WorkshopToast} from "@/features/workshop/workshop-toast"
+import {useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode} from "react"
 import {skipToken} from "@reduxjs/toolkit/query"
 import {Link, useNavigate} from "react-router-dom"
-import {ArrowLeft, ArrowUpRight, ChevronDown, ChevronUp, Link2, Pencil, Plus, Search, Trash2} from "lucide-react"
+import {ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, Link2, Pencil, Plus, Search, Trash2, Workflow} from "lucide-react"
 import {Button} from "@/components/ui/button"
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from "@/components/ui/dialog"
 import {Input} from "@/components/ui/input"
 import {WorkshopSelect} from "../workshop-select"
+import {WorkshopPanelResizer} from "../workshop-panel-resizer"
 import {useConnectionAccessQuery, useConnectionCatalogQuery, useConnectionNodesQuery, useDeleteConnectionMutation, useListConnectionsQuery, useSaveConnectionMutation, useValidateConnectionMutation, type ConnectionAnchor, type ConnectionCapability, type ConnectionDefinition, type ConnectionDraft, type ConnectionNode, type ConnectionScope, type ConnectionValidation} from "./connections-api"
 import {ConnectionEditor} from "./connection-editor"
 import {ConnectionGraph} from "./connection-graph"
@@ -24,8 +26,12 @@ export type ConnectionCarry = {draft: ConnectionDraft; projectId: string}
 
 const validationLabels = {ready: "Conditions pass", "conditions-unmet": "Conditions do not pass", "condition-unavailable": "Condition unavailable"}
 const connectionStateLabels = {enabled: "Enabled", triggered: "Triggered once", paused: "Paused", draft: "Draft", removed: "Removed"}
+const connectionPanelMaximum = 480
+const connectionCanvasMinimum = 320
 
-function connectionState({rules, triggeredRuleIds}: ConnectionDefinition) {
+type ConnectionState = keyof typeof connectionStateLabels
+
+function connectionState({rules, triggeredRuleIds}: ConnectionDefinition): ConnectionState {
     if (rules.some(rule => rule.enabled && !(rule.runOnce && triggeredRuleIds?.includes(rule.id)))) return "enabled"
     if (triggeredRuleIds?.length) return "triggered"
     return rules.length ? "paused" : "draft"
@@ -46,9 +52,54 @@ function DraftValidation({result, draft, catalog}: {result: ConnectionValidation
     </section>
 }
 
-export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSelect, onClose, todoCalendarEnabled}: {
+function ConnectionMapPanel({navigation, children}: {navigation?: ReactNode; children: ReactNode}) {
+    const [expanded, setExpanded] = useState(() => !window.matchMedia("(max-width: 640px)").matches)
+    const panelId = useId()
+    const minimumSize = useRef<HTMLDivElement>(null)
+    const [limits, setLimits] = useState<{minimum: number; maximum: number}>()
+    const [requestedWidth, setRequestedWidth] = useState<number>()
+
+    useLayoutEffect(() => {
+        const baseline = minimumSize.current
+        const map = baseline?.closest(".connections-page-map")
+        if (!baseline || !map) return
+
+        const measure = () => {
+            const minimum = baseline.getBoundingClientRect().width
+            const maximum = Math.max(minimum, Math.min(connectionPanelMaximum, map.clientWidth - connectionCanvasMinimum))
+            setLimits(current => current?.minimum === minimum && current.maximum === maximum ? current : {minimum, maximum})
+        }
+        measure()
+        const observer = new ResizeObserver(measure)
+        observer.observe(baseline)
+        observer.observe(map)
+        return () => observer.disconnect()
+    }, [])
+
+    const width = limits && Math.max(limits.minimum, Math.min(limits.maximum, requestedWidth ?? limits.minimum))
+
+    return <aside className="connection-map-panel" aria-label="Connections panel" data-expanded={expanded}
+        style={expanded && requestedWidth !== undefined ? {inlineSize: width} : undefined}>
+        <div className="connection-map-panel-minimum" ref={minimumSize} aria-hidden="true"/>
+        <Button type="button" className="connection-map-panel-toggle" variant="ghost" size="icon"
+            aria-controls={panelId} aria-expanded={expanded} aria-label={expanded ? "Hide connections panel" : "Show connections panel"}
+            data-tooltip={expanded ? "Hide panel" : "Show connections"} onClick={() => setExpanded(value => !value)}>
+            {expanded ? <ChevronLeft aria-hidden="true"/> : <ChevronRight aria-hidden="true"/>}
+        </Button>
+        {!expanded && <span className="connection-map-panel-label" aria-hidden="true">Connections</span>}
+        <div id={panelId} className="connection-map-panel-content" hidden={!expanded}>
+            {navigation}
+            {children}
+        </div>
+        {expanded && limits && width !== undefined && limits.maximum > limits.minimum &&
+            <WorkshopPanelResizer side="left" label="Connections panel" width={width} {...limits}
+                onResize={next => setRequestedWidth(next === limits.minimum ? undefined : next)}/>}
+    </aside>
+}
+
+export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSelect, onClose, todoCalendarEnabled, panelNavigation}: {
     scope: ConnectionScope; anchor?: ConnectionAnchor; initialDraft?: ConnectionDraft; selection?: string | null; todoCalendarEnabled: boolean
-    onSelect?: (id: string | null) => void; onClose?: () => void
+    onSelect?: (id: string | null) => void; onClose?: () => void; panelNavigation?: ReactNode
 }) {
     const navigate = useNavigate()
     const [focusedNode, setFocusedNode] = useState<ConnectionNode | null>(null)
@@ -81,8 +132,6 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
     const [confirmRemove, setConfirmRemove] = useState(false)
     const [showEditor, setShowEditor] = useState(() => !anchor && !!initialDraft)
     const [previewRuleId, setPreviewRuleId] = useState("")
-    const [showIndex, setShowIndex] = useState(() => !anchor && !window.matchMedia("(max-width: 640px)").matches)
-    const indexId = useId()
     const editorTrigger = useRef<HTMLButtonElement>(null)
     const q = useDeferredValue(search.trim().toLocaleLowerCase())
     const selectedTodoCalendar = selectedId === todoCalendarConnection.id
@@ -193,9 +242,14 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
     }
 
     const failedQueries = [list, access, catalog].filter(query => query.isError)
-    if (failedQueries.length) return <ConnectionLoadError error={failedQueries[0].error} fallback="Could not load project connections."
-        retry={() => {for (const query of failedQueries) void query.refetch()}}/>
-    if (!list.currentData || !catalog.currentData || !access.currentData) return <WorkshopSkeleton label="Loading connections…" layout={anchor ? "rows" : "split"}/>
+    if (failedQueries.length || !list.currentData || !catalog.currentData || !access.currentData) {
+        const status = failedQueries.length ? <ConnectionLoadError error={failedQueries[0].error} fallback="Could not load project connections."
+            retry={() => {for (const query of failedQueries) void query.refetch()}}/>
+            : <WorkshopSkeleton label="Loading connections…" layout="rows"/>
+        return anchor ? status : <><ConnectionMapPanel navigation={panelNavigation}>
+            <div className="connection-index-message">{status}</div>
+        </ConnectionMapPanel></>
+    }
 
     const capabilities = catalog.currentData
     const updateDraft = (next: ConnectionDraft) => {setEditing(next); setNotice(""); setProblem(""); setValidation(null)}
@@ -302,51 +356,58 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
     }
 
     if (!map) return null
+    const indexRows = [
+        ...(showTodoCalendar ? [{connection: todoCalendarConnection, state: todoCalendarState, builtIn: true} as const] : []),
+        ...(showSdlcTodo ? [{connection: sdlcTodoConnection, state: "enabled" as const, builtIn: true}] : []),
+        ...filtered.map(connection => ({connection, state: connectionState(connection), builtIn: false})),
+    ]
+
     return <>
-        <aside className="connection-index" aria-label="Project connections">
-            <div className="connection-section-title">
-                <h3>Project connections</h3>
-                <Button type="button" variant="ghost" size="icon-sm" aria-controls={indexId} aria-expanded={showIndex}
-                    aria-label={showIndex ? "Hide project connections" : "Show project connections"} onClick={() => setShowIndex(value => !value)}>
-                    {showIndex ? <ChevronUp/> : <ChevronDown/>}
-                </Button>
-            </div>
-            {!showEditor && notice && <p className="connection-notice" role="status">{notice}</p>}
-            <div id={indexId} className="connection-index-body" hidden={!showIndex}>
-                {writable && <Button type="button" variant="outline" size="sm" onClick={event => {
-                    editorTrigger.current = event.currentTarget
-                    create()
-                    setShowEditor(true)
-                }}><Plus/>New connection</Button>}
-                <div className="connection-index-filter">
-                    <label className="connection-search"><Search aria-hidden="true"/><Input aria-label="Filter connections" placeholder="Filter by connection or node" value={search} onChange={event => setSearch(event.target.value)}/></label>
-                    <select aria-label="Filter connection status" value={stateFilter} onChange={event => setStateFilter(event.target.value)}>
-                        <option value="">Any state</option>{Object.entries(connectionStateLabels).map(([state, label]) =>
-                            <option key={state} value={state}>{label}</option>)}
-                    </select>
+        <ConnectionMapPanel navigation={panelNavigation}>
+            <div className="connection-index">
+                <div className="connection-index-controls">
+                    <label className="connection-search"><Search aria-hidden="true"/><Input aria-label="Filter connections"
+                        placeholder="Search connections or nodes" value={search} onChange={event => setSearch(event.target.value)}/></label>
+                    <div className="connection-index-filter">
+                        <select aria-label="Filter connection status" value={stateFilter} onChange={event => setStateFilter(event.target.value)}>
+                            <option value="">All statuses</option>{Object.entries(connectionStateLabels).map(([state, label]) =>
+                                <option key={state} value={state}>{label}</option>)}
+                        </select>
+                        {writable && <Button type="button" size="sm" onClick={event => {
+                            editorTrigger.current = event.currentTarget
+                            create()
+                            setShowEditor(true)
+                        }}><Plus/>New connection</Button>}
+                    </div>
                 </div>
-                {showTodoCalendar || showSdlcTodo || filtered.length ? <ul className="connection-index-list">
-                    {showTodoCalendar && <li><button type="button" aria-pressed={selectedTodoCalendar} onClick={event => {
-                        editorTrigger.current = event.currentTarget
-                        open(todoCalendarConnection.id)
-                        setShowEditor(true)
-                    }}><span><strong>{todoCalendarConnection.title}</strong><small>Default connection</small></span>
-                        <small>{connectionStateLabels[todoCalendarState]}</small></button></li>}
-                    {showSdlcTodo && <li><button type="button" aria-pressed={selectedSdlcTodo} onClick={event => {
-                        editorTrigger.current = event.currentTarget
-                        open(sdlcTodoConnection.id)
-                        setShowEditor(true)
-                    }}><span><strong>{sdlcTodoConnection.title}</strong><small>Default connection</small></span>
-                        <small>{connectionStateLabels.enabled}</small></button></li>}
-                    {filtered.map(item => <li key={item.id}>
-                        <button type="button" aria-pressed={selected?.id === item.id} onClick={() => open(item.id)}>
-                            <span><strong>{item.title}</strong><small>{item.nodes.map(node => node.label).join(" · ")}</small></span>
-                            <small>{connectionStateLabels[connectionState(item)]}</small>
-                        </button>
-                    </li>)}
-                </ul> : <p className="connection-muted">No matching connections.</p>}
+                <div className="connection-index-results">
+                    {indexRows.length ? <ul className="connection-index-list" aria-label="Project connections">
+                        {indexRows.map(({connection, state, builtIn}) => {
+                            const details = builtIn ? "Built-in" : connection.nodes.map(node => node.label).join(" · ")
+                            return <li key={connection.id}>
+                                <button type="button" aria-pressed={selectedId === connection.id} onClick={event => {
+                                    open(connection.id)
+                                    if (builtIn) {
+                                        editorTrigger.current = event.currentTarget
+                                        setShowEditor(true)
+                                    }
+                                }}>
+                                    <span className="connection-index-icon" data-builtin={builtIn} aria-hidden="true">
+                                        {builtIn ? <Link2/> : <Workflow/>}
+                                    </span>
+                                    <span className="connection-index-label">
+                                        <strong title={connection.title}>{connection.title}</strong>
+                                        <small title={details}>{details}</small>
+                                    </span>
+                                    <span className="connection-index-status" data-status={state}>{connectionStateLabels[state]}</span>
+                                </button>
+                            </li>
+                        })}
+                    </ul> : <p className="connection-muted" role="status">No matching connections.</p>}
+                </div>
             </div>
-        </aside>
+        </ConnectionMapPanel>
+        {!showEditor && notice && <WorkshopToast variant="success" onDismiss={() => setNotice("")}>{notice}</WorkshopToast>}
         <ConnectionGraph graph={map} title="Project map" hideTitle recenterOnDrop={false}
             onBackgroundClick={hasMapSelection && !showEditor ? clearMapSelection : undefined}
             toolbar={(draft || hasMapSelection) && <div className="connection-map-actions">

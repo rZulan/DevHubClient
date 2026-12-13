@@ -32,20 +32,26 @@ export function WorkshopConnectionsPage() {
         }, {replace: true})
     }
 
-    return <div className={view === "connections" ? "connections-page connections-page-map" : "workshop-page connections-page"} key={project.id}>
-        <div className="connections-page-navigation">
-            <header className="connections-page-header"><span className="connections-page-icon"><Link2 aria-hidden="true"/></span>
-                <div><h1>Connections</h1><p>{project.name}</p></div></header>
-            <nav className="connections-tabs" aria-label="Connections views">{tabs.map(tab => {
-                const query = new URLSearchParams({project: scope.projectId})
-                if (tab.id !== "connections") query.set("view", tab.id)
-                const id = tab.id === "runs" ? runConnectionId : connectionId
-                if (id) query.set("connection", id)
-                return <Link key={tab.id} to={{search: `?${query}`}} aria-current={view === tab.id ? "page" : undefined}>{tab.label}</Link>
-            })}</nav>
-        </div>
-        {view === "connections" && <ConnectionLibrary key={scope.projectId} scope={scope} initialDraft={carry?.projectId === scope.projectId ? carry.draft : undefined}
-            selection={connectionId ?? null} onSelect={select} todoCalendarEnabled={project.todoCalendarEnabled !== false}/>}
+    const navigation = <div className="connections-page-navigation">
+        <header className="connections-page-header"><span className="connections-page-icon"><Link2 aria-hidden="true"/></span>
+            <div><h1>Connections</h1><p title={project.name}>{project.name}</p></div></header>
+        <nav className="connections-tabs" aria-label="Connections views">{tabs.map(tab => {
+            const query = new URLSearchParams({project: scope.projectId})
+            if (tab.id !== "connections") query.set("view", tab.id)
+            const id = tab.id === "runs" ? runConnectionId : connectionId
+            if (id) query.set("connection", id)
+            return <Link key={tab.id} to={{search: `?${query}`}} aria-current={view === tab.id ? "page" : undefined}>{tab.label}</Link>
+        })}</nav>
+    </div>
+
+    if (view === "connections") return <div className="connections-page connections-page-map" key={project.id}>
+        <ConnectionLibrary scope={scope} initialDraft={carry?.projectId === scope.projectId ? carry.draft : undefined}
+            selection={connectionId ?? null} onSelect={select} todoCalendarEnabled={project.todoCalendarEnabled !== false}
+            panelNavigation={navigation}/>
+    </div>
+
+    return <div className="workshop-page connections-page" key={project.id}>
+        {navigation}
         {view === "catalog" && <ConnectionCatalog scope={scope}/>}
         {view === "runs" && <ConnectionRuns scope={scope} connectionId={runConnectionId} focusId={params.get("run") ?? undefined} onFilter={select}/>}
     </div>
