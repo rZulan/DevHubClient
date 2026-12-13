@@ -1,6 +1,6 @@
 import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
 import {workshopQueryPending} from "@/features/workshop/workshop-query-pending"
-import type {ReactNode} from "react"
+import {useEffect, useRef, useState, type ReactNode, type Ref} from "react"
 import {Link} from "react-router-dom"
 import {Bar, BarChart, LabelList, Pie, PieChart, XAxis, YAxis} from "recharts"
 import {ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig} from "@/components/ui/chart"
@@ -14,6 +14,7 @@ import {dashboardWidgetByType} from "./dashboard-widget-catalog"
 import {useListTodosQuery} from "./todo-api"
 import {toolDocumentsApi} from "./tool-documents-api"
 import type {DashboardWidget} from "./workshop-types"
+import {useListTeamMembersQuery} from "@/services/api"
 
 type MetricColor = "pending" | "finished" | "new" | "in-progress" | "closed"
 type Metric = {name: string; value: number; color: MetricColor}
@@ -129,10 +130,11 @@ function orgTodoSummary(items: OrgTodoRow[]) {
     return `${items.length - finished} pending · ${finished} finished`
 }
 
-function DashboardDataFrame({title, subtitle, settings, graph, variant, children}: {
+function DashboardDataFrame({title, subtitle, settings, graph, variant, children, frameRef}: {
     title?: string; subtitle?: string; settings?: ReactNode; graph: boolean; variant?: "org-todos"; children: ReactNode
+    frameRef?: Ref<HTMLDivElement>
 }) {
-    return <div className="dashboard-widget-face dashboard-data-widget" data-graph={graph || undefined} data-variant={variant}>
+    return <div ref={frameRef} className="dashboard-widget-face dashboard-data-widget" data-graph={graph || undefined} data-variant={variant}>
         <header><h3>{title}</h3>{subtitle && <small data-tooltip={subtitle}>{subtitle}</small>}</header>
         {settings}
         <div className="dashboard-data-body">{children}</div>
@@ -185,21 +187,35 @@ export function DashboardDataWidget({context, widget, editing, onContentChange}:
     const teamScoped = type.startsWith("info-team-")
     const teamList = type === "info-org-teams" || type === "info-team-members"
     const orgTodos = type.startsWith("info-") && !teamList && !schedule
+    const frame = useRef<HTMLDivElement>(null)
+    const [seen, setSeen] = useState(typeof IntersectionObserver === "undefined")
+    useEffect(() => {
+        if (!orgTodos || seen || !frame.current || typeof IntersectionObserver === "undefined") return
+        const observer = new IntersectionObserver(([entry]) => {
+            if (!entry?.isIntersecting) return
+            setSeen(true)
+            observer.disconnect()
+        }, {rootMargin: "120px"})
+        observer.observe(frame.current)
+        return () => observer.disconnect()
+    }, [orgTodos, seen])
     const needsProject = graph || schedule
     const scope = {organizationId: organization.id, projectId: project?.id ?? ""}
     const projectTodos = useListTodosQuery(scope, {skip: !persisted || !project || !(graph && !bugs || showScheduledTodos),
         refetchOnMountOrArgChange: showScheduledTodos, refetchOnFocus: true, refetchOnReconnect: true})
-    const allTodos = useDashboardOrganizationTodos(context, orgTodos)
+    const allTodos = useDashboardOrganizationTodos(context, orgTodos && (seen || editing))
     const bugQuery = useListBugReportsQuery({...scope, page: 0, search: "", status: "", categoryId: ""}, {skip: !persisted || !project || !bugs, refetchOnFocus: true, refetchOnReconnect: true})
     const calendar = toolDocumentsApi.useGetToolDocumentQuery({...scope, tool: "calendar"}, {skip: !persisted || !project || !schedule, refetchOnFocus: true})
     const settings = readDashboardWidgetSettings(widget.content)
     const team = teamScoped ? dashboardWidgetTeam(dashboardMemberTeams(context), settings.teamId) : undefined
+    const teamRoster = useListTeamMembersQuery({organizationId: organization.id, teamId: team?.id ?? ""},
+        {skip: !persisted || type !== "info-team-members" || !team})
     const title = dashboardWidgetByType.get(type)?.title
     const projectLabel = (id: string) => organization.projects.find(item => item.id === id)?.name ?? ""
     const todoLink = (projectId: string, todo: string, task?: string) => `../todo?${new URLSearchParams({project: projectId, todoProject: projectId, todo, ...(task ? {task} : {})})}`
     const queries = [projectTodos, allTodos, bugQuery, calendar]
     const failure = queries.some(query => query.isError)
-    const loading = queries.some(workshopQueryPending)
+    const loading = (persisted && orgTodos && !seen && !editing) || queries.some(workshopQueryPending)
     let subtitle = needsProject ? project?.name : team?.name
     let body: ReactNode
     if (needsProject && !project) body = <p className="dashboard-widget-empty">Select a project.</p>
@@ -236,7 +252,9 @@ export function DashboardDataWidget({context, widget, editing, onContentChange}:
     } else if (type === "info-org-teams") {
         body = <WidgetList items={organization.teams.map(item => ({id: item.id, name: item.name, detail: `${item.memberCount ?? item.memberIds.length} members`, to: "../teams"}))}/>
     } else if (type === "info-team-members") {
-        const members = organization.members.filter(member => team?.memberIds.includes(member.id))
+        const members = teamRoster.currentData?.map(person => organization.members.find(member => member.id === person.id) ??
+            {id: person.id, name: `${person.firstName} ${person.lastName}`.trim(), online: false}) ??
+            organization.members.filter(member => team?.memberIds.includes(member.id))
         body = <WidgetList items={members.map(member => ({id: member.id, name: member.name, detail: team?.leaderId === member.id ? "Team lead" : member.online ? "Online" : "Member"}))}/>
     } else if (type === "info-org-todos") {
         const items = (allTodos.currentData ?? []).map(todo => ({
@@ -257,6 +275,6 @@ export function DashboardDataWidget({context, widget, editing, onContentChange}:
         body = <WidgetList items={items}/>
     }
     const teamSetting = editing && teamScoped && <DashboardTeamSetting context={context} value={settings.teamId} onChange={teamId => onContentChange(JSON.stringify({...settings, teamId}))}/>
-    return <DashboardDataFrame graph={graph} variant={type === "info-org-todos" ? "org-todos" : undefined}
+    return <DashboardDataFrame frameRef={frame} graph={graph} variant={type === "info-org-todos" ? "org-todos" : undefined}
         title={title} subtitle={subtitle} settings={teamSetting}>{body}</DashboardDataFrame>
 }

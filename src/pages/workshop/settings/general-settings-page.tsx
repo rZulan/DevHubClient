@@ -147,7 +147,7 @@ export function GeneralSettingsPage() {
             </section>
 
             <section className="workshop-settings-stats" aria-label="Organization overview">
-                <div><Users/><span><strong>{organization.members.length}</strong><small>Members</small></span></div>
+                <div><Users/><span><strong>{organization.memberCount ?? organization.members.length}</strong><small>Members</small></span></div>
                 <div><span><strong>{organization.roles.length}</strong><small>Roles</small></span></div>
                 <div><Users/><span><strong>{organization.teams.length}</strong><small>Teams</small></span></div>
                 <div><FolderKanban/><span><strong>{organization.projects.length}</strong><small>Projects</small></span>
@@ -187,7 +187,7 @@ export function GeneralSettingsPage() {
                         <DialogHeader>
                             <DialogTitle>Delete {organization.name}?</DialogTitle>
                             <DialogDescription>This permanently deletes the organization for
-                                all {organization.members.length} members. It cannot be undone.</DialogDescription>
+                                all {organization.memberCount ?? organization.members.length} members. It cannot be undone.</DialogDescription>
                         </DialogHeader>
                         <form onSubmit={(event) => {
                             event.preventDefault();

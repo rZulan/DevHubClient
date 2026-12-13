@@ -1,6 +1,6 @@
 import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
-import {useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from "react"
+import {useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from "react"
 import {
     ArrowLeft,
     Building2,
@@ -62,10 +62,11 @@ import {useCreateOrJoinOrganization} from "@/features/workshop/use-create-or-joi
 import {extractInviteToken} from "@/features/workshop/organization-invite-code"
 import {useWorkshop} from "@/features/workshop/workshop-context"
 import {hasWorkshopPermission} from "@/features/workshop/workshop-access"
-import {mapApiProject} from "@/features/workshop/workshop-data"
+import {mapApiProject, mapWorkshopMember} from "@/features/workshop/workshop-data"
 import {useWorkshopPresence} from "@/features/workshop/use-workshop-presence"
 import {useSignOut} from "@/features/auth/use-sign-out"
 import {MemberSidebarEntry} from "@/features/workshop/member-sidebar-entry"
+import {MemberPageNavigation} from "@/features/workshop/workshop-member-page"
 import {
     clearWorkshopResumePath,
     getSelectedProjectId,
@@ -91,6 +92,7 @@ import "@/features/workshop/workshop-responsive.css"
 import {ResponsiveWorkshopPanel} from "@/features/workshop/responsive-workshop-panel"
 import {
     useCreateOrganizationInviteMutation,
+    useListOrganizationMemberPageQuery,
     useListOrganizationMembersQuery,
     useListOrganizationRolesQuery,
     useListProjectsQuery,
@@ -109,6 +111,7 @@ export type WorkshopOutletContext = {
     previewColorScheme: (scheme?: ColorScheme) => void
     setDashboardEditing?: (editing: boolean) => void
     dashboardPickerDock?: HTMLElement | null
+    presenceByUserId?: ReadonlyMap<string, WorkshopPresenceStatus>
 }
 
 const teamColors = ["#a78bfa", "#38bdf8", "#fb7185", "#34d399", "#fbbf24"]
@@ -184,6 +187,9 @@ export function WorkshopLayout() {
     const [projectsOpen, setProjectsOpen] = useState(true)
     const projectsSubmenuId = useId()
     const [memberQuery, setMemberQuery] = useState("")
+    const [memberPageRequest, setMemberPageRequest] = useState({organizationId, page: 0})
+    const memberPage = memberPageRequest.organizationId === organizationId ? memberPageRequest.page : 0
+    const memberSearch = useDeferredValue(memberQuery.trim())
     const [inviteOpen, setInviteOpen] = useState(false)
     const [inviteLink, setInviteLink] = useState("")
     const [inviteExpiresAt, setInviteExpiresAt] = useState("")
@@ -200,12 +206,18 @@ export function WorkshopLayout() {
     const teamsStatus = isPersistedOrganization && !apiTeams
         ? (areTeamsUnavailable ? "unavailable" : "loading")
         : undefined
-    const {
-        currentData: apiMembers,
-        error: membershipError,
-        isLoading: areMembersLoading
-    } = useListOrganizationMembersQuery(organizationId ?? "", {
-        skip: !isPersistedOrganization,
+    const memberPageScope = {organizationId: organizationId ?? ""}
+    const {currentData: firstMemberPage, error: membershipError, isLoading: areMembersLoading} =
+        useListOrganizationMemberPageQuery(memberPageScope, {skip: !isPersistedOrganization})
+    const browseMembers = memberPage !== 0 || memberSearch !== ""
+    const sidebarPage = useListOrganizationMemberPageQuery({...memberPageScope, page: memberPage, search: memberSearch}, {
+        skip: !isPersistedOrganization || !browseMembers || !(compactMembers ? compactMembersOpen : membersOpen),
+    })
+    const displayedMemberPage = browseMembers ? sidebarPage.currentData : firstMemberPage
+    // Existing editors with full-roster pickers subscribe only on the routes that use them.
+    const rosterPath = /\/(?:projects(?:\/[^/]+)?|teams|org-chart|todo|sdlc|project-wiki|settings\/(?:roles|invites))\/?$/i
+    const {currentData: apiMembers} = useListOrganizationMembersQuery(organizationId ?? "", {
+        skip: !isPersistedOrganization || !rosterPath.test(location.pathname),
     })
     const {currentData: apiRoles} = useListOrganizationRolesQuery(organizationId ?? "", {
         skip: !isPersistedOrganization,
@@ -234,34 +246,14 @@ export function WorkshopLayout() {
             }))
             : baseOrganization.roles
 
-        const rolesById = new Map(roles.map(role => [role.id, role]))
+        const members = apiMembers ?? (firstMemberPage
+            ? [firstMemberPage.viewer, ...firstMemberPage.items.filter(member => member.id !== firstMemberPage.viewer.id)]
+            : undefined)
         return {
             ...baseOrganization,
             roles,
-            members: apiMembers
-                ? apiMembers.map((member): WorkshopMember => {
-                    const presenceStatus = presenceByUserId.get(member.id.toLowerCase()) ?? "offline"
-                    const primaryRole = member.roleIds.reduce<(typeof roles)[number] | undefined>((best, id) => {
-                        const role = rolesById.get(id)
-                        return role && (!best || role.order < best.order) ? role : best
-                    }, undefined)
-                    return {
-                        id: member.id,
-                        name: member.nickname?.trim() || `${member.firstName} ${member.lastName}`.trim(),
-                        profileName: `${member.firstName} ${member.lastName}`.trim(),
-                        nickname: member.nickname ?? undefined,
-                        username: member.username ?? member.email.split("@")[0],
-                        initials: `${member.firstName[0] ?? ""}${member.lastName[0] ?? ""}`.toUpperCase(),
-                        avatarUrl: member.avatarUrl,
-                        roleId: primaryRole?.id ?? roles.at(-1)?.id ?? "member",
-                        roleIds: member.roleIds,
-                        isOwner: member.isOwner,
-                        joinedAtUtc: member.joinedAtUtc,
-                        teamIds: [],
-                        online: presenceStatus !== "offline" && presenceStatus !== "invisible",
-                        presenceStatus,
-                    }
-                })
+            members: members
+                ? members.map(member => mapWorkshopMember(member, roles, presenceByUserId.get(member.id.toLowerCase())))
                 : baseOrganization.members.map((member) => ({
                     ...member,
                     presenceStatus: member.presenceStatus ?? (member.online ? "online" : "offline"),
@@ -282,7 +274,7 @@ export function WorkshopLayout() {
                 ? apiProjects.map(mapApiProject)
                 : baseOrganization.projects,
         }
-    }, [apiMembers, apiProjects, apiRoles, apiTeams, baseOrganization, presenceByUserId])
+    }, [apiMembers, apiProjects, apiRoles, apiTeams, baseOrganization, firstMemberPage, presenceByUserId])
     const [projectId, setProjectId] = useState(() =>
         new URLSearchParams(location.search).get("project") ?? (organizationId ? getSelectedProjectId(user?.id, organizationId) : null),
     )
@@ -326,8 +318,10 @@ export function WorkshopLayout() {
         if (!organization || !membersOpen && !compactMembersOpen) return []
         const query = memberQuery.trim().toLowerCase()
         const groups = new Map<string, WorkshopMember[]>()
-        for (const member of organization.members) {
-            if (query && !`${member.name} ${member.username}`.toLowerCase().includes(query)) continue
+        const members = isPersistedOrganization
+            ? displayedMemberPage?.items.map(member => mapWorkshopMember(member, organization.roles, presenceByUserId.get(member.id.toLowerCase()))) ?? []
+            : organization.members.filter(member => !query || `${member.name} ${member.username}`.toLowerCase().includes(query))
+        for (const member of members) {
             const group = groups.get(member.roleId)
             if (group) group.push(member)
             else groups.set(member.roleId, [member])
@@ -335,7 +329,7 @@ export function WorkshopLayout() {
         return [...organization.roles].sort((a, b) => a.order - b.order)
             .map(role => ({role, members: groups.get(role.id) ?? []}))
             .filter(group => group.members.length > 0)
-    }, [organization, membersOpen, compactMembersOpen, memberQuery])
+    }, [organization, membersOpen, compactMembersOpen, memberQuery, displayedMemberPage, isPersistedOrganization, presenceByUserId])
 
     const activePath = location.pathname.includes("/projects/")
         ? "project-detail"
@@ -409,6 +403,7 @@ export function WorkshopLayout() {
     }
 
     const outletContext: WorkshopOutletContext = {
+        presenceByUserId,
         organization,
         project,
         projectsLoading,
@@ -420,6 +415,11 @@ export function WorkshopLayout() {
         setDashboardEditing,
         dashboardPickerDock,
     }
+    const sidebarMembers = memberGroups.flatMap(group => group.members)
+    const sidebarOrganization = {...organization, members: [
+        ...organization.members.filter(member => !sidebarMembers.some(candidate => candidate.id === member.id)),
+        ...sidebarMembers,
+    ]}
 
     return <ConnectionLightningProvider organizationId={activeOrganizationId} projectId={isPersistedOrganization ? project?.id : undefined}
         todoCalendarEnabled={project?.todoCalendarEnabled !== false}>
@@ -680,20 +680,23 @@ export function WorkshopLayout() {
                                     <CaretRightIcon aria-hidden="true" className="size-3.5" weight="bold"/>
                                 </Button>
                             </Tooltip>
-                            <strong>Members</strong><span>{organization.members.length}</span>
+                            <strong>Members</strong><span>{organization.memberCount ?? organization.members.length}</span>
                         </div>
                         <label><Input aria-label="Search members"
                                                className="border-0 bg-transparent focus-visible:ring-0 dark:bg-transparent"
-                                               onChange={(event) => setMemberQuery(event.target.value)}
+                                               maxLength={100} onChange={(event) => {
+                                                   setMemberQuery(event.target.value)
+                                                   setMemberPageRequest({organizationId, page: 0})
+                                               }}
                                                placeholder="Search" value={memberQuery}/></label>
                     </header>
                     <div className="workshop-member-list">
                         {memberGroups.map(({role, members}) => {
                             return (
                                 <section key={role.id}>
-                                    <h2 style={{color: role.color}}>{role.name} — {members.length}</h2>
+                                    <h2 className="text-foreground">{role.name} — {members.length}</h2>
                                     {members.map((member) => (
-                                        <MemberSidebarEntry key={member.id} member={member} organization={organization}
+                                        <MemberSidebarEntry key={member.id} member={member} organization={sidebarOrganization}
                                                             overviewSide={stackMemberOverview ? "bottom" : "left"} teamsStatus={teamsStatus}>
                                             <Button className="workshop-member h-auto" type="button" variant="ghost">
                         <span className="workshop-member-avatar">
@@ -701,19 +704,26 @@ export function WorkshopLayout() {
                             {member.avatarUrl && <AvatarImage alt={member.name} src={member.avatarUrl}/>}
                               <AvatarFallback style={{
                                   background: `${role.color}24`,
-                                  color: role.color
+                                  color: "var(--foreground)"
                               }}>{member.initials}</AvatarFallback>
                           </Avatar>
                           <i className={`presence-${member.presenceStatus ?? (member.online ? "online" : "offline")}`}/>
                         </span>
-                                                <span><strong>{member.name}</strong><small>{member.status ?? `@${member.username}`}</small></span>
+                                                <span><strong>{member.name}</strong><small className="workshop-member-handle">{member.status ?? `@${member.username}`}</small></span>
                                             </Button>
                                         </MemberSidebarEntry>
                                     ))}
                                 </section>
                             )
                         })}
+                        {isPersistedOrganization && sidebarPage.isError &&
+                            <Button variant="ghost" size="sm" onClick={() => void sidebarPage.refetch()}>Retry members</Button>}
+                        {isPersistedOrganization && displayedMemberPage?.items.length === 0 &&
+                            <p className="px-3 py-2 text-sm text-muted-foreground">No members found.</p>}
                     </div>
+                    {isPersistedOrganization && <MemberPageNavigation page={memberPage} hasMore={!!displayedMemberPage?.hasMore}
+                        busy={sidebarPage.isFetching || memberSearch !== memberQuery.trim()}
+                        onPageChange={page => setMemberPageRequest({organizationId, page})}/>}
                 </aside>
                 </ResponsiveWorkshopPanel>
             )}

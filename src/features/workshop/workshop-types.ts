@@ -166,6 +166,12 @@ export type ApiOrganizationMember = {
     nickname?: string | null
 }
 
+export type DirectoryMember = Omit<ApiOrganizationMember, "email" | "createdAtUtc" | "dateOfBirth" | "username"> & {
+    username: string
+}
+
+export type OrganizationMemberPage = {items: DirectoryMember[]; hasMore: boolean; viewer: DirectoryMember}
+
 export type ColorSchemeMode = "light" | "dark"
 
 export type ColorSchemeGradient = {

@@ -7,11 +7,14 @@ type PresenceMember = Pick<WorkshopMember, "id" | "name" | "initials" | "avatarU
 const avatarLimit = 4
 const activeStatusLabels = {online: "Online", away: "Away", dnd: "Do not disturb"} as const
 
-export function DashboardMemberPresence({members, memberCount}: {members: PresenceMember[]; memberCount?: number}) {
+export function DashboardMemberPresence({members, memberCount, onlineCount}: {
+    members: PresenceMember[]; memberCount?: number; onlineCount?: number
+}) {
     const online = members.filter(member => member.online && member.presenceStatus !== "offline" && member.presenceStatus !== "invisible")
-    const total = Math.max(memberCount ?? members.length, online.length)
+    const count = onlineCount ?? online.length
+    const total = Math.max(memberCount ?? members.length, count)
     const visibleMembers = online.slice(0, avatarLimit)
-    const overflow = online.length - visibleMembers.length
+    const overflow = count - visibleMembers.length
 
     return <div className="dashboard-widget-face dashboard-member-presence">
         <header className="dashboard-presence-header">
@@ -19,15 +22,15 @@ export function DashboardMemberPresence({members, memberCount}: {members: Presen
             <h3>Member presence</h3>
         </header>
         <div className="dashboard-presence-totals">
-            <div><strong>{online.length}</strong><span>Online now</span></div>
+            <div><strong>{count}</strong><span>Online now</span></div>
             <span>{total} total</span>
         </div>
         <div className="dashboard-presence-meter" role="meter" aria-label="Members online" aria-valuemin={0} aria-valuemax={Math.max(total, 1)}
-            aria-valuenow={online.length} aria-valuetext={`${online.length} of ${total} members online`}>
-            <span style={{width: `${total ? online.length / total * 100 : 0}%`}}/>
+            aria-valuenow={count} aria-valuetext={`${count} of ${total} members online`}>
+            <span style={{width: `${total ? count / total * 100 : 0}%`}}/>
         </div>
         <div className="dashboard-presence-footer">
-            {visibleMembers.length ? <div className="dashboard-presence-people"><AvatarGroup aria-label="Online members">
+            {count ? <div className="dashboard-presence-people"><AvatarGroup aria-label="Online members">
                 {visibleMembers.map(member => {
                     const status = member.presenceStatus === "away" || member.presenceStatus === "dnd" ? member.presenceStatus : "online"
                     const label = `${member.name} · ${activeStatusLabels[status]}`
@@ -38,7 +41,7 @@ export function DashboardMemberPresence({members, memberCount}: {members: Presen
                     </Avatar>
                 })}
                 {overflow > 0 && <AvatarGroupCount data-tooltip={`${overflow} more online`}>+{overflow}</AvatarGroupCount>}
-            </AvatarGroup>{online.length === 1 && <span className="dashboard-presence-name" data-tooltip={online[0].name}>{online[0].name}</span>}</div>
+            </AvatarGroup>{count === 1 && online[0] && <span className="dashboard-presence-name" data-tooltip={online[0].name}>{online[0].name}</span>}</div>
                 : <span className="dashboard-presence-empty">Nobody online right now</span>}
             <span className="dashboard-presence-live"><i aria-hidden="true"/>Live</span>
         </div>

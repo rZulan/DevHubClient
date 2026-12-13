@@ -1,9 +1,13 @@
 import type {AuthUser} from "@/features/auth/auth-types"
 import type {
     ApiOrganization,
+    ApiOrganizationMember,
     ApiProject,
+    DirectoryMember,
+    WorkshopMember,
     WorkshopOrganization,
     WorkshopPermission,
+    WorkshopPresenceStatus,
     WorkshopRole,
 } from "@/features/workshop/workshop-types"
 
@@ -18,6 +22,30 @@ const ownerPermissions: WorkshopPermission[] = [
     "Manage tasks",
     "View all projects",
 ]
+
+export function mapWorkshopMember(member: ApiOrganizationMember | DirectoryMember, roles: readonly WorkshopRole[],
+                                  presenceStatus: WorkshopPresenceStatus = "offline"): WorkshopMember {
+    const role = roles.filter(candidate => member.roleIds.includes(candidate.id)).reduce<WorkshopRole | undefined>(
+        (best, candidate) => !best || candidate.order < best.order ? candidate : best, undefined,
+    )
+    const profileName = `${member.firstName} ${member.lastName}`.trim()
+    return {
+        id: member.id,
+        name: member.nickname?.trim() || profileName,
+        profileName,
+        nickname: member.nickname ?? undefined,
+        username: member.username ?? ("email" in member ? member.email.split("@")[0] : ""),
+        initials: `${member.firstName[0] ?? ""}${member.lastName[0] ?? ""}`.toUpperCase(),
+        avatarUrl: member.avatarUrl,
+        roleId: role?.id ?? roles.at(-1)?.id ?? "member",
+        roleIds: member.roleIds,
+        isOwner: member.isOwner,
+        joinedAtUtc: member.joinedAtUtc,
+        teamIds: [],
+        online: presenceStatus !== "offline" && presenceStatus !== "invisible",
+        presenceStatus,
+    }
+}
 
 export const seedOrganizations: WorkshopOrganization[] = [
     {

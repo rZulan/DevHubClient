@@ -34,12 +34,13 @@ import {DashboardWidgetPicker, dashboardWidgetDragMime, useDashboardPaletteWindo
 import {DashboardWidgetAppearanceControl, dashboardWidgetAppearanceStyle, normalizeDashboardImageFrame} from "@/features/workshop/dashboard-widget-appearance"
 import {DashboardDataWidget} from "@/features/workshop/dashboard-data-widget"
 import {DashboardMemberPresence} from "@/features/workshop/dashboard-member-presence"
+import {mapWorkshopMember} from "@/features/workshop/workshop-data"
 import {DashboardImageWidget, DashboardTextWidget, dashboardWidgetStarterContent} from "@/features/workshop/dashboard-widget-settings"
 import {DashboardWidgetLink} from "@/features/workshop/dashboard-widget-link"
 import type {DashboardDataContext} from "@/features/workshop/dashboard-placeholders"
 import type {DashboardTextRow} from "@/features/workshop/dashboard-text-format"
 import "@/features/workshop/dashboard-widgets.css"
-import {api, useGetOrganizationDashboardQuery, usePublishOrganizationDashboardMutation, useGetPersonalDashboardQuery, useSavePersonalDashboardMutation} from "@/services/api"
+import {api, useGetOrganizationDashboardQuery, usePublishOrganizationDashboardMutation, useGetPersonalDashboardQuery, useSavePersonalDashboardMutation, useListOrganizationMemberPageQuery} from "@/services/api"
 
 type WidgetInsertTarget = {
     index: number;
@@ -479,7 +480,7 @@ export function WorkshopLobbyPage() {
 
 function DashboardContent({personal}: {personal: boolean}) {
     const dispatch = useAppDispatch()
-    const {organization, project, setDashboardEditing, dashboardPickerDock} = useOutletContext<WorkshopOutletContext>()
+    const {organization, project, setDashboardEditing, dashboardPickerDock, presenceByUserId} = useOutletContext<WorkshopOutletContext>()
     const user = useAppSelector((state) => state.auth.user)
     const [isEditing, setIsEditing] = useState(false)
     const [libraryOpen, setLibraryOpen] = useState(false)
@@ -543,6 +544,11 @@ function DashboardContent({personal}: {personal: boolean}) {
     const currentUserId = user?.id ?? "current"
     const displayName = user ? `${user.firstName} ${user.lastName}`.trim() : members.find((member) => member.id === currentUserId)?.name ?? "there"
     const onlineMembers = members.filter((member) => member.online)
+    const onlineIds = presenceByUserId ? [...presenceByUserId].filter(([, status]) => status !== "offline" && status !== "invisible").map(([id]) => id) : []
+    const onlineCount = presenceByUserId ? onlineIds.length : onlineMembers.length
+    const missingOnlineIds = onlineIds.filter(id => !members.some(member => member.id.toLowerCase() === id)).slice(0, Math.max(0, 4 - onlineMembers.length))
+    const {currentData: presencePreview} = useListOrganizationMemberPageQuery({organizationId: organization.id, userIds: missingOnlineIds},
+        {skip: !isPersistedOrganization || missingOnlineIds.length === 0})
     const publishedWidgets = useMemo(() => {
         const stored = personal ? (personalQuery.currentData?.savedAtUtc ? personalQuery.currentData.widgets : defaults)
             : (orgQuery.currentData?.publishedAtUtc ? orgQuery.currentData.widgets : defaults)
@@ -911,7 +917,10 @@ function DashboardContent({personal}: {personal: boolean}) {
         }
     }
 
-    const widgetContext: DashboardDataContext = {organization, project, user, userId: currentUserId, displayName, persisted: isPersistedOrganization, now}
+    const dashboardOrganization = presencePreview ? {...organization, members: [...members, ...presencePreview.items.map(member =>
+        mapWorkshopMember(member, organization.roles, presenceByUserId?.get(member.id.toLowerCase())))]} : organization
+    const widgetContext: DashboardDataContext = {organization: dashboardOrganization, project, user, userId: currentUserId, displayName,
+        persisted: isPersistedOrganization, now, onlineCount}
 
     return (
         <div className="workshop-page workshop-dashboard-page" onPointerDown={(event) => {
@@ -922,7 +931,7 @@ function DashboardContent({personal}: {personal: boolean}) {
                 <div><h2>{personal ? "Personal Dashboard" : "Org Dashboard"}</h2>
                 </div>
                 <div className="workshop-dashboard-heading-actions">
-                    <Badge variant="outline"><i/> {onlineMembers.length} online</Badge>
+                    <Badge variant="outline"><i/> {onlineCount} online</Badge>
                     {canManageDashboard && !isEditing && (
                         <Button aria-label="Manage Dashboard" onClick={beginEditing} disabled={dashboardLoading || !!dashboardError}
                                 className="workshop-dashboard-manage grid gap-0 px-0 transition-[grid-template-columns,background-color,border-color,color,box-shadow] duration-200 motion-reduce:transition-none"
@@ -1102,7 +1111,7 @@ function DashboardWidgetContent({context, editing, onContentChange, widget}: {
 }) {
     if (widget.type === "info-org-members") {
         const {members, memberCount} = context.organization
-        return <DashboardMemberPresence members={members} memberCount={memberCount}/>
+        return <DashboardMemberPresence members={members} memberCount={memberCount} onlineCount={context.onlineCount}/>
     }
     switch (dashboardWidgetByType.get(widget.type)?.category) {
         case "Quick Links": return <DashboardWidgetLink type={widget.type} project={context.project}/>

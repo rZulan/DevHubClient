@@ -50,6 +50,7 @@ function dashboard(saved, options = {}) {
       api: { util: { updateQueryData: (endpoint, _id, update) => ({ endpoint, saved: update() }) } },
       useGetOrganizationDashboardQuery: () => ({ currentData: cached, error: options.orgError }),
       useGetPersonalDashboardQuery: () => ({ currentData: personalCached, error: options.personalError }),
+      useListOrganizationMemberPageQuery: () => ({}),
       usePublishOrganizationDashboardMutation: () => [body => { published++; payload = body; return { unwrap: async () => ({ widgets: body.widgets, widgetGap: body.widgetGap, publishedAtUtc: '2026-09-28T00:00:00Z' }) } }, {}],
       useSavePersonalDashboardMutation: () => [body => { personalSaves++; payload = body; return { unwrap: async () => ({ widgets: body.widgets, widgetGap: body.widgetGap, savedAtUtc: '2026-11-01T00:00:00Z' }) } }, {}],
     },

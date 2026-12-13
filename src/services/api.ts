@@ -21,6 +21,7 @@ import type {
     ApiOrganizationInvite,
     ActiveOrganizationInvite,
     ApiOrganizationMember,
+    OrganizationMemberPage,
     ApiOrganizationRole,
     ApiProject,
     ApiTeam,
@@ -269,6 +270,19 @@ export const api = createApi({
             providesTags: (_result, _error, organizationId) => [
                 {type: "OrganizationMembers", id: organizationId},
             ],
+        }),
+        listOrganizationMemberPage: builder.query<OrganizationMemberPage, {
+            organizationId: string; page?: number; search?: string; roleId?: string; userIds?: string[]
+        }>({
+            query: ({organizationId, page, search, roleId, userIds}) => {
+                const params = new URLSearchParams()
+                if (page) params.set("page", String(page))
+                if (search) params.set("search", search)
+                if (roleId) params.set("roleId", roleId)
+                userIds?.forEach(id => params.append("userId", id))
+                return `/organizations/${organizationId}/members/page?${params}`
+            },
+            providesTags: (_data, _error, {organizationId}) => [{type: "OrganizationMembers", id: organizationId}],
         }),
         removeOrganizationMember: builder.mutation<void, { organizationId: string; userId: string }>({
             query: ({organizationId, userId}) => ({
@@ -702,6 +716,7 @@ export const {
     useRevokeOrganizationInviteMutation,
     useAcceptOrganizationInviteMutation,
     useListOrganizationMembersQuery,
+    useListOrganizationMemberPageQuery,
     useRemoveOrganizationMemberMutation,
     useChangeOrganizationMemberNicknameMutation,
     useListOrganizationRolesQuery,

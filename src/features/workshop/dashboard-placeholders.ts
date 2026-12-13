@@ -9,6 +9,7 @@ export type DashboardDataContext = {
     displayName: string
     persisted: boolean
     now: Date
+    onlineCount?: number
 }
 
 export const dashboardPlaceholders = {
@@ -61,7 +62,7 @@ export function dashboardPlaceholderValues(context: DashboardDataContext, teamId
     const userRoles = roles.filter(role => roleIds.includes(role.id) || member?.isOwner && role.isOwnerRole).sort((a, b) => a.order - b.order)
     const teams = dashboardMemberTeams(context), team = dashboardWidgetTeam(teams, teamId)
     const time = now.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})
-    const online = String(members.filter(item => item.online).length)
+    const online = String(context.onlineCount ?? members.filter(item => item.online).length)
     const noTeam = teams.length ? "Choose a team" : "No team"
     const presence = member?.presenceStatus ?? (member?.online ? "online" : "offline")
     return {

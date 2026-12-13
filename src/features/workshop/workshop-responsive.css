@@ -267,3 +267,26 @@
 .workshop-ideas-limit-notice { position: absolute; top: 66px; left: 16px; right: 16px; z-index: 20; pointer-events: none; }
 .workshop-ideas-limit-notice:empty { display: none; }
 @media (max-width: 600px) { .workshop-ideas-limit-notice { top: 76px; left: 8px; right: 8px; } }
+.workshop-members .workshop-member small.workshop-member-handle {
+    color: color-mix(in oklab, var(--foreground) 82%, var(--background));
+}
+
+.workshop-shell .workshop-sidebar-user[class*="status-"] small {
+    color: var(--sidebar-foreground);
+}
+
+.workshop-shell:has(.erd-workspace) > .workshop-messages-button {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+}
+
+.workshop-members:has(> .workshop-member-pagination) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.workshop-members:has(> .workshop-member-pagination) > .workshop-member-list {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+}

@@ -1,5 +1,5 @@
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
-import {useMemo, useState} from "react"
+import {useDeferredValue, useMemo, useState} from "react"
 import {Crown, Link2, LoaderCircle, MoreHorizontal, Search, UserMinus} from "lucide-react"
 import {useOutletContext} from "react-router-dom"
 
@@ -22,8 +22,11 @@ import {canAssignWorkshopRole, canManageWorkshopMember} from "@/features/worksho
 import type {WorkshopMember, WorkshopRole} from "@/features/workshop/workshop-types"
 import type {WorkshopOutletContext} from "@/layouts/workshop-layout"
 import {OwnershipTransferDialog} from "@/features/workshop/ownership-transfer-dialog"
+import {mapWorkshopMember} from "@/features/workshop/workshop-data"
+import {MemberPageNavigation} from "@/features/workshop/workshop-member-page"
 import {
     useAssignOrganizationRoleMutation,
+    useListOrganizationMemberPageQuery,
     useTransferOrganizationOwnershipMutation,
     useRemoveOrganizationMemberMutation,
 } from "@/services/api"
@@ -31,9 +34,15 @@ import {
 const joinedFormat = new Intl.DateTimeFormat(undefined, {month: "short", day: "numeric", year: "numeric"})
 
 export function MembersSettingsPage() {
-    const {organization, canInvite, openInviteDialog, isPersistedOrganization} = useOutletContext<WorkshopOutletContext>()
+    const {organization, canInvite, openInviteDialog, isPersistedOrganization, presenceByUserId} = useOutletContext<WorkshopOutletContext>()
     const currentUserId = useAppSelector((state) => state.auth.user?.id)
     const [query, setQuery] = useState("")
+    const [roleFilter, setRoleFilter] = useState("")
+    const [page, setPage] = useState(0)
+    const search = useDeferredValue(query.trim())
+    const memberPage = useListOrganizationMemberPageQuery({
+        organizationId: organization.id, page: page || undefined, search: search || undefined, roleId: roleFilter || undefined,
+    }, {skip: !isPersistedOrganization})
     const [error, setError] = useState("")
     const [removing, setRemoving] = useState<WorkshopMember | null>(null)
     const [ownerCandidate, setOwnerCandidate] = useState<WorkshopMember | null>(null)
@@ -46,15 +55,23 @@ export function MembersSettingsPage() {
         [organization.roles],
     )
     const currentMember = organization.members.find((member) => member.id === currentUserId)
-    const onlineCount = organization.members.filter((member) => member.online).length
+    const onlineCount = presenceByUserId ? [...presenceByUserId.values()].filter(status => status !== "offline" && status !== "invisible").length
+        : organization.members.filter(member => member.online).length
+    const memberCount = organization.memberCount ?? organization.members.length
     const members = useMemo(() => {
-        const search = query.trim().toLowerCase()
+        if (isPersistedOrganization) return memberPage.currentData?.items.map(member =>
+            mapWorkshopMember(member, roles, presenceByUserId?.get(member.id.toLowerCase()))) ?? []
+        const lower = search.toLowerCase()
         return organization.members
-            .filter((member) => !search || `${member.name} ${member.username} ${member.nickname ?? ""}`.toLowerCase().includes(search))
+            .filter(member => (!roleFilter || (member.roleIds ?? [member.roleId]).includes(roleFilter)) &&
+                (!lower || `${member.name} ${member.username} ${member.nickname ?? ""}`.toLowerCase().includes(lower)))
             .sort((left, right) =>
                 Number(Boolean(right.isOwner)) - Number(Boolean(left.isOwner)) ||
                 left.name.localeCompare(right.name))
-    }, [organization.members, query])
+    }, [organization.members, memberPage.currentData, isPersistedOrganization, roles, presenceByUserId, roleFilter, search])
+    const permissionRoster = isPersistedOrganization && currentMember
+        ? {...organization, members: [currentMember, ...members.filter(member => member.id !== currentMember.id)]}
+        : organization
 
     async function toggleRole(member: WorkshopMember, role: WorkshopRole, assigned: boolean) {
         if (isAssigning || !isPersistedOrganization) return
@@ -89,21 +106,28 @@ export function MembersSettingsPage() {
             <header className="workshop-settings-heading with-actions">
                 <div>
                     <h2>Members</h2>
-                    <p>{organization.members.length} member{organization.members.length === 1 ? "" : "s"} · {onlineCount} online
+                    <p>{memberCount} member{memberCount === 1 ? "" : "s"} · {onlineCount} online
                         now</p>
                 </div>
                 <Button disabled={!canInvite} onClick={openInviteDialog} type="button"><Link2/> Invite members</Button>
             </header>
 
-            <label className="workshop-settings-search">
-                <Search/>
-                <Input aria-label="Search members" onChange={(event) => setQuery(event.target.value)}
-                       placeholder="Search by name or username" value={query}/>
-            </label>
+            <div className="flex flex-wrap items-center gap-2">
+                <label className="workshop-settings-search">
+                    <Search/>
+                    <Input aria-label="Search members" maxLength={100} onChange={event => {setQuery(event.target.value); setPage(0)}}
+                           placeholder="Search by name or username" value={query}/>
+                </label>
+                <select aria-label="Filter by role" className="h-9 rounded-md border bg-background px-2 text-sm"
+                        value={roleFilter} onChange={event => {setRoleFilter(event.target.value); setPage(0)}}>
+                    <option value="">All roles</option>
+                    {roles.map(role => <option value={role.id} key={role.id}>{role.name}</option>)}
+                </select>
+            </div>
 
             {error && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}
 
-            <section className="workshop-settings-card flush">
+            <section className="workshop-settings-card flush" aria-busy={memberPage.isFetching}>
                 <div className="workshop-settings-member-head" aria-hidden="true">
                     <span>Member</span><span>Roles</span><span>Joined</span><span/>
                 </div>
@@ -113,9 +137,9 @@ export function MembersSettingsPage() {
                     // Everyone holds the default role, so only surface it when it is the member's only role.
                     const customRoles = assignedRoles.filter((role) => !role.isDefaultRole)
                     const memberRoles = customRoles.length || member.isOwner ? customRoles : assignedRoles
-                    const canRemove = isPersistedOrganization && canManageWorkshopMember(organization, currentUserId, member.id)
+                    const canRemove = isPersistedOrganization && canManageWorkshopMember(permissionRoster, currentUserId, member.id)
                     const canTransfer = isPersistedOrganization && currentMember?.isOwner && member.id !== currentUserId
-                    const assignableRoles = roles.filter(role => isPersistedOrganization && !role.isOwnerRole && !role.isDefaultRole && canAssignWorkshopRole(organization, currentUserId, member.id, role))
+                    const assignableRoles = roles.filter(role => isPersistedOrganization && !role.isOwnerRole && !role.isDefaultRole && canAssignWorkshopRole(permissionRoster, currentUserId, member.id, role))
                     const presence = member.presenceStatus ?? (member.online ? "online" : "offline")
 
                     return (
@@ -182,7 +206,11 @@ export function MembersSettingsPage() {
                         </article>
                     )
                 })}
-                {!members.length && <p className="workshop-settings-empty">No members match “{query}”.</p>}
+                {memberPage.isError && <p className="workshop-settings-empty">Could not load members. <Button variant="ghost" size="sm" onClick={() => void memberPage.refetch()}>Retry</Button></p>}
+                {!members.length && !memberPage.isError &&
+                    <p className="workshop-settings-empty">{memberPage.isFetching ? "Loading members…" : "No members match this view."}</p>}
+                {isPersistedOrganization && <MemberPageNavigation page={page} hasMore={!!memberPage.currentData?.hasMore}
+                    busy={memberPage.isFetching || search !== query.trim()} onPageChange={setPage}/>}
             </section>
 
             <OwnershipTransferDialog member={ownerCandidate} organizationName={organization.name} onClose={() => setOwnerCandidate(null)} onConfirm={async () => {if (ownerCandidate && currentMember?.isOwner) await transferOwner({organizationId: organization.id, userId: ownerCandidate.id}).unwrap()}}/>

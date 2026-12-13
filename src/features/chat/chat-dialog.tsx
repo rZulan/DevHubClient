@@ -26,12 +26,14 @@ import type {ChatConversation, ChatKind, ChatMessage} from "@/features/chat/chat
 import {useChatConnection} from "@/features/chat/use-chat-connection"
 import {useChatLauncherPosition} from "@/features/chat/use-chat-launcher-position"
 import type {WorkshopMember} from "@/features/workshop/workshop-types"
+import {mapWorkshopMember} from "@/features/workshop/workshop-data"
 import {
     useAddChatMemberMutation,
     useCreateDirectChatMutation,
     useCreateGroupChatMutation,
     useLazyListChatMessagesQuery,
     useListChatsQuery,
+    useListOrganizationMembersQuery,
     useMarkChatReadMutation,
     useRemoveChatMemberMutation,
     useSetChatAdminMutation,
@@ -94,6 +96,8 @@ export function ChatDialog({organizationId, currentUserId, members}: ChatDialogP
     const [selectedId, setSelectedId] = useState<string>()
     const [composeMode, setComposeMode] = useState<ComposeMode>(null)
     const [settingsOpen, setSettingsOpen] = useState(false)
+    const {currentData: roster} = useListOrganizationMembersQuery(organizationId, {skip: !open || !(composeMode || settingsOpen)})
+    const chatMembers = roster?.map(member => mapWorkshopMember(member, [])) ?? members
     const [query, setQuery] = useState("")
     const [draft, setDraft] = useState("")
     const [formError, setFormError] = useState("")
@@ -226,7 +230,7 @@ export function ChatDialog({organizationId, currentUserId, members}: ChatDialogP
                             {composeMode ? (
                                 <CreateConversation
                                     currentUserId={currentUserId}
-                                    members={members}
+                                    members={chatMembers}
                                     mode={composeMode}
                                     onBack={() => setComposeMode(null)}
                                     onCreated={(conversation) => {
@@ -241,7 +245,7 @@ export function ChatDialog({organizationId, currentUserId, members}: ChatDialogP
                                     <ConversationSettings
                                         conversation={active}
                                         currentUserId={currentUserId}
-                                        members={members}
+                                        members={chatMembers}
                                         onBack={() => setSettingsOpen(false)}
                                         organizationId={organizationId}
                                     />

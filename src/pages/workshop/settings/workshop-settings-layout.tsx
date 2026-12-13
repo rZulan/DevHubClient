@@ -49,7 +49,7 @@ export function WorkshopSettingsLayout() {
             <aside className="workshop-settings-sidebar">
                 <header>
                     <WorkspaceAvatar className="workshop-org-mark" name={organization.name} avatarUrl={organization.avatarUrl} kind="organization"/>
-                    <span><strong>{organization.name}</strong><small>{organization.members.length} member{organization.members.length === 1 ? "" : "s"}</small></span>
+                    <span><strong>{organization.name}</strong><small>{organization.memberCount ?? organization.members.length} member{(organization.memberCount ?? organization.members.length) === 1 ? "" : "s"}</small></span>
                 </header>
                 <nav ref={navigation} aria-label="Settings">
                     {groups.map(({label, links}) => (
