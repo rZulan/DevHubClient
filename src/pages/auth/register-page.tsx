@@ -11,6 +11,7 @@ import {Label} from "@/components/ui/label"
 import {OAuthProviderButtons} from "@/components/oauth-provider-buttons"
 import {getApiErrorMessage} from "@/features/auth/api-error"
 import {acceptAuthentication} from "@/features/auth/auth-session"
+import {authRedirectPath} from "@/features/auth/auth-redirect"
 import {
     getUsernameValidationError,
     USERNAME_HELP_TEXT,
@@ -50,7 +51,7 @@ export function RegisterPage() {
             }).unwrap()
 
             acceptAuthentication(dispatch, response)
-            navigate(getSafeRedirectPath(location.search), {replace: true})
+            navigate(authRedirectPath(location.search, "/account/profile"), {replace: true})
         } catch (error) {
             setErrorMessage(getApiErrorMessage(error))
         }
@@ -164,12 +165,4 @@ export function RegisterPage() {
             </form>
         </Card>
     )
-}
-
-function getSafeRedirectPath(search: string) {
-    const redirectTo = new URLSearchParams(search).get("redirectTo")
-
-    return redirectTo?.startsWith("/") && !redirectTo.startsWith("//")
-        ? redirectTo
-        : "/account/profile"
 }

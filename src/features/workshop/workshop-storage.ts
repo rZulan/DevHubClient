@@ -49,6 +49,11 @@ export function getWorkshopResumePath(userId: string) {
     }
 }
 
+export function hasWorkshopResumePath() {
+    try { return localStorage.getItem(workshopResumeKey) !== null }
+    catch { return false }
+}
+
 export function setWorkshopResumePath(userId: string, path: string) {
     if (!path.startsWith("/workshop") || path.startsWith("//")) return
     try {

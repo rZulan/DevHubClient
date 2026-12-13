@@ -10,6 +10,7 @@ import {Input} from "@/components/ui/input"
 import {Label} from "@/components/ui/label"
 import {OAuthProviderButtons} from "@/components/oauth-provider-buttons"
 import {getApiErrorMessage} from "@/features/auth/api-error"
+import {authRedirectPath} from "@/features/auth/auth-redirect"
 import {acceptAuthentication} from "@/features/auth/auth-session"
 import {useLoginMutation} from "@/services/api"
 
@@ -35,7 +36,7 @@ export function LoginPage() {
             }).unwrap()
 
             acceptAuthentication(dispatch, response)
-            navigate("/workshop", {replace: true})
+            navigate(authRedirectPath(location.search, "/workshop"), {replace: true})
         } catch (error) {
             setErrorMessage(getApiErrorMessage(error))
         }

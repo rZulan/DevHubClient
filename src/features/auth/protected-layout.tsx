@@ -15,7 +15,7 @@ export const ProtectedLayout = memo(function ProtectedLayout() {
 
 function ProtectedRedirect() {
     const location = useLocation()
-    const requestedPath = `${location.pathname}${location.search}`
+    const requestedPath = `${location.pathname}${location.search}${location.hash}`
 
     return (
         <Navigate replace to={`/login?redirectTo=${encodeURIComponent(requestedPath)}`}/>

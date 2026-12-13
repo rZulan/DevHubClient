@@ -64,6 +64,7 @@
 .landing-floating-people { position: absolute; right: 0; top: 20px; display: flex; transform: rotate(7deg); }
 .landing-floating-people > img { width: 39px; height: 39px; margin-left: -10px; object-fit: cover; border: 3px solid var(--background); border-radius: 50%; }
 .landing-showcases { display: grid; gap: 100px; margin-top: 120px; }
+.landing-showcases > .scroll-assemble { content-visibility: auto; contain-intrinsic-block-size: auto 450px; }
 .landing-showcase { display: grid; grid-template-columns: 1.25fr 1fr; align-items: center; gap: 34px; min-height: 450px; padding: 30px; border-radius: 32px; background: color-mix(in srgb, var(--card) 72%, transparent); backdrop-filter: blur(12px); }
 .landing-showcase-visual { position: relative; min-width: 0; }
 .landing-showcase-copy { min-width: 0; padding: 8px 6px; }
