@@ -12,8 +12,10 @@ export function ErdEditableName({name, label, canEdit, onChange}: {name: string;
         setDraft(null)
     }
     return <span className="erd-editable-name" onPointerDown={event => event.stopPropagation()} onDoubleClick={event => {event.stopPropagation(); start()}}
+        role={canEdit && draft === null ? "button" : undefined}
+        aria-label={canEdit && draft === null ? `${name}, ${label}` : undefined}
         tabIndex={canEdit && draft === null ? 0 : undefined} onKeyDown={event => {
-            if (draft === null && (event.key === "Enter" || event.key === "F2")) {event.preventDefault(); event.stopPropagation(); start()}
+            if (draft === null && (event.key === "Enter" || event.key === " " || event.key === "F2")) {event.preventDefault(); event.stopPropagation(); start()}
         }}>
         {draft === null ? name : <input aria-label={label} autoFocus maxLength={150} value={draft}
             onFocus={event => event.currentTarget.select()} onChange={event => setDraft(event.target.value)}

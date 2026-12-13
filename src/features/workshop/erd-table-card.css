@@ -2,6 +2,8 @@
 .tool-node:has(> .tool-connect-handle) .erd-table > header { padding-right: 48px; }
 .erd-table-card-meta { display: flex; align-items: center; flex-shrink: 0; margin-inline-start: auto; white-space: nowrap; }
 .erd-table-card-meta > :is(i, .connection-lightning-trigger) { margin-inline-start: .25rem; }
+.erd-field-key { min-inline-size: 1rem; min-block-size: 1.25rem; border-radius: .2rem; cursor: pointer; }
+.erd-field-key:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 @media (hover: hover) and (pointer: fine) {
     .erd-table-card-meta > .connection-lightning-trigger {
         inline-size: 0;

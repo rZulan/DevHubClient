@@ -1,13 +1,13 @@
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {WorkshopNoProject} from "@/features/workshop/workshop-empty-state"
 import {type ShapePreset} from "@/features/workshop/shape-catalog"
-import {canvasGridBackground} from "@/features/workshop/canvas-view"
-import {readCanvasView, saveCanvasView} from "@/features/workshop/canvas-view-storage"
+import {canvasViewport, intersectsViewport} from "@/features/workshop/canvas-visibility"
+import {useUmlCanvasNavigation} from "@/features/workshop/use-uml-canvas-navigation"
 import {Keyboard, Layers, Lightbulb, PanelRight, Redo2, Save, Shapes, Undo2, Waypoints} from "lucide-react"
 import {
-    type CSSProperties,
     type MouseEvent as ReactMouseEvent,
     type PointerEvent as ReactPointerEvent,
+    useCallback,
     useEffect,
     useLayoutEffect,
     useMemo,
@@ -24,7 +24,7 @@ import type {WorkshopOutletContext} from "@/layouts/workshop-layout"
 import {createClientId} from "@/lib/create-client-id"
 import type {ResizeDirection} from "@/features/workshop/resize-rectangle"
 import {type SnapGuide, snapShape} from "@/features/workshop/snap-shape"
-import {axisAlignedBounds, combinedBounds, fitBounds, zoomAt} from "@/features/workshop/canvas-view"
+import {axisAlignedBounds, combinedBounds, fitBounds, zoomAt, type Bounds} from "@/features/workshop/canvas-view"
 import {resizeSelection} from "@/features/workshop/resize-selection"
 import {rotateSelection} from "@/features/workshop/rotate-selection"
 import {WorkshopCanvasNotice} from "@/features/workshop/workshop-limit-notices"
@@ -41,6 +41,8 @@ import {UmlConnectorPanel} from "@/features/workshop/ideas/uml-connector-panel"
 import {UmlElementFields} from "@/features/workshop/ideas/uml-element-fields"
 import {UmlCanvasActions} from "@/features/workshop/ideas/uml-canvas-actions"
 import {UmlLayersPanel} from "@/features/workshop/ideas/uml-layers-panel"
+import {umlPanelLayout, umlPanelMinimums} from "@/features/workshop/uml-panel-layout"
+import {WorkshopPanelResizer} from "@/features/workshop/workshop-panel-resizer"
 import {ConnectionLightning} from "@/features/workshop/connections/connection-lightning"
 import {WorkshopSelect} from "@/features/workshop/workshop-select"
 import {ResponsiveWorkshopPanel} from "@/features/workshop/responsive-workshop-panel"
@@ -67,6 +69,7 @@ export function WorkshopIdeationPage() {
 
 type UmlLibraryPanel = "shapes" | "layers"
 type UmlHistoryEntry = {items: CanvasItem[]} | {name: string}
+const navigationPreviewIdleMs = 250
 
 export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, initialItemId}: {diagram: UmlDiagram; adapter: {
     canEdit: boolean; status: string; error: string
@@ -77,6 +80,10 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
     const umlTheme = useResolvedTheme()
     const items = useMemo(()=>upgradeUmlConnections(diagram.items),[diagram.items]), setDocumentItems = adapter.setItems, saveStatus = adapter.status, saveError = adapter.error, save = adapter.save, retry = adapter.retry, reload = adapter.reload, hasEditPermission = adapter.canEdit
     const themedItems = useMemo(() => items.map(item => withUmlThemeColors(item, umlTheme)), [items, umlTheme])
+    const visibleItems = useMemo(() => visibleUmlItems(themedItems), [themedItems])
+    const shapes = useMemo(() => items.filter(item => !item.connection && !item.hidden).map(item => ({
+        item, bounds: axisAlignedBounds(item),
+    })), [items])
     const itemsRef = useRef(items)
     itemsRef.current = items
     const history = useRef<{past: UmlHistoryEntry[]; future: UmlHistoryEntry[]}>({past: [], future: []})
@@ -170,16 +177,16 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
         window.addEventListener("keydown", saveShortcut, true)
         return () => window.removeEventListener("keydown", saveShortcut, true)
     }, [canEditIdeation])
-    const [savedView] = useState(() => readCanvasView(viewStorageKey))
-    const [zoom, setZoom] = useState(savedView?.zoom ?? 0.85)
-    const [pan, setPan] = useState(savedView?.pan ?? {x: 60, y: 30})
-    useEffect(() => {saveCanvasView(viewStorageKey, {zoom, pan})}, [viewStorageKey, zoom, pan])
     const [tool, setTool] = useState<"select" | "hand">("select")
     const [connecting, setConnecting] = useState(false)
     const [connectionSymbol, setConnectionSymbol] = useState<UmlConnectorSymbol>(diagram.type === "sequence" ? "sync" : diagram.type === "class" || diagram.type === "use-case" ? "association" : "directed")
     const [connectionRouting, setConnectionRouting] = useState<UmlConnection["routing"]>(diagram.type === "sequence" || diagram.type === "communication" ? "straight" : "orthogonal")
     const [connectionDraft, setConnectionDraft] = useState<CanvasItem>()
     const [pendingConnection, setPendingConnection] = useState<UmlConnectionSuggestion & {beforeDrop:CanvasItem[];afterDrop:CanvasItem[]}>()
+    const navigation = useUmlCanvasNavigation(viewStorageKey, Boolean(pendingConnection))
+    const {setView, finishPan, finishWheel, displayed, observeView} = navigation
+    const getZoom = useCallback(() => displayed.current.zoom, [displayed])
+    const {zoom, pan} = navigation.view
     const [editingLabelId, setEditingLabelId] = useState<string>()
     const compact = useCompactWorkshopContent(820)
     const [libraryPanel, setLibraryPanel] = useState<UmlLibraryPanel | null>("shapes")
@@ -187,10 +194,31 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
     const [drawer, setDrawer] = useState<UmlLibraryPanel | "inspector" | null>(null)
     const activeLibrary = compact ? (drawer === "inspector" ? null : drawer) : libraryPanel
     const showInspector = compact ? drawer === "inspector" : inspectorOpen
+    const editorBody = useRef<HTMLDivElement>(null)
+    const [editorWidth, setEditorWidth] = useState(0)
+    const [panelWidths, setPanelWidths] = useState(umlPanelMinimums)
+    const panels = umlPanelLayout(panelWidths, editorWidth, {library: !compact && !!activeLibrary, inspector: !compact && showInspector})
+    useLayoutEffect(() => {
+        const body = editorBody.current
+        if (!body) return
+        const measure = () => setEditorWidth(body.clientWidth)
+        measure()
+        const observer = new ResizeObserver(measure)
+        observer.observe(body)
+        return () => observer.disconnect()
+    }, [])
+    function resizePanel(panel: keyof typeof panelWidths, width: number) {
+        setPanelWidths({library: panels.library || panelWidths.library, inspector: panels.inspector || panelWidths.inspector, [panel]: width})
+    }
     useEffect(() => {if (!compact) setDrawer(null)}, [compact])
     const connectionGesture = useRef<{pointerId:number; original:CanvasItem; draft:CanvasItem; mode:"new"|"start"|"end"|"bend"; index:number; clientX:number; clientY:number; moved:boolean}|null>(null)
     const [spacePanning, setSpacePanning] = useState(false)
     const [isPanning, setIsPanning] = useState(false)
+    const [panPreviewing, setPanPreviewing] = useState(false)
+    const [navigationPreviewing, setNavigationPreviewing] = useState(false)
+    const navigationPreviewTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+    const simplifyText = panPreviewing || navigationPreviewing
+    useEffect(() => () => clearTimeout(navigationPreviewTimer.current), [])
     const [isHotkeysOpen, setIsHotkeysOpen] = useState(false)
     const [contextMenu, setContextMenu] = useState<{
         x: number;
@@ -232,16 +260,20 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
     const lastPaste = useRef({text: "", count: 0})
     const contextClipboard = useRef<CanvasItem[]>([])
     const [viewportSize, setViewportSize] = useState({width: 1, height: 1})
+    const viewport = useMemo(() => canvasViewport(navigation.view, viewportSize), [navigation.view, viewportSize])
+    const observeMinimapViewport = useCallback((onViewport: (viewport: Bounds) => void) => observeView(view => {
+        const next = canvasViewport(view, viewportSize, 0)
+        if (next) onViewport(next)
+    }), [observeView, viewportSize])
     const revealedInitialItem = useRef(false)
     useLayoutEffect(() => {
         if (revealedInitialItem.current || !initialItemId || viewportSize.width < 2 || viewportSize.height < 2) return
         const item = diagram.items.find(candidate => candidate.id === initialItemId)
         if (!item) return
         const view = fitBounds(combinedBounds([item]), viewportSize)
-        setZoom(view.zoom)
-        setPan(view.pan)
+        setView(view)
         revealedInitialItem.current = true
-    }, [diagram.items, initialItemId, viewportSize])
+    }, [diagram.items, initialItemId, viewportSize, setView])
     useLayoutEffect(() => {
         const canvas = canvasRef.current
         if (!canvas) return
@@ -255,13 +287,29 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
     const selectionStart = useRef<{ pointerId: number; x: number; y: number; base: string[] } | null>(null)
     const groupStart = useRef<CanvasItem[]>([])
     const [marquee, setMarquee] = useState<{ x: number; y: number; width: number; height: number }>()
-    const panStart = useRef<{ pointerX: number; pointerY: number; panX: number; panY: number } | null>(null)
-    const touch = useCanvasTouch(canvasRef, {zoom, pan}, view => {setZoom(view.zoom); setPan(view.pan)}, () => {
+    const panStart = useRef<{ pointerId: number; pointerX: number; pointerY: number; panX: number; panY: number } | null>(null)
+    const endPan = useCallback((released = false) => {
+        selectionStart.current = null
+        setMarquee(undefined)
+        panStart.current = null
+        setIsPanning(false)
+        finishPan(released, () => setPanPreviewing(false))
+    }, [finishPan])
+    const touch = useCanvasTouch(canvasRef, () => navigation.displayed.current, view => {
+        clearTimeout(navigationPreviewTimer.current)
+        setNavigationPreviewing(true)
+        navigation.previewView(view)
+    }, () => {
         cancelConnection(); endPan(); groupStart.current = []; setSnapGuides([]); endHistoryTransaction()
+    }, () => {
+        navigation.commitPreview()
+        scheduleNavigationPreviewEnd()
     })
     const showLibrary = activeLibrary === "layers" || activeLibrary === "shapes" && canEditIdeation
     const panningMode = tool === "hand" || spacePanning
-    const editingLabel = canEditIdeation && !panningMode ? visibleUmlItems(items).find(item=>item.id===editingLabelId && item.connection && !item.locked) : undefined
+    const editingLabel = canEditIdeation && !panningMode && editingLabelId
+        ? visibleItems.find(item => item.id === editingLabelId && item.connection && !item.locked)
+        : undefined
 
     function toggleLibrary(panel: UmlLibraryPanel) {
         if (compact) setDrawer(current => current === panel ? null : panel)
@@ -312,6 +360,7 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
 
     function worldPoint(event: {clientX:number;clientY:number}) {
         const rect = canvasRef.current!.getBoundingClientRect()
+        const {pan, zoom} = navigation.displayed.current
         return {x:(event.clientX-rect.left-pan.x)/zoom,y:(event.clientY-rect.top-pan.y)/zoom}
     }
     function cancelConnection() {connectionGesture.current=null;setConnectionDraft(undefined)}
@@ -370,6 +419,10 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
 
         function releaseOnBlur() {
             setSpacePanning(false)
+            endPan()
+            finishWheel()
+            clearTimeout(navigationPreviewTimer.current)
+            setNavigationPreviewing(false)
         }
 
         window.addEventListener("keydown", keyDown, true)
@@ -380,7 +433,7 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
             window.removeEventListener("keyup", releaseSpace, true)
             window.removeEventListener("blur", releaseOnBlur)
         }
-    }, [isHotkeysOpen])
+    }, [isHotkeysOpen, endPan, finishWheel])
 
     useEffect(() => {
         if (!contextMenu) return
@@ -411,13 +464,24 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
         }
     }, [contextMenu])
 
+    function scheduleNavigationPreviewEnd() {
+        clearTimeout(navigationPreviewTimer.current)
+        navigationPreviewTimer.current = setTimeout(() => setNavigationPreviewing(false), navigationPreviewIdleMs)
+    }
+
+    function previewNavigation() {
+        setNavigationPreviewing(true)
+        scheduleNavigationPreviewEnd()
+    }
+
     function setViewZoom(value: number, anchor = {x: viewportSize.width / 2, y: viewportSize.height / 2}) {
         // Guard numerical overflow only; there are no product-level zoom limits.
-        if (!Number.isFinite(value) || value <= 0) return
+        const {zoom, pan} = navigation.displayed.current
+        if (!Number.isFinite(value) || value <= 0 || value === zoom) return
         const nextPan = zoomAt(zoom, pan, value, anchor)
         if (!Number.isFinite(nextPan.x) || !Number.isFinite(nextPan.y) || !Number.isFinite(viewportSize.width / value)) return
-        setPan(nextPan)
-        setZoom(value)
+        previewNavigation()
+        navigation.setView({zoom: value, pan: nextPan})
     }
 
     function beginPan(event: ReactPointerEvent<HTMLDivElement>) {
@@ -425,12 +489,10 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
         event.currentTarget.focus({preventScroll: true})
         if (event.button === 0 && !panningMode && event.pointerType !== "touch") {
             event.preventDefault()
-            const bounds = event.currentTarget.getBoundingClientRect()
             const base = event.shiftKey || event.ctrlKey || event.metaKey ? selectedIds : []
             selectionStart.current = {
                 pointerId: event.pointerId,
-                x: (event.clientX - bounds.left - pan.x) / zoom,
-                y: (event.clientY - bounds.top - pan.y) / zoom,
+                ...worldPoint(event),
                 base
             }
             setSelectedIds(base)
@@ -443,7 +505,8 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
 
         event.preventDefault()
         event.currentTarget.setPointerCapture(event.pointerId)
-        panStart.current = {pointerX: event.clientX, pointerY: event.clientY, panX: pan.x, panY: pan.y}
+        const {pan} = navigation.displayed.current
+        panStart.current = {pointerId: event.pointerId, pointerX: event.clientX, pointerY: event.clientY, panX: pan.x, panY: pan.y}
         setIsPanning(true)
     }
 
@@ -451,9 +514,7 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
         if (moveConnection(event)) return
         const start = selectionStart.current
         if (start && start.pointerId === event.pointerId) {
-            const bounds = event.currentTarget.getBoundingClientRect()
-            const x = (event.clientX - bounds.left - pan.x) / zoom
-            const y = (event.clientY - bounds.top - pan.y) / zoom
+            const {x, y} = worldPoint(event)
             const box = {
                 x: Math.min(x, start.x),
                 y: Math.min(y, start.y),
@@ -470,31 +531,25 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
             setSelectedIds(expandGroupedIds(items, [...new Set([...start.base, ...hits])]))
             return
         }
-        if (!panStart.current) return
-        setPan({
+        if (panStart.current?.pointerId !== event.pointerId) return
+        const nextPan = {
             x: panStart.current.panX + event.clientX - panStart.current.pointerX,
             y: panStart.current.panY + event.clientY - panStart.current.pointerY,
-        })
+        }
+        if (navigation.panTo(nextPan) && !panPreviewing) setPanPreviewing(true)
     }
 
     function handleWheel(event: WheelEvent<HTMLDivElement>) {
         event.preventDefault()
-        if (connectionGesture.current || selectionStart.current || groupStart.current.length) return
+        if (connectionGesture.current || selectionStart.current || panStart.current || groupStart.current.length) return
+        finishPan()
         const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewportSize.height : 1)
-        const nextZoom = zoom * Math.exp(-delta * 0.0015)
-        if (nextZoom === zoom) return
-
         const bounds = event.currentTarget.getBoundingClientRect()
-        const pointerX = event.clientX - bounds.left
-        const pointerY = event.clientY - bounds.top
-        setViewZoom(nextZoom, {x: pointerX, y: pointerY})
-    }
-
-    function endPan() {
-        selectionStart.current = null
-        setMarquee(undefined)
-        panStart.current = null
-        setIsPanning(false)
+        const anchor = {x: event.clientX - bounds.left, y: event.clientY - bounds.top}
+        if (navigation.wheelZoom(delta, anchor, viewportSize, scheduleNavigationPreviewEnd)) {
+            clearTimeout(navigationPreviewTimer.current)
+            setNavigationPreviewing(true)
+        }
     }
 
     function addRectangle(at?: { x: number; y: number }) {
@@ -528,13 +583,13 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
 
     function resetView() {
         if (!items.some(n=>!n.hidden)) {
-            setZoom(1)
-            setPan({x: viewportSize.width / 2, y: viewportSize.height / 2})
+            navigation.setView({zoom: 1, pan: {x: viewportSize.width / 2, y: viewportSize.height / 2}})
             return
         }
         const view = fitBounds(combinedBounds(visibleUmlItems(items)), viewportSize)
-        setZoom(view.zoom)
-        setPan(view.pan)
+        if (view.zoom === zoom && view.pan.x === pan.x && view.pan.y === pan.y) return
+        previewNavigation()
+        navigation.setView(view)
     }
 
     function updateShapeStyle(changes: ShapeStyleChanges) {
@@ -637,11 +692,12 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
         const x = Math.max(8, Math.min(event.clientX - bounds.left, canvas.clientWidth - 228))
         const selectionTarget = !!shapeId || !!selectionBounds
         const y = Math.max(8, Math.min(event.clientY - bounds.top, canvas.clientHeight - (selectionTarget ? 460 : 220)))
+        const point = worldPoint(event)
         setContextMenu({
             x,
             y,
-            worldX: (event.clientX - bounds.left - pan.x) / zoom,
-            worldY: (event.clientY - bounds.top - pan.y) / zoom,
+            worldX: point.x,
+            worldY: point.y,
             target: selectionTarget ? "selection" : "canvas"
         })
     }
@@ -712,7 +768,7 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
             tabIndex={0}
             aria-label={`${diagram.name} UML canvas`}
             onDragOver={event => {if (canEditIdeation && event.dataTransfer.types.includes("application/x-zevont-uml-preset")) {event.preventDefault(); event.dataTransfer.dropEffect = "copy"}}}
-            onDrop={event => {if (!canEditIdeation) return; const preset = umlPresets.find(p => p.id === event.dataTransfer.getData("application/x-zevont-uml-preset")); if (!preset || !canvasRef.current) return; event.preventDefault(); const bounds = canvasRef.current.getBoundingClientRect(); addPreset(preset, {x: (event.clientX - bounds.left - pan.x) / zoom, y: (event.clientY - bounds.top - pan.y) / zoom})}}
+            onDrop={event => {if (!canEditIdeation) return; const preset = umlPresets.find(p => p.id === event.dataTransfer.getData("application/x-zevont-uml-preset")); if (!preset || !canvasRef.current) return; event.preventDefault(); addPreset(preset, worldPoint(event))}}
             onCopy={(event) => {
                 if (isEditingText(event.target) || tool !== "select" || !canEditIdeation || !selectedItems.length || groupStart.current.length) return
                 event.preventDefault()
@@ -791,7 +847,8 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
                     setItems(current=>current.map(item=>selectedIds.includes(item.id)&&!item.locked?translateUmlItems([item],offset)[0]:item))
                 }
             }}
-            className={`workshop-ideation${connecting ? " uml-connecting" : ""}${panningMode ? " hand-tool" : ""}${isPanning ? " panning" : ""}`}
+            className={`workshop-ideation uml-canvas${connecting ? " uml-connecting" : ""}${panningMode ? " hand-tool" : ""}${isPanning ? " panning" : ""}`}
+            data-navigating={simplifyText || undefined}
             onAuxClick={(event) => {
                 if (event.button === 1) event.preventDefault()
             }}
@@ -811,19 +868,35 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
             }}
             onPointerDown={beginPan}
             {...touch}
+            onPointerDownCapture={event => {
+                if (!event.currentTarget.contains(event.target as Node)) return
+                touch.onPointerDownCapture?.(event)
+                if (event.defaultPrevented || panStart.current || selectionStart.current || connectionGesture.current) return
+                finishPan()
+                finishWheel()
+                if (!event.isPrimary || !(event.button === 1 || event.button === 0 && panningMode)) return
+                if (isEditingText(event.target) || (event.target as Element).closest(
+                    ".workshop-canvas-minimap, .workshop-inline-text-toolbar, [data-uml-connection-suggestions], [role=dialog], .workshop-ideas-limit-notice",
+                )) return
+                event.stopPropagation()
+                beginPan(event)
+            }}
             onPointerCancel={()=>{cancelConnection();endPan()}}
-            onLostPointerCapture={()=>{cancelConnection();endPan()}}
+            onLostPointerCapture={event => {
+                if (event.target !== event.currentTarget) return
+                if (connectionGesture.current?.pointerId === event.pointerId) cancelConnection()
+                if (panStart.current?.pointerId === event.pointerId || selectionStart.current?.pointerId === event.pointerId) endPan()
+            }}
             onPointerMove={movePan}
-            onPointerUp={event=>{finishConnection(event);endPan()}}
+            onPointerUp={event => {
+                finishConnection(event)
+                if (panStart.current?.pointerId === event.pointerId) endPan(true)
+                else if (selectionStart.current?.pointerId === event.pointerId) endPan()
+            }}
             onContextMenu={openContextMenu}
             onWheel={handleWheel}
-            style={{
-                "--canvas-pan-x": `${pan.x}px`,
-                "--canvas-pan-y": `${pan.y}px`,
-                "--canvas-zoom": zoom,
-                ...canvasGridBackground(zoom, pan, 22),
-            } as CSSProperties}
         >
+            <div ref={navigation.grid} className="uml-canvas-grid" aria-hidden="true"/>
             <div className="workshop-ideas-limit-notice" onPointerDown={event => event.stopPropagation()}><WorkshopCanvasNotice tool="ideas" document={items}/></div>
             {(["error", "load-error", "conflict"].includes(saveStatus) || saveError) &&
                 <WorkshopToast variant="error" onPointerDown={(event) => event.stopPropagation()}>
@@ -844,10 +917,11 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
                                    hasGroupedItems={selectedItems.some((item) => item.groupId)}
                                    selectionCount={selectedItems.length} target={contextMenu.target} x={contextMenu.x}
                                    y={contextMenu.y} onAction={runContextAction}/>}
-            <div className="workshop-canvas-world" aria-label="Infinite UML canvas">
-                {items.filter(item=>!item.connection&&!item.hidden).map((item, index) => (
+            <div ref={navigation.world} className="workshop-canvas-world" aria-label="Infinite UML canvas">
+                {shapes.map(({item, bounds}, index) => selectedIdSet.has(item.id) || intersectsViewport(bounds, viewport) ? (
                     <CanvasCard canDrag={canEditIdeation && tool === "select" && !spacePanning && !item.locked && !connecting}
                                 showResizeHandles={selectedItems.length < 2} item={item} umlTheme={umlTheme} layer={index + 1} key={item.id}
+                                simplifyText={simplifyText}
                                 remoteSelectors={selectorsByShape.get(item.id)} selected={selectedIdSet.has(item.id)}
                                 textStyleCommand={textStyleCommand} onTextSelectionChange={(selection) => {
                         setActiveTextSelection(selection)
@@ -891,13 +965,14 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
                         setSnapGuides([]);
                         groupStart.current = [];
                         endHistoryTransaction()
-                    }} zoom={zoom}>
-                        <div className="uml-node-hit" data-locked={item.locked||!canEditIdeation} onPointerDown={event=>{if(item.locked){event.stopPropagation();setSelectedIds([item.id]);setPropertyItemId(item.id)}else if(connecting){const endpoint=umlEndpointAt([item],worldPoint(event),14/zoom);if(endpoint&&"shapeId"in endpoint)beginEdge(event,item,endpoint.side,endpoint.offset)}}}/>
-                        {canEditIdeation&&!panningMode&&!item.locked&&canConnectUmlShape(item)&&umlSides.map(side=><button key={side} type="button" className="uml-edge-handle" data-side={side} data-tooltip={`Drag to connect from ${side}`} aria-label={`Connect from ${side} edge`} onClick={event=>{if(event.detail===0){const start={shapeId:item.id,side,offset:.5},point=umlEndpointPoint(items,start),link=newUmlConnection(items,start,{x:point.x+100,y:point.y+60},connectionSymbol,connectionRouting);setItems(current=>[...current,link]);setSelectedIds([link.id]);setPropertyItemId(link.id)}}} onPointerDown={event=>beginEdge(event,item,side)} onDoubleClick={event=>event.stopPropagation()}/>)}
+                    }} zoom={zoom} getZoom={getZoom}>
+                        {(item.locked || !canEditIdeation || connecting) && <div className="uml-node-hit" data-locked={item.locked||!canEditIdeation} onPointerDown={event=>{if(item.locked){event.stopPropagation();setSelectedIds([item.id]);setPropertyItemId(item.id)}else if(connecting){const endpoint=umlEndpointAt([item],worldPoint(event),14/getZoom());if(endpoint&&"shapeId"in endpoint)beginEdge(event,item,endpoint.side,endpoint.offset)}}}/>}
+                        {canEditIdeation && !panningMode && !item.locked && canConnectUmlShape(item) &&
+                            (!simplifyText || connecting || selectedIdSet.has(item.id)) && umlSides.map(side=><button key={side} type="button" className="uml-edge-handle" data-side={side} data-tooltip={`Drag to connect from ${side}`} aria-label={`Connect from ${side} edge`} onClick={event=>{if(event.detail===0){const start={shapeId:item.id,side,offset:.5},point=umlEndpointPoint(items,start),link=newUmlConnection(items,start,{x:point.x+100,y:point.y+60},connectionSymbol,connectionRouting);setItems(current=>[...current,link]);setSelectedIds([link.id]);setPropertyItemId(link.id)}}} onPointerDown={event=>beginEdge(event,item,side)} onDoubleClick={event=>event.stopPropagation()}/>)}
                     </CanvasCard>
-                ))}
+                ) : null)}
                 {editingLabel && <UmlConnectionLabelEditor key={editingLabel.id} item={editingLabel} items={items} zoom={zoom} onCommit={commitConnectionLabel} onCancel={()=>setEditingLabelId(undefined)}/>}
-                <UmlConnectionsLayer canInteract={!panningMode} items={themedItems} selectedIds={selectedIds} canEdit={canEditIdeation&&!panningMode} zoom={zoom} draft={connectionDraft && withUmlThemeColors(connectionDraft, umlTheme)} onSelect={(id,additive)=>{setSelectedIds(current=>additive?(current.includes(id)?current.filter(n=>n!==id):[...current,id]):[id]);setPropertyItemId(id);setEditingLabelId(undefined);canvasRef.current?.focus({preventScroll:true})}} onEditLabel={editConnectionLabel} editingLabelId={editingLabel?.id} onEndpoint={(event,id,end)=>{const item=itemsRef.current.find(n=>n.id===id);if(item)startConnection(event,item,end)}} onBend={(event,id,index)=>{const item=itemsRef.current.find(n=>n.id===id);if(item)startConnection(event,item,"bend",index)}}/>
+                <UmlConnectionsLayer canInteract={!panningMode} items={themedItems} viewport={viewport} selectedIds={selectedIds} canEdit={canEditIdeation&&!panningMode} zoom={zoom} simplifyText={simplifyText} draft={connectionDraft && withUmlThemeColors(connectionDraft, umlTheme)} onSelect={(id,additive)=>{setSelectedIds(current=>additive?(current.includes(id)?current.filter(n=>n!==id):[...current,id]):[id]);setPropertyItemId(id);setEditingLabelId(undefined);canvasRef.current?.focus({preventScroll:true})}} onEditLabel={editConnectionLabel} editingLabelId={editingLabel?.id} onEndpoint={(event,id,end)=>{const item=itemsRef.current.find(n=>n.id===id);if(item)startConnection(event,item,end)}} onBend={(event,id,index)=>{const item=itemsRef.current.find(n=>n.id===id);if(item)startConnection(event,item,"bend",index)}}/>
                 {canEditIdeation && tool === "select" && selectedItems.length > 1 && selectedItems.every(n=>!n.connection&&!n.locked) && selectedItem && (
                     <CanvasCard
                         selectionBox
@@ -917,6 +992,7 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
                         }}
                         layer={items.length + 2}
                         zoom={zoom}
+                        getZoom={getZoom}
                         onSelect={() => {
                             groupStart.current = selectedItems.map((item) => ({...item}));
                             beginHistoryTransaction();
@@ -951,15 +1027,16 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
                                               }}/>)}
             </div>
 
-            <CanvasMinimap items={visibleUmlItems(themedItems)} viewport={{
+            <CanvasMinimap items={visibleItems} navigating={simplifyText} observeViewport={observeMinimapViewport} viewport={{
                 x: -pan.x / zoom,
                 y: -pan.y / zoom,
                 width: viewportSize.width / zoom,
                 height: viewportSize.height / zoom
-            }} onNavigate={(x, y) => setPan({
-                x: viewportSize.width / 2 - x * zoom,
-                y: viewportSize.height / 2 - y * zoom
-            })}/>
+            }} onNavigate={(x, y) => {
+                previewNavigation()
+                const {zoom} = navigation.displayed.current
+                navigation.previewView({zoom, pan: {x: viewportSize.width / 2 - x * zoom, y: viewportSize.height / 2 - y * zoom}})
+            }} onNavigateEnd={navigation.commitPreview}/>
         </div>
     )
 
@@ -1016,20 +1093,24 @@ export function PlaygroundCanvas({diagram, adapter, onBack, viewStorageKey, init
                 </div>
             </CanvasToolbar>
             <IdeasShortcutsDialog open={isHotkeysOpen} onOpenChange={setIsHotkeysOpen}/>
-            <div className="uml-editor-body">
+            <div className="uml-editor-body" ref={editorBody}>
                 <ResponsiveWorkshopPanel compact={compact} open={compact && showLibrary} onOpenChange={open => {if (!open) setDrawer(null)}} title={activeLibrary === "layers" ? "Layers" : "Shapes"} side="left">
-                    {showLibrary && <div className="uml-editor-rail">
+                    {showLibrary && <div className="uml-editor-rail" style={compact ? undefined : {width: panels.library}}>
                         {activeLibrary === "layers"
                             ? <UmlLayersPanel diagramId={diagram.id} items={items} selectedIds={selectedIds} canEdit={canEditIdeation}
                                               onSelect={id => {setSelectedIds([id]); setPropertyItemId(id); if (compact) closeLibrary()}}
                                               onUpdate={item => setItems(current => current.map(candidate => candidate.id === item.id ? item : candidate))}
                                               onClose={closeLibrary}/>
                             : <ShapeSelector umlType={diagram.type} allowDrag={!compact} onAdd={preset => {addPreset(preset); if (compact) closeLibrary()}} onClose={closeLibrary}/>}
+                        {!compact && <WorkshopPanelResizer side="left" label={activeLibrary === "layers" ? "Layers panel" : "Shapes panel"}
+                            width={panels.library} minimum={umlPanelMinimums.library} maximum={panels.limits.library} onResize={width => resizePanel("library", width)}/>}
                     </div>}
                 </ResponsiveWorkshopPanel>
                 {canvas}
                 <ResponsiveWorkshopPanel compact={compact} open={compact && showInspector} onOpenChange={open => {if (!open) setDrawer(null)}} title="Inspector" side="right">
-                    {showInspector && <div className="uml-editor-inspector" role="region" aria-label="Diagram inspector">
+                    {showInspector && <div className="uml-editor-inspector" role="region" aria-label="Diagram inspector" style={compact ? undefined : {width: panels.inspector}}>
+                        {!compact && <WorkshopPanelResizer side="right" label="Inspector panel"
+                            width={panels.inspector} minimum={umlPanelMinimums.inspector} maximum={panels.limits.inspector} onResize={width => resizePanel("inspector", width)}/>}
                         {!compact && <header className="uml-inspector-heading">Inspector</header>}
                         {canEditIdeation && tool === "select" && selectedItem ? (
                             selectedItem.connection ? <UmlConnectorPanel key={selectedItem.id} diagramId={diagram.id} item={selectedItem} theme={umlTheme} items={items} onChange={next=>setItems(current=>current.map(n=>n.id===next.id?next:n))} onDelete={deleteSelection}/> : (

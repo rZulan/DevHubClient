@@ -8,10 +8,23 @@ import {dirname,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import vm from 'node:vm'
 import ts from 'typescript'
+import {createElement} from 'react'
+import {renderToStaticMarkup} from 'react-dom/server'
 const require=createRequire(import.meta.url),cache=new Map()
 function load(path){if(cache.has(path))return cache.get(path);const exports={};cache.set(path,exports);const code=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;vm.runInNewContext(code,{exports,require:name=>{if(name.startsWith('.')){const base=resolve(dirname(path),name);for(const ext of ['.tsx','.ts'])if(existsSync(base+ext))return ext==='.tsx'?load(base+ext):require(base+ext)}return require(name)}},{filename:path});return exports}
 const {umlSvg}=load(fileURLToPath(new URL('../src/features/workshop/ideas/uml-export.tsx',import.meta.url)))
+const {UmlConnectionsLayer} = load(fileURLToPath(new URL('../src/features/workshop/ideas/uml-connections-layer.tsx', import.meta.url)))
 const fixture=()=>JSON.parse(readFileSync(new URL('../../api/tests/DevHub.ProjectToolsSmoke/Fixtures/uml-library.json',import.meta.url),'utf8')).diagrams[0]
+test('UML canvas keeps a visible link between offscreen endpoints and skips unrelated offscreen links', () => {
+ const template = fixture().items[2]
+ const link = (id, y) => ({...template, id, text: id,
+    connection: {...template.connection, start: {x: -1000, y}, end: {x: 1000, y}, routing: 'straight', bends: []}})
+ const props = {items: [link('crosses-view', 0), link('outside-view', 2000)], viewport: {x: -100, y: -100, width: 200, height: 200},
+    selectedIds: [], canEdit: false, zoom: 1}
+ const markup = renderToStaticMarkup(createElement(UmlConnectionsLayer, props))
+ assert.match(markup, /data-canvas-item-id="crosses-view"/)
+ assert.doesNotMatch(markup, /data-canvas-item-id="outside-view"/)
+})
 test('standalone SVG exports actual sized UML shapes, compartment text, relationships and safe labels',()=>{
  const diagram=fixture();diagram.name='<script>title</script>';diagram.items[0].umlDetails.name='<img src=x onerror=alert(1)>';diagram.items[2].text='owns <children>';diagram.items[2].connection.effect='attach()'
  const svg=umlSvg(diagram);assert.match(svg,/xmlns="http:\/\/www.w3.org\/2000\/svg"/);assert.match(svg,/width="200" height="180"/);assert.match(svg,/0\.\.\*/);assert.match(svg,/attach\(\)/);assert.match(svg,/&lt;img/);assert.equal(svg.includes('<script>'),false);assert.equal(svg.includes('<img'),false);assert.match(svg,/marker-start="url\(#/);assert.match(svg,/- id: UUID/)

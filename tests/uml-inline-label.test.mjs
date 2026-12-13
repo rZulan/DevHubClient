@@ -5,6 +5,8 @@ import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 import ts from 'typescript'
 import * as connections from '../src/features/workshop/uml-connections.ts'
+import * as canvasView from '../src/features/workshop/canvas-view.ts'
+import * as visibility from '../src/features/workshop/canvas-visibility.ts'
 
 const require=createRequire(import.meta.url)
 const compile=name=>ts.transpileModule(readFileSync(new URL(`../src/features/workshop/ideas/${name}.tsx`,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText
@@ -40,7 +42,9 @@ test('Shift+Enter and IME composition do not prematurely commit a label',()=>{
 
 function layer({canEdit=true,canInteract=true,locked=false,editingLabelId}={}){
  const exports={},edits=[],link={...item(),locked,text:'Label'},bendCalls=[]
- vm.runInNewContext(layerSource,{exports,require:name=>name==='react'?{useId:()=>':test:'}:name==='../uml-connections'?connections:require(name)})
+ const imports = {react: {useId: () => ':test:', useMemo: render => render(), memo: component => component},
+    '../uml-connections': connections, '../canvas-view': canvasView, '../canvas-visibility': visibility}
+ vm.runInNewContext(layerSource,{exports,require:name=>imports[name] ?? require(name)})
  const tree=exports.UmlConnectionsLayer({items:[link],selectedIds:[link.id],canEdit,canInteract,editingLabelId:editingLabelId?link.id:undefined,zoom:1,onSelect(){},onEditLabel:id=>edits.push(id),onEndpoint(){},onBend:(...args)=>bendCalls.push(args)})
  return{tree,edits,link,bendCalls,group:all(tree).find(n=>n.props['data-canvas-item-id']===link.id)}
 }

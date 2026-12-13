@@ -31,6 +31,16 @@
 .uml-connection-line {fill:none;pointer-events:none;stroke-linejoin:round;stroke-linecap:round}
 .uml-connection-hit {fill:none;stroke:transparent;pointer-events:stroke;cursor:pointer}
 .uml-live-connection text {paint-order:stroke;stroke:var(--background);stroke-width:4px;stroke-linejoin:round;pointer-events:all;cursor:text;white-space:pre}
+.uml-text-skeleton {
+    display: inline-block;
+    max-inline-size: 85%;
+    block-size: calc(var(--uml-skeleton-lines) * 1lh);
+    vertical-align: top;
+    background: linear-gradient(to bottom, transparent calc(50% - .2em), currentColor calc(50% - .2em) calc(50% + .2em), transparent calc(50% + .2em)) 0 0 / 100% 1lh;
+    opacity: .3;
+    pointer-events: none;
+}
+.uml-connection-text-skeleton { fill: var(--muted-foreground); opacity: .3; pointer-events: none; }
 .uml-live-connection.selected .uml-connection-hit {stroke:color-mix(in srgb,var(--primary) 16%,transparent)}
 .uml-live-connection:focus-visible .uml-connection-hit { stroke: color-mix(in srgb, var(--primary) 45%, transparent); }
 .uml-live-connection.preview {opacity:.75;pointer-events:none}
@@ -116,7 +126,9 @@
 .uml-element-actor {justify-content:flex-end}.uml-element-actor .uml-element-name {font-weight:400}
 .uml-element-package .uml-element-name {padding-top:25%}
 .uml-properties-fieldset,.uml-element-fields,.uml-connector-panel fieldset {display:contents;border:0;padding:0;margin:0;min-width:0}
-.uml-element-fields details,.uml-connector-panel details {display:grid;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.uml-element-fields details,.uml-connector-panel details {padding:10px 0;border-bottom:1px solid var(--border)}
+.uml-connector-panel details {display:grid;gap:10px}
+.uml-element-fields .workshop-property-field + .workshop-property-field {margin-block-start:10px}
 .uml-element-fields summary,.uml-connector-panel summary {font-size:12px;font-weight:600;cursor:pointer;margin-bottom:10px}
 .uml-connector-panel label {display:grid;gap:5px;font-size:11px;color:var(--muted-foreground);margin-block:7px}
 .uml-connector-panel input,.uml-connector-panel textarea,.uml-element-fields input,.uml-element-fields textarea,.uml-layers>input {width:100%;min-width:0;border:1px solid var(--border);border-radius:6px;background:var(--background);padding:7px;color:var(--foreground);font-size:12px;resize:vertical}
@@ -191,10 +203,21 @@
 .uml-connection-tools [data-workshop-select] { min-width: 0; max-width: 152px; margin-inline-start: 4px; font-size: 12px; }
 .uml-editor-body { display: flex; flex: 1; min-width: 0; min-height: 0; }
 .uml-editor-body > .workshop-ideation { flex: 1; width: auto; min-width: 0; }
+.uml-editor-body > .uml-canvas { background-image: none; }
+.uml-canvas-grid {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transform-origin: 0 0;
+    background-image: radial-gradient(var(--workshop-canvas-dot) 1px, transparent 1px);
+}
+.uml-canvas > .workshop-canvas-world { width: 0; height: 0; }
+.uml-canvas:is(.panning, [data-navigating]) > :is(.uml-canvas-grid, .workshop-canvas-world) { will-change: transform; }
 .uml-editor-body .workshop-ideas-limit-notice { top: 12px; }
 
 .uml-editor-rail,
 .uml-editor-inspector {
+    position: relative;
     display: flex;
     flex: none;
     flex-direction: column;
@@ -246,29 +269,17 @@
 .uml-editor-rail .shape-library-search { min-height: 32px; }
 .uml-editor-rail .shape-library-category select { min-height: 30px; }
 .uml-editor-rail .shape-library-count { display: none; }
-.uml-editor-rail .shape-library-content { flex: 1; padding: 9px; }
+.uml-editor-rail .shape-library-content { flex: 1; padding: 6px; }
 .uml-editor-rail .shape-library-section + .shape-library-section { margin-top: 10px; padding-top: 9px; }
-.uml-editor-rail .shape-library-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+.uml-editor-rail .shape-library-grid { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 2px; }
 .uml-editor-rail .shape-library-card {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    gap: 2px;
-    min-height: 52px;
-    padding: 3px 2px;
+    grid-template-columns: minmax(0, 1fr);
+    place-items: center;
+    min-height: 36px;
+    padding: 2px;
     border-radius: 5px;
-    text-align: center;
 }
 .uml-editor-rail .shape-library-artboard { width: 32px; height: 27px; background: none; color: var(--popover-foreground); }
-.uml-editor-rail .shape-library-name {
-    max-width: 100%;
-    overflow: hidden;
-    font-size: 10px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.uml-editor-rail .shape-library-add { display: none; }
-.uml-editor-rail .shape-library-footer { padding-inline: 9px; }
 .uml-editor-rail .uml-layers > input { width: auto; margin: 8px; }
 .uml-editor-rail .uml-layer-list .connection-node-anchor > button { flex-shrink: 0; }
 
@@ -276,8 +287,6 @@
 .workshop-drawer .uml-editor-inspector { flex: 1; width: 100%; border: 0; }
 .workshop-drawer .uml-editor-rail :is(.shape-library-header, .uml-layers > header) { display: none; }
 .workshop-drawer .uml-editor-rail .shape-library-tools { padding-top: 9px; }
-.workshop-drawer .uml-editor-rail .shape-library-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.workshop-drawer .uml-editor-rail .shape-library-card { min-height: 56px; }
 
 @media (max-width: 600px) {
     .uml-diagram-name { width: 108px; }
@@ -286,6 +295,7 @@
     .uml-toolbar-menus button { padding-inline: 6px; }
 }
 @media (pointer: coarse) {
+    .uml-editor-rail .shape-library-card { min-height: 44px; }
     .uml-editor-toolbar button { min-height: 36px; }
     .uml-diagram-name { height: 36px; font-size: 16px; }
 }

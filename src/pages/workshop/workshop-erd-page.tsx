@@ -233,8 +233,13 @@ function ErdEditor() {
                                 <ConnectionLightning node={{kind: "erd-table", id: table.id, label: table.name}}/>
                             </span>
                         </header>
-                        {table.fields.map(item => <div role="button" tabIndex={0} key={item.id} className={`erd-field-row connection-node-anchor ${selected?.id === table.id && field?.id === item.id ? "active" : ""}`} onPointerDown={event => event.stopPropagation()} onClick={() => {selectTables([table.id]); setFieldId(item.id); setPropertiesTab("columns"); setPropertiesCollapsed(false)}} onKeyDown={event => {if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {event.preventDefault(); selectTables([table.id]); setFieldId(item.id); setPropertiesTab("columns"); setPropertiesCollapsed(false)}}}>
-                            <span className="erd-field-key">{item.primary ? <KeyRound/> : renderIndex.foreignKeys.get(table.id)?.has(item.id) ? <Link2/> : null}</span>
+                        {table.fields.map(item => <div key={item.id} className={`erd-field-row connection-node-anchor ${selected?.id === table.id && field?.id === item.id ? "active" : ""}`}
+                            onPointerDown={event => event.stopPropagation()}
+                            onClick={() => {selectTables([table.id]); setFieldId(item.id); setPropertiesTab("columns"); setPropertiesCollapsed(false)}}>
+                            <button type="button" className="erd-field-key" aria-label={`Select column ${table.name}.${item.name}`}
+                                    aria-pressed={selected?.id === table.id && field?.id === item.id}>
+                                {item.primary ? <KeyRound/> : renderIndex.foreignKeys.get(table.id)?.has(item.id) ? <Link2/> : null}
+                            </button>
                             <ErdEditableName name={item.name} label={`Rename column ${table.name}.${item.name}`} canEdit={canEdit} onChange={name => setDocument(current => ({...current, tables: current.tables.map(value => value.id === table.id ? {...value, fields: value.fields.map(column => column.id === item.id ? {...column, name} : column)} : value)}))}/>
                             <span className="erd-table-card-meta">
                                 <small data-tooltip={item.autoIncrement ? "Generated ID" : undefined}>{erdDisplayType(item)}{item.autoIncrement ? " ↗" : ""}</small>

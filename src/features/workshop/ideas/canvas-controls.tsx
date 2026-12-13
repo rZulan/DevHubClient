@@ -33,11 +33,12 @@ export function ZoomControls({zoom, onZoom, onFit}: {
     onZoom: (zoom: number) => void;
     onFit: () => void
 }) {
+    const percentage = `${Number((zoom * 100).toPrecision(3))}%`
     return <div className="workshop-zoom-control" onPointerDown={(event) => event.stopPropagation()}>
         <Button aria-label="Zoom out" onClick={() => onZoom(zoom / 1.2)} size="icon-sm" type="button"
                 variant="ghost"><Minus/></Button>
-        <Button className="workshop-zoom-value" aria-label="Reset zoom to 100%" data-tooltip="Reset to 100%" onClick={() => onZoom(1)} size="sm" type="button"
-                variant="ghost">{Number((zoom * 100).toPrecision(3))}%</Button>
+        <Button className="workshop-zoom-value" aria-label={`${percentage}, reset zoom to 100%`} data-tooltip="Reset to 100%" onClick={() => onZoom(1)} size="sm" type="button"
+                variant="ghost">{percentage}</Button>
         <Button aria-label="Zoom in" onClick={() => onZoom(zoom * 1.2)} size="icon-sm" type="button"
                 variant="ghost"><Plus/></Button>
         <span/>

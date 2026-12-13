@@ -103,17 +103,19 @@ export function ShapeSelector({onAdd, onClose, umlType, allowDrag = umlType !== 
                 {sections.length > 1 && <h3 className="shape-library-section-heading">{name}</h3>}
                 <div className="shape-library-grid">{shapes.map(preset =>
                     <button className="shape-library-card" type="button" key={preset.id} aria-label={"Add " + preset.label.toLowerCase()}
-                        data-tooltip={`${preset.label} · Click to add${allowDrag ? " or drag to canvas" : ""}`} draggable={allowDrag}
+                        data-tooltip={isUml ? preset.label : `${preset.label} · Click to add${allowDrag ? " or drag to canvas" : ""}`} draggable={allowDrag}
                         onDragStart={event => {event.dataTransfer.setData("application/x-zevont-uml-preset", preset.id); event.dataTransfer.effectAllowed = "copy"}}
                         onClick={() => {onAdd(preset); setNotice(preset.kind === "arrow" && isUml ? `${preset.label} connector selected` : `${preset.label} added to canvas`)}}>
-                        <PresetPreview preset={preset}/><span className="shape-library-name">{preset.label}</span>
-                        <Plus className="shape-library-add" aria-hidden="true"/>
+                        <PresetPreview preset={preset}/>
+                        {!isUml && <><span className="shape-library-name">{preset.label}</span>
+                            <Plus className="shape-library-add" aria-hidden="true"/></>}
                     </button>)}</div>
             </section>)}
             {matches.length === 0 && <div className="shape-library-empty"><Search aria-hidden="true"/><strong>No shapes found</strong>
                 <button type="button" onClick={() => {setCategory("all"); clearSearch()}}>Browse all shapes</button>
             </div>}
         </div>
-        <footer className="shape-library-footer">{notice ? <Check aria-hidden="true"/> : <MousePointer2 aria-hidden="true"/>}<span aria-live="polite">{notice || (allowDrag ? "Click to add or drag to place" : "Click a shape to add it")}</span><kbd>Esc</kbd></footer>
+        {isUml ? <span className="sr-only" role="status">{notice}</span>
+            : <footer className="shape-library-footer">{notice ? <Check aria-hidden="true"/> : <MousePointer2 aria-hidden="true"/>}<span aria-live="polite">{notice || (allowDrag ? "Click to add or drag to place" : "Click a shape to add it")}</span><kbd>Esc</kbd></footer>}
     </aside>
 }

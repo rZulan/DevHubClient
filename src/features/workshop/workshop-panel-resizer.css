@@ -1,0 +1,19 @@
+.workshop-panel-resizer {
+    position: absolute;
+    z-index: 22;
+    inset-block: 0;
+    width: 8px;
+    cursor: col-resize;
+    touch-action: none;
+    user-select: none;
+    outline: none;
+}
+.workshop-panel-resizer[data-side="left"] {right: -4px}
+.workshop-panel-resizer[data-side="right"] {left: -4px}
+.workshop-panel-resizer::after {content: ""; position: absolute; inset-block: 0; left: 3px; width: 2px}
+.workshop-panel-resizer:is(:hover, :focus-visible, [data-resizing="true"])::after {background: var(--primary)}
+:is(.uml-editor, .connections-page-map):has(.workshop-panel-resizer[data-resizing="true"]),
+:is(.uml-editor, .connections-page-map):has(.workshop-panel-resizer[data-resizing="true"]) * {
+    cursor: col-resize !important;
+    user-select: none !important;
+}

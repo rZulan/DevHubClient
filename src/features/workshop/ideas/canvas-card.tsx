@@ -1,4 +1,4 @@
-import {UmlElementContent, UmlStateText} from "./uml-element-content"
+import {UmlElementContent, UmlShapeTextPreview, UmlStateText} from "./uml-element-content"
 import {ShapeGeometry} from "./shape-geometry"
 import {shapeLabel} from "../shape-catalog"
 import {Bold, Italic, RotateCcw, Strikethrough, Underline} from "lucide-react"
@@ -12,6 +12,7 @@ import {
     type PointerEvent,
     useEffect,
     useLayoutEffect,
+    useMemo,
     useRef,
     useState,
 } from "react"
@@ -40,6 +41,7 @@ type CanvasCardProps = {
     canDrag: boolean
     item: CanvasItem
     umlTheme?: UmlColorMode
+    simplifyText?: boolean
     onChange: (next: CanvasItem) => void
     onRotateChange?: (next: CanvasItem) => void
     onDragChange: (next: CanvasItem, direction: ResizeDirection | undefined, bypass: boolean) => void
@@ -48,6 +50,7 @@ type CanvasCardProps = {
     selected: boolean
     layer: number
     zoom: number
+    getZoom?: () => number
     remoteSelectors?: string[]
     textStyleCommand?: TextStyleCommand
     onTextSelectionChange?: (selection: TextSelection | undefined) => void
@@ -63,6 +66,7 @@ export function CanvasCard({
                                canDrag,
                                item,
                                umlTheme,
+                               simplifyText = false,
                                onChange,
                                onRotateChange,
                                onDragChange,
@@ -71,6 +75,7 @@ export function CanvasCard({
                                selected,
                                layer,
                                zoom,
+                               getZoom,
                                remoteSelectors = [],
                                textStyleCommand,
                                onTextSelectionChange
@@ -179,7 +184,7 @@ export function CanvasCard({
             pointerX: event.clientX,
             pointerY: event.clientY,
             item,
-            zoom,
+            zoom: getZoom?.() ?? zoom,
             direction
         }
         setResizing(direction)
@@ -367,13 +372,26 @@ export function CanvasCard({
     }
 
     const isState = item.umlSymbol === "state"
+    const showTextSkeleton = simplifyText && !editingPart
     const showStateCompartments = isState && editingPart !== "text"
     const showShapeText = item.kind !== "note" && (!item.umlDetails || isState)
         && Boolean(item.text || editingPart === "text" || (isState && item.umlDetails))
     const textAlignment = item.verticalAlign === "top" ? "flex-start" : item.verticalAlign === "bottom" ? "flex-end" : "center"
     const textInset = Math.max(8, item.outlineStyle === "none" ? 0 : item.outlineWidth + 4)
 
-    const displayItem = umlTheme ? withUmlThemeColors(item, umlTheme) : item
+    const displayItem = useMemo(() => umlTheme ? withUmlThemeColors(item, umlTheme) : item, [item, umlTheme])
+    const textPreview = useMemo(() => <UmlShapeTextPreview item={displayItem}/>, [displayItem])
+    const geometry = useMemo(() => {
+        if (!selectionBox && displayItem.umlSymbol) return <ShapeGeometry item={displayItem}/>
+        if (selectionBox || ["rectangle", "note", "entity", "text"].includes(item.kind)) {
+            return <span aria-hidden="true" className="workshop-shape-outline" style={{
+                borderColor: item.outlineColor,
+                borderWidth: item.outlineWidth,
+                borderStyle: item.outlineStyle,
+            }}/>
+        }
+        return <ShapeGeometry item={item}/>
+    }, [displayItem, item, selectionBox])
     const style = {
         "--canvas-ui-scale": screenScale,
         left: item.x,
@@ -429,27 +447,24 @@ export function CanvasCard({
                     ><Icon/></button>)}
                 </div>}
             {children}
-            {!selectionBox && item.umlSymbol ? <ShapeGeometry item={displayItem}/> : selectionBox || ["rectangle", "note", "entity", "text"].includes(item.kind) ?
-                <span aria-hidden="true" className="workshop-shape-outline" style={{
-                    borderColor: item.outlineColor,
-                    borderWidth: item.outlineWidth,
-                    borderStyle: item.outlineStyle
-                }}/> : <ShapeGeometry item={item}/>}
+            {geometry}
             {!selectionBox && remoteSelectors.length > 0 &&
                 <div className="workshop-remote-selectors" style={{"--canvas-ui-scale": screenScale} as CSSProperties}>
                     {remoteSelectors.map(username => <span key={username}>{username}</span>)}
                 </div>}
-            {!selectionBox && item.kind === "note" && <div className="workshop-note-content">
+            {!selectionBox && showTextSkeleton && textPreview}
+            {!selectionBox && !showTextSkeleton && item.kind === "note" && <div className="workshop-note-content">
                 <strong data-note-part="header" style={noteTextCss(item.noteHeaderStyle, displayItem.fillColor)}
-                        onDoubleClick={(event) => beginEditing("noteHeader", event)} {...editorProps("noteHeader", 10000)}><RichTextContent
-                    runs={editingPart === "noteHeader" ? editingInitialRuns.current : runsFor(item, "noteHeader")}/></strong>
+                        onDoubleClick={(event) => beginEditing("noteHeader", event)} {...editorProps("noteHeader", 10000)}>
+                    <RichTextContent runs={editingPart === "noteHeader" ? editingInitialRuns.current : runsFor(item, "noteHeader")}/>
+                </strong>
                 <p data-note-part="body" style={{...noteTextCss(item.noteBodyStyle, displayItem.fillColor), opacity: 1}}
                    onDoubleClick={(event) => beginEditing("noteBody", event)} {...editorProps("noteBody", 100000)}>
-                    <RichTextContent
-                        runs={editingPart === "noteBody" ? editingInitialRuns.current : runsFor(item, "noteBody")}/></p>
+                    <RichTextContent runs={editingPart === "noteBody" ? editingInitialRuns.current : runsFor(item, "noteBody")}/>
+                </p>
             </div>}
-            {!selectionBox && item.umlDetails && !isState && <UmlElementContent item={displayItem}/>}
-            {!selectionBox && showShapeText &&
+            {!selectionBox && !showTextSkeleton && item.umlDetails && !isState && <UmlElementContent item={displayItem}/>}
+            {!selectionBox && !showTextSkeleton && showShapeText &&
                 <div className={`workshop-shape-text${showStateCompartments ? " uml-state-text" : ""}`} style={{
                     textAlign: item.textAlign,
                     justifyContent: showStateCompartments && item.verticalAlign !== "top" ? `safe ${textAlignment}` : textAlignment,
@@ -464,8 +479,9 @@ export function CanvasCard({
                     textDecoration: [item.underline ? "underline" : "", item.strikethrough ? "line-through" : ""].filter(Boolean).join(" ") || "none",
                     padding: showStateCompartments ? `${textInset}px 0` : textInset,
                 }}>{showStateCompartments ? <UmlStateText item={displayItem} inset={textInset}/> :
-                    <span {...editorProps("text", 100000)}><RichTextContent
-                        runs={editingPart === "text" ? editingInitialRuns.current : runsFor(item, "text")}/></span>}
+                    <span {...editorProps("text", 100000)}>
+                        <RichTextContent runs={editingPart === "text" ? editingInitialRuns.current : runsFor(item, "text")}/>
+                    </span>}
                 </div>}
             {selected && canDrag && !editingPart && showResizeHandles && rotationGuideAngle !== undefined &&
                 <svg aria-hidden="true" className="workshop-rotation-guide" viewBox="0 0 100 100" style={{

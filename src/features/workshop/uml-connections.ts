@@ -41,13 +41,23 @@ export function upgradeUmlConnections(items:CanvasItem[]):CanvasItem[]{
         return {...item,connection:{start:umlEndpointAt(items,start)??start,end:umlEndpointAt(items,end)??end,routing:"straight",bends:[],sourceMultiplicity:"",targetMultiplicity:"",sourceRole:"",targetRole:"",guard:"",effect:"",number:null} as UmlConnection}
     }))
 }
-export function umlConnectionRoute(items: CanvasItem[], item: CanvasItem) {
-    const c=item.connection!, start=umlEndpointPoint(items,c.start), end=umlEndpointPoint(items,c.end), sourceId="shapeId" in c.start?c.start.shapeId:null, source=items.find(n=>n.id===sourceId)
-    const sideVector=(e:UmlEndpoint,from:UmlPoint,to:UmlPoint):UmlPoint=>{
-        if("shapeId"in e){const shape=items.find(n=>n.id===e.shapeId)!;let x=e.side==="left"?-1:e.side==="right"?1:0,y=e.side==="top"?-1:e.side==="bottom"?1:0;if(shape.flipHorizontal)x=-x;if(shape.flipVertical)y=-y;return rotate({x,y},{x:0,y:0},shape.rotation)}
+export function umlConnectionRoute(items: CanvasItem[], item: CanvasItem, index?: ReadonlyMap<string, CanvasItem>) {
+    const c = item.connection!
+    const attachedShape = (endpoint: UmlEndpoint) => "shapeId" in endpoint
+        ? index ? index.get(endpoint.shapeId) : items.find(node => node.id === endpoint.shapeId)
+        : undefined
+    const source = attachedShape(c.start)
+    const target = attachedShape(c.end)
+    const point = (endpoint: UmlEndpoint, shape?: CanvasItem) => "shapeId" in endpoint
+        ? shape ? umlAnchorPoint(shape, endpoint.side, endpoint.offset) : {x: 0, y: 0}
+        : endpoint
+    const start = point(c.start, source)
+    const end = point(c.end, target)
+    const sideVector=(e:UmlEndpoint,shape:CanvasItem|undefined,from:UmlPoint,to:UmlPoint):UmlPoint=>{
+        if(shape && "shapeId"in e){let x=e.side==="left"?-1:e.side==="right"?1:0,y=e.side==="top"?-1:e.side==="bottom"?1:0;if(shape.flipHorizontal)x=-x;if(shape.flipVertical)y=-y;return rotate({x,y},{x:0,y:0},shape.rotation)}
         const dx=to.x-from.x,dy=to.y-from.y;return Math.abs(dx)>=Math.abs(dy)?{x:dx>=0?1:-1,y:0}:{x:0,y:dy>=0?1:-1}
     }
-    const a=sideVector(c.start,start,end), b=sideVector(c.end,end,start), stub=30, first={x:start.x+a.x*stub,y:start.y+a.y*stub},last={x:end.x+b.x*stub,y:end.y+b.y*stub}
+    const a=sideVector(c.start,source,start,end), b=sideVector(c.end,target,end,start), stub=30, first={x:start.x+a.x*stub,y:start.y+a.y*stub},last={x:end.x+b.x*stub,y:end.y+b.y*stub}
     let points:UmlPoint[],path:string
     if(c.bends.length) points=[start,...c.bends,end]
     else if(source&&"shapeId"in c.end&&c.end.shapeId===source.id){const right=source.x+source.width+60,top=source.y-50;points=[start,first,{x:right,y:first.y},{x:right,y:top},{x:last.x,y:top},last,end]}
