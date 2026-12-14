@@ -1,12 +1,25 @@
 import {useEffect, useId, useLayoutEffect, useRef, useState} from "react"
 import {createPortal} from "react-dom"
 
+import {BreadcrumbTrail} from "@/components/ui/breadcrumb-trail"
 import {tooltipClassName, tooltipDelay} from "@/components/ui/tooltip"
 
-type TooltipTarget = {anchor: Element; label: string}
+type TooltipTarget = {anchor: Element; label: string; trail?: string[]}
 
 function findTrigger(target: EventTarget | null) {
-    return target && "closest" in target ? (target as Element).closest("[data-tooltip]:not([data-tooltip=''])") : null
+    return target && "closest" in target
+        ? (target as Element).closest("[data-tooltip]:not([data-tooltip='']), [data-tooltip-breadcrumb]") : null
+}
+
+function readTrail(trigger: Element): string[] | undefined {
+    const value = trigger.getAttribute("data-tooltip-breadcrumb")
+    if (!value) return
+    try {
+        const segments: unknown = JSON.parse(value)
+        if (Array.isArray(segments) && segments.length && segments.every(segment => typeof segment === "string")) return segments
+    } catch {
+        // Ignore an invalid optional breadcrumb and use the text label.
+    }
 }
 
 function containsTarget(element: Element | null, target: EventTarget | null) {
@@ -36,12 +49,14 @@ export function TooltipHost({ownerDocument = document}: {ownerDocument?: Documen
         }
 
         function show(trigger: Element | null, delay: number) {
-            const label = trigger?.getAttribute("data-tooltip")?.trim()
-            if (!view || !trigger || !label) return
+            if (!view || !trigger) return
+            const trail = readTrail(trigger)
+            const label = trigger.getAttribute("data-tooltip")?.trim() ?? ""
+            if (!label && !trail) return
             dismiss()
             anchor = trigger
             const open = () => {
-                if (trigger.isConnected) setActive({anchor: trigger, label})
+                if (trigger.isConnected) setActive({anchor: trigger, label, trail})
             }
             if (delay) showTimer = view.setTimeout(open, delay)
             else open()
@@ -119,8 +134,10 @@ export function TooltipHost({ownerDocument = document}: {ownerDocument?: Documen
     }, [active, id, ownerDocument])
 
     return active && createPortal(
-        <div className="fixed z-[60]" key={active.label} ref={wrapper}>
-            <div className={`${tooltipClassName} wrap-anywhere`} data-slot="tooltip-content" id={id} role="tooltip">{active.label}</div>
+        <div className={active.trail ? "fixed z-[70]" : "fixed z-[60]"} key={active.label} ref={wrapper}>
+            {active.trail ? <div className="tooltip-breadcrumb-content" data-slot="tooltip-content" data-caption={active.label ? "" : undefined} id={id} role="tooltip">
+                <BreadcrumbTrail segments={active.trail}/>{active.label && <span>{active.label}</span>}
+            </div> : <div className={`${tooltipClassName} wrap-anywhere`} data-slot="tooltip-content" id={id} role="tooltip">{active.label}</div>}
         </div>,
         ownerDocument.body,
     )

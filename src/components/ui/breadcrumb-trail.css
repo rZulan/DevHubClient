@@ -1,0 +1,68 @@
+.breadcrumb-trail {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: .24rem;
+    max-inline-size: 100%;
+    color: var(--popover-foreground);
+    font-size: .75rem;
+    line-height: 1.25;
+    text-align: start;
+    vertical-align: middle;
+    white-space: normal;
+}
+
+.breadcrumb-trail-segment {
+    --tip: .5rem;
+    --shape: polygon(0 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, 0 100%, var(--tip) 50%);
+    --fill: color-mix(in oklab, var(--popover-foreground) 8%, var(--popover));
+    position: relative;
+    isolation: isolate;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: .29rem .86rem .29rem .8rem;
+    overflow-wrap: anywhere;
+}
+
+.breadcrumb-trail-segment:nth-child(2) {
+    --shape: polygon(0 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, 0 100%);
+    padding-inline-start: .52rem;
+}
+
+.breadcrumb-trail-segment:last-child {
+    --fill: color-mix(in oklab, var(--primary) 18%, var(--popover));
+    font-weight: 600;
+}
+
+.breadcrumb-trail-segment::before,
+.breadcrumb-trail-segment::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    clip-path: var(--shape);
+    background: color-mix(in oklab, var(--foreground) 21%, var(--fill));
+}
+
+.breadcrumb-trail-segment::after {
+    inset: 1px 2px;
+    background: var(--fill);
+}
+
+.breadcrumb-trail-segment:dir(rtl)::before,
+.breadcrumb-trail-segment:dir(rtl)::after {transform: scaleX(-1)}
+
+.tooltip-breadcrumb-content {
+    display: grid;
+    gap: .35rem;
+    max-inline-size: min(32rem, calc(100vw - 1rem));
+    font-size: .75rem;
+    color: var(--popover-foreground);
+    overflow-wrap: anywhere;
+}
+
+.tooltip-breadcrumb-content[data-caption] {
+    padding: .42rem .5rem;
+    border: 1px solid var(--border);
+    border-radius: .5rem;
+    background: var(--popover);
+}

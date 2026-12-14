@@ -241,30 +241,27 @@ export function ConnectionGraph({graph, title, hideTitle, toolbar, legend, messa
             })}>
             <desc>{vertices.map(node => [node.label, ...(node.roles ?? [])].join(" · ")).join(", ")}</desc>
             {graph.edges.map((edge, index) => <GraphEdge key={index} edge={edge} positions={positions}/>)}
-            {vertices.map((node, index) => {
+            {vertices.map(node => {
                 const isRoot = node.id === graph.rootId
                 const activate = node.focus ?? node.open ?? node.highlight
                 const actionLabel = node.focus ? "View connections" : node.open ? "View connection" : "Highlight connections"
                 const radius = isRoot ? 9 : node.open ? 6 : 4.5
                 const name = node.label.length > 27 ? `${node.label.slice(0, 26)}…` : node.label
                 const label = !dense || node.tone === "source" || node.emphasis === "selected" || (node.open && vertices.length <= 85) || node.roles?.length
-                const initialX = graph.vertices[index].x
-                const anchor = initialX < -10 ? "end" : initialX > 10 ? "start" : "middle"
-                const labelX = anchor === "end" ? -radius - 8 : anchor === "start" ? radius + 8 : 0
-                const labelY = anchor === "middle" ? -radius - 11 : 4
+                const labelY = -radius - 11
                 return <g key={node.id} className="connection-graph-node" data-tone={node.tone} data-tool={node.tool}
                     data-graph-node={node.id} data-graph-control={activate ? "" : undefined} data-root={isRoot ? "" : undefined} data-emphasis={node.emphasis}
                     transform={`translate(${node.x} ${node.y})`} role={activate ? "button" : undefined}
                     aria-label={activate ? `${actionLabel} for ${node.label}` : node.label} tabIndex={activate ? 0 : undefined}
-                    data-tooltip={[node.label, node.detail, ...(node.roles ?? [])].filter(Boolean).join(" · ")}
+                    data-tooltip={[node.path ? undefined : node.label, node.detail, ...(node.roles ?? [])].filter(Boolean).join(" · ")}
+                    data-tooltip-breadcrumb={node.path ? JSON.stringify(node.path) : undefined}
                     onClick={activate} onKeyDown={activate && (event => {
                         if (event.key === "Enter" || event.key === " ") {event.preventDefault(); activate()}
                     })}>
                     <circle className="connection-graph-hit-area" r={16} fill="transparent"/>
                     <circle className="connection-graph-dot" r={radius}/>
-                    {Boolean(label) && <text className="connection-graph-label" x={labelX} y={labelY} textAnchor={anchor}>{name}</text>}
-                    {!!node.roles?.length && <text className="connection-graph-role" x={labelX} y={labelY + (anchor === "middle" ? -15 : 15)}
-                        textAnchor={anchor}>{node.roles.join(" · ")}</text>}
+                    {Boolean(label) && <text className="connection-graph-label" y={labelY} textAnchor="middle">{name}</text>}
+                    {!!node.roles?.length && <text className="connection-graph-role" y={labelY - 20} textAnchor="middle">{node.roles.join(" · ")}</text>}
                 </g>
             })}
         </svg>

@@ -8,6 +8,7 @@ import {workshopQueryPending} from "../workshop-query-pending"
 import {ConnectionLoadError} from "./connection-load-error"
 import {useConnectionNodesQuery, type ConnectionCapability, type ConnectionNode, type ConnectionScope} from "./connections-api"
 import {nodeKey} from "./connections-model"
+import {connectionNodePath} from "./connection-node-path"
 import {buildConnectionNodeTree, type ConnectionTreeItem} from "./connection-node-tree"
 
 const pageSize = 50
@@ -21,7 +22,8 @@ function NodeButton({node, added, onAdd, compact = false}: TreeActions & {node: 
     const Icon = node.unavailable ? Minus : status ? Check : Plus
     const action = <Icon className="connection-tree-action-icon" aria-hidden="true"/>
     return <button type="button" className={compact ? "connection-tree-add" : "connection-tree-row connection-tree-leaf"}
-        aria-label={`${status ?? "Add"} ${node.label}`} aria-disabled={status ? true : undefined} title={status ?? (compact ? `Add ${node.label}` : node.path)}
+        aria-label={`${status ?? "Add"} ${node.label}`} aria-disabled={status ? true : undefined}
+        data-tooltip={status} data-tooltip-breadcrumb={JSON.stringify(connectionNodePath(node.path, node.label))}
         onClick={() => {if (!status) onAdd(node)}}>
         {compact ? action : <><File aria-hidden="true"/><span className="connection-tree-label">{node.label}</span>
             <span className="connection-tree-leaf-action">{action}</span></>}

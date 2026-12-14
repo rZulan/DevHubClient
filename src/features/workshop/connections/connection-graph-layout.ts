@@ -1,22 +1,32 @@
 import type {ConnectionCapability, ConnectionNode, ConnectionRule} from "./connections-api"
+import {arrangeBranches, graphBounds, graphColumnSpacing, graphRowSpacing} from "./connection-graph-positions"
+import {arrangeProjectComponent} from "./connection-map-positions"
+import {connectionNodePath} from "./connection-node-path"
 import {actionOutputTargets, nodeKey, nodeTool, sameNode, type ConnectionSummary} from "./connections-model"
 
 export type Point = {x: number; y: number}
 type NodeTone = "source" | "connection" | "condition" | "action" | "muted"
 type Emphasis = "selected" | "dim"
-export type Vertex = Point & {id: string; label: string; detail?: string; tool?: string; tone?: NodeTone; roles?: string[]; open?: () => void; focus?: () => void; highlight?: () => void; emphasis?: Emphasis}
+export type Vertex = Point & {id: string; label: string; path?: string[]; detail?: string; tool?: string; tone?: NodeTone; roles?: string[]; open?: () => void; focus?: () => void; highlight?: () => void; emphasis?: Emphasis}
 export type Edge = {from: Vertex; to: Vertex; tone?: NodeTone; emphasis?: Emphasis}
 export type Graph = {vertices: Vertex[]; edges: Edge[]; rootId?: string}
 const origin = {x: 0, y: 0}
-const turn = 2 * Math.PI
 
-function polar(angle: number, radius: number): Point {
-    return {x: Math.cos(angle) * radius, y: Math.sin(angle) * radius}
+export function compareGraphNodes(a: ConnectionNode, b: ConnectionNode) {
+    return nodeTool(a.reference.kind).localeCompare(nodeTool(b.reference.kind)) || a.label.localeCompare(b.label) ||
+        nodeKey(a.reference).localeCompare(nodeKey(b.reference))
 }
 
 export function projectVertex(node: ConnectionNode, id: string, position: Point): Vertex {
-    return {...position, id, label: node.label, detail: node.unavailable ? `${node.path} · Unavailable` : node.path,
+    return {...position, id, label: node.label, path: connectionNodePath(node.path, node.label), detail: node.unavailable ? "Unavailable" : undefined,
         tool: nodeTool(node.reference.kind), tone: node.unavailable ? "muted" : undefined}
+}
+
+function arrangeOverview(root: string, leaves: string[]) {
+    const order = new Map(leaves.map((id, index) => [id, index]))
+    const parent = [root]
+    return arrangeProjectComponent(root, id => id === root ? leaves : parent,
+        (a, b) => (order.get(a) ?? -1) - (order.get(b) ?? -1))
 }
 
 export function overviewGraph(source: ConnectionNode, connections: ConnectionSummary[], {open, focus}: {
@@ -38,17 +48,14 @@ export function overviewGraph(source: ConnectionNode, connections: ConnectionSum
         }
     }
 
-    const radius = Math.max(168, targets.size * 70 / turn)
-    const leaves = Array.from(targets, ([id, {node, matches}], index) => {
-        const angle = (targets.size <= 2 ? -.12 : -.83) + turn * index / targets.size
-        const leaf = projectVertex(node, id, polar(angle, radius + index % 2 * 30))
+    const ordered = Array.from(targets).sort(([, a], [, b]) => compareGraphNodes(a.node, b.node))
+    const positions = arrangeOverview(root.id, ordered.map(([id]) => id))
+    const leaves = ordered.map(([id, {node, matches}]) => {
+        const leaf = projectVertex(node, id, positions.get(id)!)
         const [connection] = matches
-        if (matches.length === 1) {
-            leaf.detail = `${leaf.detail} · ${connection.title}`
-            if (open) leaf.open = () => open(connection.id)
-        } else {
-            leaf.detail = `${leaf.detail} · ${matches.length} connections`
-        }
+        const connectionDetail = matches.length === 1 ? connection.title : `${matches.length} connections`
+        leaf.detail = [leaf.detail, connectionDetail].filter(Boolean).join(" · ")
+        if (matches.length === 1 && open) leaf.open = () => open(connection.id)
         if (focus && !node.unavailable) leaf.focus = () => focus(node, matches)
         return leaf
     })
@@ -58,10 +65,11 @@ export function overviewGraph(source: ConnectionNode, connections: ConnectionSum
 export function previewGraph(source: ConnectionNode, nodes: ConnectionNode[], catalog: ConnectionCapability[], rule?: ConnectionRule,
     focus?: (node: ConnectionNode) => void): Graph {
     const root = {...projectVertex(source, nodeKey(source.reference), origin), tone: "source"} satisfies Vertex
-    const leaves = nodes.filter(node => !sameNode(node.reference, source.reference))
+    const leaves = nodes.filter(node => !sameNode(node.reference, source.reference)).sort(compareGraphNodes)
+    const ids = leaves.map(node => nodeKey(node.reference))
+    const positions = arrangeOverview(root.id, ids)
     const vertices: Vertex[] = [root, ...leaves.map((node, index) => {
-        const angle = -.83 + turn * index / leaves.length
-        const vertex = projectVertex(node, nodeKey(node.reference), polar(angle, Math.max(143, leaves.length * 19) + index % 2 * 30))
+        const vertex = projectVertex(node, ids[index], positions.get(ids[index])!)
         if (focus && !node.unavailable) vertex.focus = () => focus(node)
         return vertex
     })]
@@ -93,8 +101,7 @@ export function previewGraph(source: ConnectionNode, nodes: ConnectionNode[], ca
                 const id = `output:${output.stepId}`
                 target = byId.get(id)
                 if (!target) {
-                    const offset = polar(-.9 + vertices.length * 2.4, 102)
-                    target = {id, x: producer.x + offset.x, y: producer.y + offset.y, label: output.label, tone: "action"}
+                    target = {id, ...origin, label: output.label, tone: "action"}
                     byId.set(id, target)
                     vertices.push(target)
                     edges.push({from: producer, to: target, tone: "action"})
@@ -108,6 +115,32 @@ export function previewGraph(source: ConnectionNode, nodes: ConnectionNode[], ca
     })
     for (const vertex of vertices) {
         if (vertex !== root && !vertex.roles?.length) vertex.tone = "muted"
+    }
+    if (trigger) {
+        const neighbors = new Map<string, string[]>()
+        for (const {from, to} of edges) {
+            const targets = neighbors.get(from.id) ?? []
+            targets.push(to.id)
+            neighbors.set(from.id, targets)
+        }
+        const flow = arrangeBranches(trigger.id, id => neighbors.get(id) ?? [], true)
+        const {left, right, bottom} = graphBounds(flow.values())
+        const detached = vertices.filter(vertex => !flow.has(vertex.id))
+        const columns = Math.max(2, Math.round((right - left) / graphColumnSpacing) + 1)
+        // Keep nodes outside the selected rule below its flow and center each row.
+        detached.forEach((vertex, index) => {
+            const row = Math.floor(index / columns)
+            const count = Math.min(columns, detached.length - row * columns)
+            flow.set(vertex.id, {
+                x: (left + right) / 2 + (index % columns - (count - 1) / 2) * graphColumnSpacing,
+                y: bottom + (row + 1.5) * graphRowSpacing,
+            })
+        })
+        for (const vertex of vertices) Object.assign(vertex, flow.get(vertex.id))
+    } else if (vertices.length > positions.size) {
+        const children = vertices.slice(1).map(vertex => vertex.id)
+        const fallback = arrangeOverview(root.id, children)
+        for (const vertex of vertices) Object.assign(vertex, fallback.get(vertex.id))
     }
     return {vertices, edges: [...membershipEdges, ...edges], rootId: root.id}
 }

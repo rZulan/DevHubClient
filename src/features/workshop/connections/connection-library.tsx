@@ -23,13 +23,16 @@ import "./connections.css"
 import "./connection-dialog.css"
 
 export type ConnectionCarry = {draft: ConnectionDraft; projectId: string}
+export type ConnectionPanelView = {id: "catalog" | "runs"; content: ReactNode}
 
 const validationLabels = {ready: "Conditions pass", "conditions-unmet": "Conditions do not pass", "condition-unavailable": "Condition unavailable"}
 const connectionStateLabels = {enabled: "Enabled", triggered: "Triggered once", paused: "Paused", draft: "Draft", removed: "Removed"}
 const connectionPanelMaximum = 480
 const connectionCanvasMinimum = 320
+const connectionPageSize = 20
 
 type ConnectionState = keyof typeof connectionStateLabels
+type ConnectionIndexRow = {connection: ConnectionSummary; state: ConnectionState; builtIn: boolean}
 
 function connectionState({rules, triggeredRuleIds}: ConnectionDefinition): ConnectionState {
     if (rules.some(rule => rule.enabled && !(rule.runOnce && triggeredRuleIds?.includes(rule.id)))) return "enabled"
@@ -52,8 +55,57 @@ function DraftValidation({result, draft, catalog}: {result: ConnectionValidation
     </section>
 }
 
-function ConnectionMapPanel({navigation, children}: {navigation?: ReactNode; children: ReactNode}) {
-    const [expanded, setExpanded] = useState(() => !window.matchMedia("(max-width: 640px)").matches)
+function ConnectionIndexResults({rows, selectedId, onOpen}: {
+    rows: ConnectionIndexRow[]; selectedId: string | null
+    onOpen: (id: string, builtIn: boolean, trigger: HTMLButtonElement) => void
+}) {
+    const [visibleCount, setVisibleCount] = useState(connectionPageSize)
+    const results = useRef<HTMLDivElement>(null)
+    const nextPage = useRef<HTMLDivElement>(null)
+    const hasMore = visibleCount < rows.length
+    const canObserve = typeof IntersectionObserver !== "undefined"
+
+    useEffect(() => {
+        const root = results.current
+        const target = nextPage.current
+        if (!canObserve || !hasMore || !root || !target) return
+        const observer = new IntersectionObserver(([entry]) => {
+            if (!entry.isIntersecting || !root.clientHeight) return
+            observer.disconnect()
+            setVisibleCount(visibleCount + connectionPageSize)
+        }, {root, rootMargin: "0px 0px 120px"})
+        observer.observe(target)
+        return () => observer.disconnect()
+    }, [canObserve, hasMore, visibleCount])
+
+    return <div ref={results} className="connection-index-results" role="region" aria-label="Connection results" tabIndex={0}>
+        {rows.length ? <ul className="connection-index-list" aria-label="Project connections">
+            {rows.slice(0, visibleCount).map(({connection, state, builtIn}) => {
+                const details = builtIn ? "Built-in" : connection.nodes.map(node => node.label).join(" · ")
+                return <li key={connection.id}>
+                    <button type="button" aria-pressed={selectedId === connection.id} onClick={event => onOpen(connection.id, builtIn, event.currentTarget)}>
+                        <span className="connection-index-icon" data-builtin={builtIn} aria-hidden="true">
+                            {builtIn ? <Link2/> : <Workflow/>}
+                        </span>
+                        <span className="connection-index-label">
+                            <strong title={connection.title}>{connection.title}</strong>
+                            <small title={details}>{details}</small>
+                        </span>
+                        <span className="connection-index-status" data-status={state}>{connectionStateLabels[state]}</span>
+                    </button>
+                </li>
+            })}
+        </ul> : <p className="connection-muted" role="status">No matching connections.</p>}
+        {hasMore && (canObserve ? <div ref={nextPage} className="h-px" aria-hidden="true"/> :
+            <Button type="button" size="sm" variant="ghost" onClick={() => setVisibleCount(visibleCount + connectionPageSize)}>Load more connections</Button>)}
+    </div>
+}
+
+function ConnectionMapPanel({navigation, view, children}: {navigation?: ReactNode; view?: ConnectionPanelView; children: ReactNode}) {
+    const viewId = view?.id
+    const [panel, setPanel] = useState(() => ({viewId, expanded: !!viewId || !window.matchMedia("(max-width: 640px)").matches}))
+    const expanded = panel.viewId !== viewId && viewId ? true : panel.expanded
+    if (panel.viewId !== viewId) setPanel({viewId, expanded})
     const panelId = useId()
     const minimumSize = useRef<HTMLDivElement>(null)
     const [limits, setLimits] = useState<{minimum: number; maximum: number}>()
@@ -83,13 +135,13 @@ function ConnectionMapPanel({navigation, children}: {navigation?: ReactNode; chi
         <div className="connection-map-panel-minimum" ref={minimumSize} aria-hidden="true"/>
         <Button type="button" className="connection-map-panel-toggle" variant="ghost" size="icon"
             aria-controls={panelId} aria-expanded={expanded} aria-label={expanded ? "Hide connections panel" : "Show connections panel"}
-            data-tooltip={expanded ? "Hide panel" : "Show connections"} onClick={() => setExpanded(value => !value)}>
+            data-tooltip={expanded ? "Hide panel" : "Show connections"} onClick={() => setPanel({viewId, expanded: !expanded})}>
             {expanded ? <ChevronLeft aria-hidden="true"/> : <ChevronRight aria-hidden="true"/>}
         </Button>
         {!expanded && <span className="connection-map-panel-label" aria-hidden="true">Connections</span>}
         <div id={panelId} className="connection-map-panel-content" hidden={!expanded}>
             {navigation}
-            {children}
+            {view ? <div key={view.id} className="connection-map-panel-view">{view.content}</div> : children}
         </div>
         {expanded && limits && width !== undefined && limits.maximum > limits.minimum &&
             <WorkshopPanelResizer side="left" label="Connections panel" width={width} {...limits}
@@ -97,9 +149,9 @@ function ConnectionMapPanel({navigation, children}: {navigation?: ReactNode; chi
     </aside>
 }
 
-export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSelect, onClose, todoCalendarEnabled, panelNavigation}: {
+export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSelect, onClose, todoCalendarEnabled, panelNavigation, panelView}: {
     scope: ConnectionScope; anchor?: ConnectionAnchor; initialDraft?: ConnectionDraft; selection?: string | null; todoCalendarEnabled: boolean
-    onSelect?: (id: string | null) => void; onClose?: () => void; panelNavigation?: ReactNode
+    onSelect?: (id: string | null) => void; onClose?: () => void; panelNavigation?: ReactNode; panelView?: ConnectionPanelView
 }) {
     const navigate = useNavigate()
     const [focusedNode, setFocusedNode] = useState<ConnectionNode | null>(null)
@@ -246,7 +298,7 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
         const status = failedQueries.length ? <ConnectionLoadError error={failedQueries[0].error} fallback="Could not load project connections."
             retry={() => {for (const query of failedQueries) void query.refetch()}}/>
             : <WorkshopSkeleton label="Loading connections…" layout="rows"/>
-        return anchor ? status : <><ConnectionMapPanel navigation={panelNavigation}>
+        return anchor ? status : <><ConnectionMapPanel navigation={panelNavigation} view={panelView}>
             <div className="connection-index-message">{status}</div>
         </ConnectionMapPanel></>
     }
@@ -356,14 +408,14 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
     }
 
     if (!map) return null
-    const indexRows = [
+    const indexRows: ConnectionIndexRow[] = [
         ...(showTodoCalendar ? [{connection: todoCalendarConnection, state: todoCalendarState, builtIn: true} as const] : []),
         ...(showSdlcTodo ? [{connection: sdlcTodoConnection, state: "enabled" as const, builtIn: true}] : []),
         ...filtered.map(connection => ({connection, state: connectionState(connection), builtIn: false})),
     ]
 
     return <>
-        <ConnectionMapPanel navigation={panelNavigation}>
+        <ConnectionMapPanel navigation={panelNavigation} view={panelView}>
             <div className="connection-index">
                 <div className="connection-index-controls">
                     <label className="connection-search"><Search aria-hidden="true"/><Input aria-label="Filter connections"
@@ -380,38 +432,21 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
                         }}><Plus/>New connection</Button>}
                     </div>
                 </div>
-                <div className="connection-index-results">
-                    {indexRows.length ? <ul className="connection-index-list" aria-label="Project connections">
-                        {indexRows.map(({connection, state, builtIn}) => {
-                            const details = builtIn ? "Built-in" : connection.nodes.map(node => node.label).join(" · ")
-                            return <li key={connection.id}>
-                                <button type="button" aria-pressed={selectedId === connection.id} onClick={event => {
-                                    open(connection.id)
-                                    if (builtIn) {
-                                        editorTrigger.current = event.currentTarget
-                                        setShowEditor(true)
-                                    }
-                                }}>
-                                    <span className="connection-index-icon" data-builtin={builtIn} aria-hidden="true">
-                                        {builtIn ? <Link2/> : <Workflow/>}
-                                    </span>
-                                    <span className="connection-index-label">
-                                        <strong title={connection.title}>{connection.title}</strong>
-                                        <small title={details}>{details}</small>
-                                    </span>
-                                    <span className="connection-index-status" data-status={state}>{connectionStateLabels[state]}</span>
-                                </button>
-                            </li>
-                        })}
-                    </ul> : <p className="connection-muted" role="status">No matching connections.</p>}
-                </div>
+                <ConnectionIndexResults key={JSON.stringify([q, stateFilter])} rows={indexRows} selectedId={selectedId} onOpen={(id, builtIn, trigger) => {
+                    open(id)
+                    if (builtIn) {
+                        editorTrigger.current = trigger
+                        setShowEditor(true)
+                    }
+                }}/>
             </div>
         </ConnectionMapPanel>
         {!showEditor && notice && <WorkshopToast variant="success" onDismiss={() => setNotice("")}>{notice}</WorkshopToast>}
         <ConnectionGraph graph={map} title="Project map" hideTitle recenterOnDrop={false}
             onBackgroundClick={hasMapSelection && !showEditor ? clearMapSelection : undefined}
             toolbar={(draft || hasMapSelection) && <div className="connection-map-actions">
-                {hasMapSelection && <Button type="button" variant="ghost" size="sm" onClick={clearMapSelection}>Clear selection</Button>}
+                {hasMapSelection && <Button type="button" variant="ghost" size="sm" className="connection-map-clear-selection"
+                    onClick={clearMapSelection}>Clear selection</Button>}
                 {(draft || selectedBuiltIn) && <Button type="button" size="sm" onClick={event => {
                     editorTrigger.current = event.currentTarget
                     setShowEditor(true)
@@ -436,7 +471,10 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
                         onSave={() => void saveDraft()} onCheck={() => void checkDraft()}/>
                     {validation && validation.draft === sourceDraft && <DraftValidation result={validation.result} draft={draft} catalog={capabilities}/>}
                     <div className="connection-editor-footer">
-                        {draft.id && <Button variant="ghost" asChild><Link to={connectionPageLink(scope, draft.id, "runs")}>View run history</Link></Button>}
+                        {draft.id && <Button variant="ghost" asChild><Link to={connectionPageLink(scope, draft.id, "runs")} onClick={() => {
+                            setShowEditor(false)
+                            setEditing(null)
+                        }}>View run history</Link></Button>}
                         {writable && draft.id && <Button type="button" variant="ghost" onClick={() => setConfirmRemove(true)}><Trash2/>Delete connection</Button>}
                     </div>
                     {confirmRemove && <div className="connection-inline-error connection-remove-confirm" role="alert">

@@ -1,6 +1,7 @@
 import {useState} from "react"
 import {Link} from "react-router-dom"
-import {ArrowDown, ArrowRight, ArrowUp, ExternalLink, GitBranch, Plus, Trash2, X, Zap} from "lucide-react"
+import {ArrowRight, ExternalLink, GitBranch, GripVertical, Plus, Trash2, X, Zap} from "lucide-react"
+import {BreadcrumbTrail} from "@/components/ui/breadcrumb-trail"
 import {Button} from "@/components/ui/button"
 import {Input} from "@/components/ui/input"
 import {Textarea} from "@/components/ui/textarea"
@@ -8,6 +9,9 @@ import {createClientId} from "@/lib/create-client-id"
 import {cn} from "@/lib/utils"
 import {useConnectionNodesQuery, type ConnectionArguments, type ConnectionBindings, type ConnectionCapability, type ConnectionChoice, type ConnectionDraft, type ConnectionField, type ConnectionNode, type ConnectionNodeRef, type ConnectionRule, type ConnectionScope} from "./connections-api"
 import {ConnectionNodePicker} from "./connection-node-picker"
+import {connectionNodePath} from "./connection-node-path"
+import {moveConnectionAction} from "./connection-action-order"
+import {useListReorder} from "../use-list-reorder"
 import {WorkshopSelect} from "../workshop-select"
 import {actionOutputTargets, compatibleEventField, connectionNodeLink, findCapability, findNode, newConnectionRule, nodeKey, nodeTool, sameNode, toolLabels, validateConnection} from "./connections-model"
 
@@ -21,15 +25,15 @@ function NodeSelect({label, placeholder, nodes, value, onChange, disabled, outpu
 }) {
     const key = outputId ? `step:${outputId}` : value.kind ? nodeKey(value) : ""
     const available = outputId ? outputs.some(output => output.stepId === outputId) : nodes.some(node => nodeKey(node.reference) === key)
-    return <WorkshopSelect aria-label={label} disabled={disabled} value={key} onValueChange={selected => {
+    return <WorkshopSelect aria-label={label} className="connection-node-select" menuClassName="connection-node-menu" disabled={disabled} value={key} onValueChange={selected => {
         const output = outputs.find(item => `step:${item.stepId}` === selected)
         if (output) {onChange(output.reference, output.stepId); return}
         const node = nodes.find(item => nodeKey(item.reference) === selected)
         if (node) onChange(node.reference)
     }}>
         {!available && <option value={key} disabled>{!key ? placeholder ?? "Choose a node" : outputId ? "Unavailable step output" : "Unavailable node"}</option>}
-        {nodes.map(node => <option key={nodeKey(node.reference)} value={nodeKey(node.reference)} disabled={node.unavailable}>
-            {node.label}{node.path !== node.label && ` · ${node.path}`}{node.unavailable && " · Unavailable"}
+        {nodes.map(node => <option key={nodeKey(node.reference)} value={nodeKey(node.reference)} disabled={node.unavailable} data-typeahead={node.label}>
+            <BreadcrumbTrail segments={connectionNodePath(node.path, node.label)}/>{node.unavailable && " · Unavailable"}
         </option>)}
         {outputs.length > 0 && <optgroup label="Earlier steps">{outputs.map(output => <option key={output.stepId} value={`step:${output.stepId}`}>{output.label}</option>)}</optgroup>}
     </WorkshopSelect>
@@ -136,9 +140,20 @@ function RuleFlow({rule, nodes, catalog}: {rule: ConnectionRule; nodes: Connecti
     </section>
 }
 
-function RuleEditor({scope, rule, nodes, catalog, writable, change}: {
-    scope: ConnectionScope; rule: ConnectionRule; nodes: ConnectionNode[]; catalog: Catalog; writable: boolean; change: (rule: ConnectionRule) => void
+function RuleEditor({scope, rule, nodes, catalog, writable, busy, change}: {
+    scope: ConnectionScope; rule: ConnectionRule; nodes: ConnectionNode[]; catalog: Catalog; writable: boolean; busy: boolean; change: (rule: ConnectionRule) => void
 }) {
+    const [reorderStatus, setReorderStatus] = useState("")
+    const canReorder = writable && !busy && rule.actions.length > 1
+    const reorder = useListReorder<HTMLDivElement>((id, drop) => {
+        if (!canReorder) return
+        const actions = moveConnectionAction(rule.actions, id, drop)
+        if (!actions) return
+        const previous = rule.actions.findIndex(action => action.id === id)
+        const next = actions.findIndex(action => action.id === id)
+        change({...rule, actions})
+        setReorderStatus(`Step ${previous + 1} moved to position ${next + 1}.`)
+    }, (id, drop) => canReorder && moveConnectionAction(rule.actions, id, drop) !== null)
     const events = findCapability(catalog, rule.source)?.eventChoices ?? []
     const event = events.find(item => item.kind === rule.event)
     const sourceNodes = nodes.filter(node => findCapability(catalog, node.reference)?.eventChoices.length)
@@ -200,24 +215,19 @@ function RuleEditor({scope, rule, nodes, catalog, writable, change}: {
                 <h4><ArrowRight aria-hidden="true"/> Do</h4>
                 {writable && hasTarget && <Button variant="ghost" size="sm" type="button" onClick={addAction}><Plus/>Action</Button>}
             </div>
-            {rule.actions.map((action, index) => {
+            <p className="sr-only" role="status">{reorderStatus}</p>
+            {rule.actions.length > 0 && <div className="connection-action-list" ref={reorder.list}>{rule.actions.map((action, index) => {
                 const choices = findCapability(catalog, action.target)?.actionChoices ?? []
                 const outputs = actionOutputTargets(rule, index, catalog)
                 const output = outputs.find(item => item.stepId === action.targetFromStepId)
                 const fieldNode = findNode(nodes, output?.action.target ?? action.target)
                 const update = (next: typeof action) => change({...rule, actions: rule.actions.map(item => item.id === action.id ? next : item)})
-                function reorder(offset: number) {
-                    const actions = [...rule.actions]
-                    const [item] = actions.splice(index, 1)
-                    actions.splice(index + offset, 0, item)
-                    change({...rule, actions})
-                }
-                return <div className="connection-substep" key={action.id}>
+                return <div className="connection-substep" key={action.id} data-reorder-id={action.id}>
                     {writable && <div className="connection-action-heading">
-                        {rule.actions.length > 1 && <small>Step {index + 1}</small>}
                         {rule.actions.length > 1 && <>
-                            <Button variant="ghost" size="icon-sm" type="button" aria-label={`Move step ${index + 1} earlier`} disabled={index === 0 || action.targetFromStepId === rule.actions[index - 1].id} onClick={() => reorder(-1)}><ArrowUp/></Button>
-                            <Button variant="ghost" size="icon-sm" type="button" aria-label={`Move step ${index + 1} later`} disabled={index === rule.actions.length - 1 || rule.actions[index + 1].targetFromStepId === action.id} onClick={() => reorder(1)}><ArrowDown/></Button>
+                            <Button variant="ghost" size="icon-sm" type="button" aria-label={`Reorder step ${index + 1}`} disabled={!canReorder}
+                                data-tooltip="Drag to reorder or use the arrow keys" {...reorder.handleProps(action.id, canReorder)}><GripVertical aria-hidden="true"/></Button>
+                            <small>Step {index + 1}</small>
                         </>}
                         <Button variant="ghost" size="icon-sm" type="button" aria-label={`Remove action ${index + 1}`}
                             onClick={() => change({...rule, actions: rule.actions.filter(item => item.id !== action.id)})}><X/></Button>
@@ -237,7 +247,7 @@ function RuleEditor({scope, rule, nodes, catalog, writable, change}: {
                         disabled={!writable} onChange={args => update({...action, arguments: args})} binding={{eventFields: event?.fields ?? [], values: action.argumentBindings,
                             change: (args, argumentBindings) => update({...action, arguments: args, argumentBindings})}}/>
                 </div>
-            })}
+            })}</div>}
         </section>
         <div className="connection-rule-preview" aria-live="polite">{rule.conditions.length > 0 && <p>
             <strong>If {rule.matchAny ? "any match" : "all match"}</strong>{" "}{rule.conditions.map(condition => {
@@ -308,12 +318,15 @@ export function ConnectionEditor({scope, draft, catalog, writable, busy, checkin
             <div className="connection-section-title"><h3>Connected nodes</h3>
                 {writable && <ConnectionNodePicker scope={scope} nodes={draft.nodes} catalog={catalog} onAdd={addNode}/>}
             </div>
-            <ul className="connection-node-list">{draft.nodes.map(node => <li key={nodeKey(node.reference)} className="connection-node-card">
-                {node.unavailable ? <span className="connection-deleted-node"><small>{node.path} · Unavailable</small><strong>{node.label}</strong></span> : <Link to={connectionNodeLink(scope, node.reference)} aria-label={`Open ${node.label} in ${toolLabels[nodeTool(node.reference.kind)] ?? node.path}`}>
-                    <span><small>{node.path}</small><strong>{node.label}</strong></span><ExternalLink aria-hidden="true"/>
-                </Link>}
-                {writable && (!anchor || !sameNode(anchor, node.reference)) && <Button type="button" size="icon-sm" variant="ghost" aria-label={`Remove ${node.label}`} onClick={() => removeNode(node)}><X/></Button>}
-            </li>)}</ul>
+            <ul className="connection-node-list">{draft.nodes.map(node => {
+                const trail = <BreadcrumbTrail segments={connectionNodePath(node.path, node.label)}/>
+                return <li key={nodeKey(node.reference)} className="connection-node-card">
+                    {node.unavailable ? <span className="connection-deleted-node">{trail}<small>Unavailable</small></span> : <Link to={connectionNodeLink(scope, node.reference)} aria-label={`Open ${node.label} in ${toolLabels[nodeTool(node.reference.kind)] ?? node.path}`}>
+                        {trail}<ExternalLink aria-hidden="true"/>
+                    </Link>}
+                    {writable && (!anchor || !sameNode(anchor, node.reference)) && <Button type="button" size="icon-sm" variant="ghost" aria-label={`Remove ${node.label}`} onClick={() => removeNode(node)}><X/></Button>}
+                </li>
+            })}</ul>
         </div>
         <div className="connection-rule-section">
             <div className="connection-section-title"><h3>Rules</h3>
@@ -329,7 +342,7 @@ export function ConnectionEditor({scope, draft, catalog, writable, busy, checkin
                 </li>)}</ul>
                 {rule && <>
                     {!ruleSelection && rule.actions.length > 0 && <RuleFlow rule={rule} nodes={draft.nodes} catalog={catalog}/>}
-                    <RuleEditor key={rule.id} scope={scope} rule={rule} nodes={draft.nodes} catalog={catalog} writable={writable} change={next => {
+                    <RuleEditor key={rule.id} scope={scope} rule={rule} nodes={draft.nodes} catalog={catalog} writable={writable} busy={busy} change={next => {
                         setValidation("")
                         onChange({...draft, rules: draft.rules.map(item => item.id === next.id ? next : item)})
                     }}/>

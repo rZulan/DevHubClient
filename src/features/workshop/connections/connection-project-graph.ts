@@ -1,62 +1,59 @@
 import type {ConnectionNode} from "./connections-api"
-import {projectVertex, type Edge, type Graph, type Point} from "./connection-graph-layout"
+import {compareGraphNodes, projectVertex, type Edge, type Graph, type Point} from "./connection-graph-layout"
+import {graphBounds, graphColumnSpacing, graphRowSpacing} from "./connection-graph-positions"
+import {arrangeProjectComponent} from "./connection-map-positions"
 import {nodeKey, type ConnectionSummary} from "./connections-model"
 
 type Item = {node: ConnectionNode; connections: Set<string>; neighbors: Set<string>}
 type Link = {a: string; b: string; connections: Set<string>}
 export type ProjectMapSelection = {connectionId: string} | {nodeId: string}
-const turn = Math.PI * 2
-const ringSpacing = 146
+const clusterGapX = graphColumnSpacing * 1.25
+const clusterGapY = graphRowSpacing * 1.75
 
 function projectPositions(items: Map<string, Item>) {
+    const compareIds = (left: string, right: string) => compareGraphNodes(items.get(left)!.node, items.get(right)!.node)
     const ordered = Array.from(items).sort(([leftId, left], [rightId, right]) =>
-        right.neighbors.size - left.neighbors.size || leftId.localeCompare(rightId))
+        right.neighbors.size - left.neighbors.size || compareIds(leftId, rightId))
+    const adjacency = new Map(ordered.map(([id, item]) => [id, [...item.neighbors].sort((a, b) =>
+        items.get(b)!.neighbors.size - items.get(a)!.neighbors.size || compareIds(a, b))]))
     const assigned = new Set<string>()
     const clusters: {points: Map<string, Point>; left: number; top: number; width: number; height: number}[] = []
 
     for (const [root] of ordered) {
         if (assigned.has(root)) continue
-        assigned.add(root)
-        const members = [root]
-        for (let index = 0; index < members.length; index++) {
-            for (const neighbor of items.get(members[index])!.neighbors) {
-                if (assigned.has(neighbor)) continue
-                assigned.add(neighbor)
-                members.push(neighbor)
-            }
-        }
-
-        const points = new Map<string, Point>([[root, {x: 0, y: 0}]])
-        let left = 0, right = 0, top = 0, bottom = 0
-        for (let ring = 1, start = 1; start < members.length; ring++) {
-            const radius = ring * ringSpacing
-            const count = Math.min(members.length - start, Math.floor(turn * radius / 148))
-            for (let index = 0; index < count; index++) {
-                const angle = turn * index / count - .4 + (ring - 1) * .32
-                const x = Math.cos(angle) * radius
-                const y = Math.sin(angle) * radius
-                points.set(members[start + index], {x, y})
-                left = Math.min(left, x); right = Math.max(right, x)
-                top = Math.min(top, y); bottom = Math.max(bottom, y)
-            }
-            start += count
-        }
-        clusters.push({points, left, top, width: right - left + 224, height: bottom - top + 136})
+        const points = arrangeProjectComponent(root, id => adjacency.get(id)!, compareIds)
+        for (const id of points.keys()) assigned.add(id)
+        const {left, right, top, bottom} = graphBounds(points.values())
+        clusters.push({points, left, top, width: right - left + clusterGapX, height: bottom - top + clusterGapY})
     }
 
-    const targetWidth = Math.max(...clusters.map(cluster => cluster.width),
-        Math.sqrt(clusters.reduce((area, cluster) => area + cluster.width * cluster.height, 0)) * 1.25)
-    const positions = new Map<string, Point>()
-    let x = 0, y = 0, rowHeight = 0
+    const targetWidth = clusters.reduce((widest, cluster) => Math.max(widest, cluster.width),
+        Math.sqrt(clusters.reduce((area, cluster) => area + cluster.width * cluster.height, 0)) * 1.5)
+    const rows: {clusters: typeof clusters; width: number; height: number}[] = []
+    let currentRow = {clusters: [] as typeof clusters, width: 0, height: 0}
     for (const cluster of clusters) {
-        if (x && x + cluster.width > targetWidth) {
-            x = 0
-            y += rowHeight
-            rowHeight = 0
+        if (currentRow.width + cluster.width > targetWidth) {
+            rows.push(currentRow)
+            currentRow = {clusters: [], width: 0, height: 0}
         }
-        for (const [id, point] of cluster.points) positions.set(id, {x: point.x + x - cluster.left, y: point.y + y - cluster.top})
-        x += cluster.width
-        rowHeight = Math.max(rowHeight, cluster.height)
+        currentRow.clusters.push(cluster)
+        currentRow.width += cluster.width
+        currentRow.height = Math.max(currentRow.height, cluster.height)
+    }
+    if (currentRow.clusters.length) rows.push(currentRow)
+
+    const positions = new Map<string, Point>()
+    let y = 0
+    for (const row of rows) {
+        let x = -row.width / 2
+        for (const {points, left, top, width, height} of row.clusters) {
+            for (const [id, point] of points) positions.set(id, {
+                x: point.x - left + x + clusterGapX / 2,
+                y: point.y - top + y + (row.height - height) / 2,
+            })
+            x += width
+        }
+        y += row.height
     }
     return positions
 }

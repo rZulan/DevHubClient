@@ -25,7 +25,10 @@ function RunDetail({run, open, sourceLabel}: {run: ConnectionRun; open: boolean;
 export function ConnectionRuns({scope, connectionId, focusId, onFilter}: {
     scope: ConnectionScope; connectionId?: string; focusId?: string; onFilter: (connectionId: string | null) => void
 }) {
-    const [page, setPage] = useState(1)
+    const [pagination, setPagination] = useState({connectionId, focusId, page: 1})
+    const sameFilter = pagination.connectionId === connectionId && pagination.focusId === focusId
+    const page = sameFilter ? pagination.page : 1
+    if (!sameFilter) setPagination({connectionId, focusId, page})
     const connections = useListConnectionsQuery(scope)
     const query = useConnectionRunsQuery({...scope, connectionId, page}, {pollingInterval: 10000})
     const items = query.currentData
@@ -34,7 +37,7 @@ export function ConnectionRuns({scope, connectionId, focusId, onFilter}: {
     return <section className="connection-runs-list">
         <div className="connection-section-title"><h3><History aria-hidden="true"/> Runs</h3>
             <div className="connection-row">
-                <select aria-label="Filter runs by connection" value={connectionId ?? ""} onChange={event => {setPage(1); onFilter(event.target.value || null)}}>
+                <select aria-label="Filter runs by connection" value={connectionId ?? ""} onChange={event => onFilter(event.target.value || null)}>
                     <option value="">All connections</option>
                     {connectionId && !available.some(connection => connection.id === connectionId) && <option value={connectionId}>Selected connection</option>}
                     {available.map(connection => <option key={connection.id} value={connection.id}>{connection.title}</option>)}
@@ -48,9 +51,9 @@ export function ConnectionRuns({scope, connectionId, focusId, onFilter}: {
         {items?.map(run => <RunDetail key={run.id} run={run} open={run.id === focusId}
             sourceLabel={findNode(available.find(connection => connection.id === run.connectionId)?.nodes ?? [], run.source)?.label ?? labelFor(run.source.kind)}/>)}
         {(page > 1 || (items?.length ?? 0) >= 50) && <div className="connection-row">
-            <Button type="button" variant="outline" size="sm" disabled={page === 1 || query.isFetching} onClick={() => setPage(page - 1)}>Previous</Button>
+            <Button type="button" variant="outline" size="sm" disabled={page === 1 || query.isFetching} onClick={() => setPagination({...pagination, page: page - 1})}>Previous</Button>
             <span className="connection-muted">Page {page}</span>
-            <Button type="button" variant="outline" size="sm" disabled={(items?.length ?? 0) < 50 || query.isFetching} onClick={() => setPage(page + 1)}>Next</Button>
+            <Button type="button" variant="outline" size="sm" disabled={(items?.length ?? 0) < 50 || query.isFetching} onClick={() => setPagination({...pagination, page: page + 1})}>Next</Button>
         </div>}
     </section>
 }

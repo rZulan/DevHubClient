@@ -2,7 +2,7 @@ import {Link, useLocation, useOutletContext, useSearchParams} from "react-router
 import {Link2, Zap} from "lucide-react"
 import {WorkshopEmptyPage, WorkshopNoProject} from "@/features/workshop/workshop-empty-state"
 import {ConnectionCatalog} from "@/features/workshop/connections/connection-catalog"
-import {ConnectionLibrary, type ConnectionCarry} from "@/features/workshop/connections/connection-library"
+import {ConnectionLibrary, type ConnectionCarry, type ConnectionPanelView} from "@/features/workshop/connections/connection-library"
 import {ConnectionRuns} from "@/features/workshop/connections/connection-runs"
 import {sdlcTodoConnection, todoCalendarConnection} from "@/features/workshop/connections/connections-model"
 import type {WorkshopOutletContext} from "@/layouts/workshop-layout"
@@ -38,21 +38,20 @@ export function WorkshopConnectionsPage() {
         <nav className="connections-tabs" aria-label="Connections views">{tabs.map(tab => {
             const query = new URLSearchParams({project: scope.projectId})
             if (tab.id !== "connections") query.set("view", tab.id)
-            const id = tab.id === "runs" ? runConnectionId : connectionId
-            if (id) query.set("connection", id)
+            if (connectionId) query.set("connection", connectionId)
             return <Link key={tab.id} to={{search: `?${query}`}} aria-current={view === tab.id ? "page" : undefined}>{tab.label}</Link>
         })}</nav>
     </div>
 
-    if (view === "connections") return <div className="connections-page connections-page-map" key={project.id}>
+    const panelView: ConnectionPanelView | undefined = view === "connections" ? undefined : {
+        id: view,
+        content: view === "catalog" ? <ConnectionCatalog scope={scope}/> :
+            <ConnectionRuns scope={scope} connectionId={runConnectionId} focusId={params.get("run") ?? undefined} onFilter={select}/>,
+    }
+
+    return <div className="connections-page connections-page-map" key={project.id}>
         <ConnectionLibrary scope={scope} initialDraft={carry?.projectId === scope.projectId ? carry.draft : undefined}
             selection={connectionId ?? null} onSelect={select} todoCalendarEnabled={project.todoCalendarEnabled !== false}
-            panelNavigation={navigation}/>
-    </div>
-
-    return <div className="workshop-page connections-page" key={project.id}>
-        {navigation}
-        {view === "catalog" && <ConnectionCatalog scope={scope}/>}
-        {view === "runs" && <ConnectionRuns scope={scope} connectionId={runConnectionId} focusId={params.get("run") ?? undefined} onFilter={select}/>}
+            panelNavigation={navigation} panelView={panelView}/>
     </div>
 }
