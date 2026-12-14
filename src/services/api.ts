@@ -385,6 +385,10 @@ export const api = createApi({
             query: ({organizationId, roleId, direction, targetRoleId}) => ({url: `/organizations/${organizationId}/roles/${roleId}/move`, method: "POST", body: {direction, targetRoleId}}),
             invalidatesTags: (_data, _error, {organizationId}) => [{type: "OrganizationRoles", id: organizationId}],
         }),
+        reorderOrganizationRoles: builder.mutation<void, {organizationId: string; expectedOrder: string[]; orderedRoleIds: string[]}>({
+            query: ({organizationId, ...body}) => ({url: `/organizations/${organizationId}/roles/order`, method: "PUT", body}),
+            invalidatesTags: (_data, _error, {organizationId}) => [{type: "OrganizationRoles", id: organizationId}],
+        }),
         assignOrganizationRole: builder.mutation<
             void,
             { organizationId: string; roleId: string; userId: string; assigned: boolean }
@@ -752,6 +756,7 @@ export const {
     useUpdateOrganizationRoleMutation,
     useDeleteOrganizationRoleMutation,
     useMoveOrganizationRoleMutation,
+    useReorderOrganizationRolesMutation,
     useAssignOrganizationRoleMutation,
     useTransferOrganizationOwnershipMutation,
     useLeaveOrganizationMutation,

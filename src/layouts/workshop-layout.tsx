@@ -694,7 +694,7 @@ export function WorkshopLayout() {
                         {memberGroups.map(({role, members}) => {
                             return (
                                 <section key={role.id}>
-                                    <h2 className="text-foreground">{role.name} — {members.length}</h2>
+                                    <h2 style={{color: role.color}}>{role.name} — {members.length}</h2>
                                     {members.map((member) => (
                                         <MemberSidebarEntry key={member.id} member={member} organization={sidebarOrganization}
                                                             overviewSide={stackMemberOverview ? "bottom" : "left"} teamsStatus={teamsStatus}>

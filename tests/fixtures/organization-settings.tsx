@@ -59,6 +59,18 @@ api.injectEndpoints({overrideExisting:true,endpoints:builder=>({
         ordered.forEach((role,i)=>{role.position=positions[i]})
         return {data:undefined}
     },invalidatesTags:roleTag}),
+    reorderOrganizationRoles:builder.mutation({queryFn:({expectedOrder,orderedRoleIds}:{expectedOrder:string[];orderedRoleIds:string[]})=>{
+        const actor=store.getState().auth.user?.id
+        const highest=Math.min(...roles.filter(role=>members.find(member=>member.id===actor)?.roleIds?.includes(role.id)).map(role=>role.position))
+        const movable=roles.filter(role=>!role.isOwnerRole&&!role.isDefaultRole&&role.position>highest).sort((a,b)=>a.position-b.position)
+        if(movable.length!==expectedOrder.length||movable.some((role,index)=>role.id!==expectedOrder[index]))
+            return {error:{status:409,data:{detail:"The role order changed in another session."}}}
+        if(orderedRoleIds.length!==movable.length||new Set(orderedRoleIds).size!==movable.length||orderedRoleIds.some(id=>!expectedOrder.includes(id)))
+            return {error:{status:403,data:{detail:"This move is blocked by the role hierarchy."}}}
+        const positions=new Map(orderedRoleIds.map((id,index)=>[id,movable[index].position]))
+        roles=roles.map(role=>({...role,position:positions.get(role.id)??role.position}))
+        return {data:undefined}
+    },invalidatesTags:roleTag}),
     deleteOrganizationRole:builder.mutation({queryFn:(input:{roleId:string})=>{roles=roles.filter(role=>role.id!==input.roleId);return {data:undefined}},invalidatesTags:roleTag}),
     assignOrganizationRole:builder.mutation({queryFn:(input:{roleId:string;userId:string;assigned:boolean})=>{members=members.map(member=>member.id===input.userId?{...member,roleIds:input.assigned?[...new Set([...member.roleIds??[],input.roleId])]:member.roleIds?.filter(id=>id!==input.roleId)}:member);return {data:undefined}},invalidatesTags:roleTag}),
     transferOrganizationOwnership:builder.mutation({queryFn:(input:{userId:string})=>{if(store.getState().auth.user?.id!==profile.ownerUserId)return {error:{status:403,data:{detail:"Only the current owner can transfer ownership."}}};if(!members.some(member=>member.id===input.userId))return {error:{status:404,data:{detail:"Member not found"}}};profile={...profile,ownerUserId:input.userId};members=members.map(member=>({...member,isOwner:member.id===input.userId,roleIds:[...member.roleIds??[]].filter(id=>id!=="owner-role").concat(member.id===input.userId?["owner-role"]:[])}));return {data:undefined}},invalidatesTags:[...roleTag,"Organizations"]}),

@@ -1,7 +1,8 @@
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
-import {type CSSProperties, type FormEvent, useEffect, useMemo, useRef, useState} from "react"
-import {Check, ChevronDown, GripVertical, Info, LockKeyhole, Pencil, Plus, Trash2, Users, X} from "lucide-react"
-import {Accordion} from "radix-ui"
+import {type CSSProperties, type FormEvent, useEffect, useId, useMemo, useRef, useState} from "react"
+import {Check, ChevronDown, GripVertical, Info, Pencil, Plus, Trash2, X} from "lucide-react"
+import {Accordion, Popover} from "radix-ui"
+import {HexColorInput, HexColorPicker} from "react-colorful"
 import {useOutletContext} from "react-router-dom"
 
 import {useAppDispatch, useAppSelector} from "@/app/hooks"
@@ -19,7 +20,8 @@ import {
 } from "@/features/workshop/workshop-access"
 import type {WorkshopMember, WorkshopPermission, WorkshopRole,} from "@/features/workshop/workshop-types"
 import {OwnershipTransferDialog} from "@/features/workshop/ownership-transfer-dialog"
-import {useRoleReorder} from "@/features/workshop/use-role-reorder"
+import {moveListItem} from "@/features/workshop/list-reorder"
+import {useListReorder} from "@/features/workshop/use-list-reorder"
 import type {WorkshopOutletContext} from "@/layouts/workshop-layout"
 import {availablePermissions, permissionGroups, legacyPermissionGroup, permissionDescriptions, permissionLabels, impliedPermissionSources} from "@/features/workshop/workshop-permissions"
 import {
@@ -27,10 +29,16 @@ import {
     useAssignOrganizationRoleMutation,
     useCreateOrganizationRoleMutation,
     useDeleteOrganizationRoleMutation,
-    useMoveOrganizationRoleMutation,
+    useReorderOrganizationRolesMutation,
     useTransferOrganizationOwnershipMutation,
     useUpdateOrganizationRoleMutation,
 } from "@/services/api"
+
+type RoleOrderDraft = {organizationId: string; expectedOrder: string[]; orderedRoleIds: string[]}
+
+function sameRoleOrder(left: readonly string[], right: readonly string[]) {
+    return left.length === right.length && left.every((id, index) => id === right[index])
+}
 
 export function WorkshopRolesPage() {
     const {organization, isPersistedOrganization} = useOutletContext<WorkshopOutletContext>()
@@ -42,54 +50,66 @@ export function WorkshopRolesPage() {
     const [createRole, {isLoading: isCreatingRole}] = useCreateOrganizationRoleMutation()
     const [updateRole, {isLoading: isUpdatingRole}] = useUpdateOrganizationRoleMutation()
     const [deleteRole, {isLoading: isDeletingRole}] = useDeleteOrganizationRoleMutation()
-    const [moveRoleRequest, {isLoading: isMovingRole}] = useMoveOrganizationRoleMutation()
+    const [saveRoleOrder, {isLoading: isSavingOrder}] = useReorderOrganizationRolesMutation()
     const [assignRole, {isLoading: isAssigning}] = useAssignOrganizationRoleMutation()
     const [transferOwner, {isLoading: isTransferring}] = useTransferOrganizationOwnershipMutation()
     const [deletingRole, setDeletingRole] = useState<WorkshopRole | null>(null)
     const [ownerCandidate, setOwnerCandidate] = useState<WorkshopMember | null>(null)
     const [reorderStatus, setReorderStatus] = useState("")
-    const moveInProgress = useRef(false)
-    const busy = isCreatingRole || isUpdatingRole || isDeletingRole || isMovingRole || isAssigning || isTransferring
+    const [orderDraft, setOrderDraft] = useState<RoleOrderDraft | null>(null)
+    const savingOrder = useRef(false)
+    const busy = isCreatingRole || isUpdatingRole || isDeletingRole || isSavingOrder || isAssigning || isTransferring
     const canCreateRoles = isPersistedOrganization && hasWorkshopPermission(organization, currentUserId, "Manage roles")
-    const roles = useMemo(
+    const savedRoles = useMemo(
         () => [...organization.roles].sort((left, right) => left.order - right.order),
         [organization.roles],
     )
-    const movableRoles = isPersistedOrganization ? roles.filter(role => !role.isOwnerRole && !role.isDefaultRole &&
+    const savedMovableRoles = isPersistedOrganization ? savedRoles.filter(role => !role.isOwnerRole && !role.isDefaultRole &&
         canManageWorkshopRole(organization, currentUserId, role)) : []
-    const reorder = useRoleReorder((roleId, {targetRoleId, direction}) => void moveRole(roleId, targetRoleId, direction))
+    const savedOrder = savedMovableRoles.map(role => role.id)
+    const pendingOrder = orderDraft?.organizationId === organization.id && !sameRoleOrder(orderDraft.orderedRoleIds, savedOrder) ? orderDraft : null
+    if (orderDraft && !pendingOrder) setOrderDraft(null)
+    const staleOrder = Boolean(pendingOrder && !sameRoleOrder(pendingOrder.expectedOrder, savedOrder))
+    const visibleOrder = pendingOrder && !staleOrder ? pendingOrder.orderedRoleIds : savedOrder
+    const positions = new Map(visibleOrder.map((id, index) => [id, savedMovableRoles[index].order]))
+    const visiblePosition = (role: WorkshopRole) => positions.get(role.id) ?? role.order
+    const roles = pendingOrder && !staleOrder
+        ? [...savedRoles].sort((left, right) => visiblePosition(left) - visiblePosition(right)) : savedRoles
+    const reorder = useListReorder<HTMLDivElement>((roleId, {targetId, direction}) => stageRoleMove(roleId, targetId, direction))
 
-    async function moveRole(roleId: string, targetRoleId: string, direction: -1 | 1) {
-        const role = movableRoles.find(candidate => candidate.id === roleId)
-        const target = movableRoles.find(candidate => candidate.id === targetRoleId)
-        if (busy || moveInProgress.current || !role || !target) return
-        const source = movableRoles.indexOf(role)
-        const targetIndex = movableRoles.indexOf(target)
-        const destination = targetIndex + (direction === 1 ? 1 : 0) - (source < targetIndex ? 1 : 0)
-        if (destination === source) return
-
-        const reordered = [...movableRoles]
-        reordered.splice(source, 1)
-        reordered.splice(destination, 0, role)
-        const positions = new Map(reordered.map((candidate, index) => [candidate.id, movableRoles[index].order]))
-
-        moveInProgress.current = true
+    function stageRoleMove(roleId: string, targetRoleId: string, direction: -1 | 1) {
+        const source = visibleOrder.indexOf(roleId)
+        const targetIndex = visibleOrder.indexOf(targetRoleId)
+        if (busy || savingOrder.current) return
+        const orderedRoleIds = moveListItem(visibleOrder, source, targetIndex, direction)
+        if (!orderedRoleIds) return
+        setOrderDraft(sameRoleOrder(orderedRoleIds, savedOrder) ? null : {
+            organizationId: organization.id, expectedOrder: savedOrder, orderedRoleIds,
+        })
         setError("")
-        setReorderStatus("")
-        const orderPatch = dispatch(api.util.updateQueryData("listOrganizationRoles", organization.id, cachedRoles => {
-            for (const cachedRole of cachedRoles) {
-                const position = positions.get(cachedRole.id)
-                if (position !== undefined) cachedRole.position = position
-            }
-        }))
+        const role = savedMovableRoles.find(candidate => candidate.id === roleId)!
+        const target = savedMovableRoles.find(candidate => candidate.id === targetRoleId)!
+        setReorderStatus(`${role.name} moved ${direction === -1 ? "above" : "below"} ${target.name}.`)
+    }
+
+    async function saveOrder() {
+        if (!pendingOrder || staleOrder || busy || savingOrder.current) return
+        savingOrder.current = true
+        setError("")
         try {
-            await moveRoleRequest({organizationId: organization.id, roleId, targetRoleId, direction}).unwrap()
-            setReorderStatus(`${role.name} moved ${direction === -1 ? "above" : "below"} ${target.name}.`)
-        } catch (moveError) {
-            orderPatch.undo()
-            setError(getApiErrorMessage(moveError))
+            await saveRoleOrder(pendingOrder).unwrap()
+            dispatch(api.util.updateQueryData("listOrganizationRoles", pendingOrder.organizationId, cachedRoles => {
+                const current = cachedRoles.filter(role => positions.has(role.id)).sort((a, b) => a.position - b.position)
+                if (!sameRoleOrder(current.map(role => role.id), pendingOrder.expectedOrder)) return
+                const savedPositions = new Map(pendingOrder.orderedRoleIds.map((id, index) => [id, current[index].position]))
+                for (const role of cachedRoles) role.position = savedPositions.get(role.id) ?? role.position
+            }))
+            setOrderDraft(current => current === pendingOrder ? null : current)
+            setReorderStatus("Role order saved.")
+        } catch (failure) {
+            setError(getApiErrorMessage(failure))
         } finally {
-            moveInProgress.current = false
+            savingOrder.current = false
         }
     }
 
@@ -138,15 +158,6 @@ export function WorkshopRolesPage() {
                 }} type="button"><Plus/> Create role</Button>}
             </header>
 
-            <div className="workshop-role-summary">
-                <div><span><strong>{roles.length}</strong><small>Organization roles</small></span></div>
-                <div><Users/><span><strong>{organization.members.length}</strong><small>Assigned members</small></span>
-                </div>
-                <div>
-                    <LockKeyhole/><span><strong>{availablePermissions.length}</strong><small>Available permissions</small></span>
-                </div>
-            </div>
-
             {error && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}
             <p className="sr-only" role="status">{reorderStatus}</p>
             <Accordion.Root type="multiple" className="workshop-role-list" ref={reorder.list}>
@@ -155,8 +166,7 @@ export function WorkshopRolesPage() {
                         (member.roleIds ?? [member.roleId]).includes(role.id),
                     )
                     const manageable = isPersistedOrganization && canManageWorkshopRole(organization, currentUserId, role)
-                    const movableIndex = movableRoles.findIndex((candidate) => candidate.id === role.id)
-                    const canReorder = movableIndex !== -1 && movableRoles.length > 1
+                    const canReorder = visibleOrder.includes(role.id) && visibleOrder.length > 1
                     const groups = permissionGroups.map(({title, permissions}) => ({
                         title,
                         permissions: role.permissions.filter(permission => permissions.includes(permission)),
@@ -167,29 +177,17 @@ export function WorkshopRolesPage() {
                     return (
                         <Accordion.Item asChild key={role.id} value={role.id}>
                             <article style={{"--role-accent": role.color} as CSSProperties}
-                                     data-movable-role={canReorder ? role.id : undefined}>
+                                     data-reorder-id={canReorder ? role.id : undefined}>
                                 <header className="workshop-role-card-header">
                                     <button type="button" className="workshop-role-drag-handle" disabled={!canReorder}
-                                        aria-label={`Reorder ${role.name}`} aria-keyshortcuts={canReorder ? "ArrowUp ArrowDown" : undefined}
+                                        aria-label={`Reorder ${role.name}`}
                                         aria-disabled={canReorder && busy || undefined}
                                         data-tooltip={canReorder ? "Drag to reorder or use the arrow keys" : undefined}
-                                        onPointerDown={event => {if (canReorder && !busy) reorder.start(event, role.id)}}
-                                        onPointerMove={reorder.move} onPointerUp={reorder.finish}
-                                        onPointerCancel={reorder.cancel} onLostPointerCapture={reorder.cancel}
-                                        onKeyDown={event => {
-                                            if (event.key === "Escape") {reorder.cancel(); return}
-                                            if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
-                                            event.preventDefault()
-                                            event.stopPropagation()
-                                            reorder.cancel()
-                                            const direction = event.key === "ArrowUp" ? -1 : 1
-                                            const target = movableRoles[movableIndex + direction]
-                                            if (target) void moveRole(role.id, target.id, direction)
-                                        }}><GripVertical aria-hidden="true"/></button>
+                                        {...reorder.handleProps(role.id, canReorder && !busy)}><GripVertical aria-hidden="true"/></button>
                                     <Accordion.Header className="workshop-role-copy">
                                         <Accordion.Trigger className="workshop-role-toggle" aria-label={`Permissions for ${role.name}`}>
                                             <strong>{role.name}</strong>
-                                            <small>{role.isOwnerRole ? "Protected owner role" : role.isDefaultRole ? "Default role" : `Hierarchy level ${role.order + 1}`}</small>
+                                            <small>{role.isOwnerRole ? "Protected owner role" : role.isDefaultRole ? "Default role" : `Hierarchy level ${visiblePosition(role) + 1}`}</small>
                                             <span className="workshop-role-chevron" aria-hidden="true"><ChevronDown/></span>
                                         </Accordion.Trigger>
                                     </Accordion.Header>
@@ -233,6 +231,18 @@ export function WorkshopRolesPage() {
                     )
                 })}
             </Accordion.Root>
+
+            {pendingOrder && <div className="workshop-role-order-actions">
+                {staleOrder && <p role="status">The role order changed elsewhere. Rearrange the updated list to save a new order.</p>}
+                <Button type="button" variant="ghost" disabled={busy} onClick={() => {
+                    setOrderDraft(null)
+                    setError("")
+                    setReorderStatus("Role order changes discarded.")
+                }}>Discard</Button>
+                <Button type="button" disabled={busy || staleOrder} onClick={() => void saveOrder()}>
+                    {isSavingOrder ? "Saving…" : "Save order"}
+                </Button>
+            </div>}
 
             <OwnershipTransferDialog member={ownerCandidate} organizationName={organization.name} onClose={() => setOwnerCandidate(null)} onConfirm={async () => {if (ownerCandidate) {await transferOwner({organizationId: organization.id, userId: ownerCandidate.id}).unwrap(); setEditingRole(null)}}}/>
 
@@ -322,6 +332,7 @@ function RoleDialog({
     const [color, setColor] = useState("#f472b6")
     const [permissions, setPermissions] = useState<Set<WorkshopPermission>>(() => new Set())
     const [saveError, setSaveError] = useState("")
+    const colorControlId = useId()
 
     useEffect(() => {
         if (!open) return
@@ -332,6 +343,7 @@ function RoleDialog({
     }, [open, role])
 
     const administrator = role?.isOwnerRole || permissions.has("Administrator")
+    const colorDisabled = busy || role?.isOwnerRole
     const groups = !administrator && role?.permissions.includes("Edit ideation")
         ? [...permissionGroups, legacyPermissionGroup]
         : permissionGroups
@@ -385,9 +397,31 @@ function RoleDialog({
                                 <Label className="grid min-w-0 gap-2">Role name
                                     <Input autoFocus className="h-10" disabled={busy} maxLength={100} onChange={(event) => setName(event.target.value)} required value={name}/>
                                 </Label>
-                                <Label className="grid min-w-0 gap-2">Color
-                                    <Input className="h-10 p-1" disabled={role?.isOwnerRole || busy} onChange={(event) => setColor(event.target.value)} type="color" value={color}/>
-                                </Label>
+                                <div className="grid min-w-0 gap-2">
+                                    <Label htmlFor={colorControlId}>Color</Label>
+                                    <Popover.Root>
+                                        <Popover.Trigger id={colorControlId} aria-label="Role color" disabled={colorDisabled}
+                                            className="workshop-role-color-control">
+                                            <span aria-hidden="true" className="workshop-role-color-swatch" style={{backgroundColor: color}}/>
+                                            <span aria-hidden="true" className="workshop-role-color-value">{color.toUpperCase()}</span>
+                                            {!colorDisabled && <ChevronDown aria-hidden="true"/>}
+                                        </Popover.Trigger>
+                                        {!colorDisabled && <Popover.Portal>
+                                            <Popover.Content aria-label="Role color picker" className="workshop-role-color-picker"
+                                                align="end" sideOffset={6} collisionPadding={12}>
+                                                <HexColorPicker color={color} onChange={setColor} style={{width: "100%", height: "10rem"}}/>
+                                                <Label className="workshop-role-color-code">Hex
+                                                    <HexColorInput aria-label="Hex color" color={color} prefixed onChange={value => {
+                                                        if (value.length === 7) setColor(value)
+                                                    }} onBlur={event => {
+                                                        const value = event.currentTarget.value
+                                                        if (/^#[\da-f]{3}$/i.test(value)) setColor(value.replace(/[\da-f]/gi, digit => digit + digit))
+                                                    }}/>
+                                                </Label>
+                                            </Popover.Content>
+                                        </Popover.Portal>}
+                                    </Popover.Root>
+                                </div>
                             </div>
                             <fieldset>
                                 <legend>Permissions</legend>

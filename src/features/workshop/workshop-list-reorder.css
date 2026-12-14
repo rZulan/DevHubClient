@@ -1,0 +1,17 @@
+[data-reorder-handle]:not(:disabled, [aria-disabled="true"]) {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+[data-reordering] > [data-reorder-id] {
+    position: relative;
+    translate: 0 var(--list-reorder-offset, 0px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    [data-reordering] > [data-reorder-id]:not([data-dragging]) { transition: translate 170ms ease; }
+}
+
+[data-reordering] > [data-reorder-id][data-dragging] { z-index: 2; }
+[data-reorder-id][data-dragging] [data-reorder-handle] { cursor: grabbing; }
