@@ -19,6 +19,30 @@ test('anchors follow shape geometry, rotations, flips, ellipse/diamond boundarie
  const frame={...node('frame',-100,-100,'boundary'),width:900,height:900};assert.equal(umlEndpointAt([n,frame],{x:210,y:100}).shapeId,'a')
  assert.equal(umlEndpointAt([n],{x:1000,y:1000}),null)
 })
+test('arrows attach to the drawn rim of resized circular UML symbols', () => {
+ for (const symbol of ['flow-final', 'exit-point', 'initial', 'final', 'history', 'deep-history', 'provided-interface', 'entry-point', 'junction']) {
+  for (const [width, height] of [[140, 90], [90, 140]]) {
+   const shape = {...node('circle', 20, 30, symbol), width, height, outlineWidth: 1}
+   const centerX = shape.x + width / 2, centerY = shape.y + height / 2
+   const rim = {left: {x: centerX - 44, y: centerY}, right: {x: centerX + 44, y: centerY},
+    top: {x: centerX, y: centerY - 44}, bottom: {x: centerX, y: centerY + 44}}
+   const free = {x: 300, y: 240}
+   for (const [side, point] of Object.entries(rim)) {
+    const endpoint = attach(shape.id, side)
+    assert.deepEqual(umlConnectionRoute([shape], newUmlConnection([shape], endpoint, free)).start, point, `${symbol} ${side} source`)
+    assert.deepEqual(umlConnectionRoute([shape], newUmlConnection([shape], free, endpoint)).end, point, `${symbol} ${side} target`)
+   }
+  }
+ }
+})
+test('snapping to a flipped and rotated circle resolves back to the same point on its rim', () => {
+ const shape = {...node('circle', 20, 30, 'flow-final'), width: 300, height: 90, rotation: 35, flipHorizontal: true}
+ const point = umlAnchorPoint(shape, 'left', .75)
+ const endpoint = umlEndpointAt([shape], point, 0)
+ assert.equal(endpoint.side, 'left')
+ const snapped = umlEndpointPoint([shape], endpoint)
+ assert.ok(Math.hypot(snapped.x - point.x, snapped.y - point.y) < .001)
+})
 test('all UML relationship styles support routing, self transitions, waypoints and free endpoints',()=>{
  const nodes=[node('a'),node('b',450,300)]
  for(const symbol of umlConnectorSymbols)for(const routing of ['straight','orthogonal','curve']){

@@ -10,6 +10,13 @@ export const umlTypes = [
 export type UmlType = typeof umlTypes[number]["id"]
 export const umlSymbolKinds = ["class", "interface", "enumeration", "actor", "use-case", "boundary", "lifeline", "activation", "fragment", "action", "initial", "final", "flow-final", "decision", "fork", "state", "history", "deep-history", "terminate", "component", "node", "object", "package", "port", "timing", "stereotype", "association", "directed", "generalization", "realization", "dependency", "aggregation", "composition", "include", "extend", "sync", "async", "reply", "note", "constraint", "provided-interface", "required-interface", "artifact", "junction", "entry-point", "exit-point", "send-signal", "accept-event", "time-event", "region", "destruction", "create-message", "destroy-message", "note-link", "extension", "containment"] as const
 export type UmlSymbol = typeof umlSymbolKinds[number]
+export const circularUmlSymbols = new Set<UmlSymbol>([
+    "initial", "final", "flow-final", "history", "deep-history", "provided-interface", "entry-point", "exit-point", "junction",
+])
+export function umlCircleRadius(width: number, height: number, outlineWidth: number) {
+    return Math.max(2, Math.min(width, height) / 2 - outlineWidth)
+}
+
 function shape(category: string, symbol: UmlSymbol, label: string, text = label, changes: ShapePreset["changes"] = {}): ShapePreset {
     return {id: `uml-${category}-${symbol}-${label.toLowerCase().replaceAll(/[^a-z0-9]+/g,"-")}`, category, label, kind: "rectangle", changes: {umlSymbol: symbol, text, width: 200, height: 110, appearance: "outlined", cornerRadius: 0, ...changes}}
 }

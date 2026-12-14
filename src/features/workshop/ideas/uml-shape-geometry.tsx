@@ -1,27 +1,29 @@
 import type {CanvasItem} from "../shape-clipboard"
+import {umlCircleRadius} from "../uml-catalog"
 
 export function UmlShapeGeometry({item, preview}: {item: CanvasItem; preview?: boolean}) {
     const {width: w, height: h, umlSymbol: symbol, outlineColor: color, outlineWidth: stroke} = item
     const l = stroke / 2, r = w - l, b = h - l, x = w / 2, y = h / 2, tip = Math.min(15, w / 5, h / 3)
     const rect = (radius = 0) => <rect x={l} y={l} width={w - stroke} height={h - stroke} rx={radius}/>
+    const symbolRadius = umlCircleRadius(w, h, stroke)
     const circle = (radius: number, filled = false) => <circle cx={x} cy={y} r={Math.max(2,radius)} fill={filled ? color : "none"}/>
     let geometry
     switch (symbol) {
         case "actor": geometry = <><circle cx={x} cy={h * .12} r={Math.min(w * .14,h * .1)}/><path d={`M${x} ${h * .22}V${h * .56} M${w * .2} ${h * .34}H${w * .8} M${x} ${h * .56}L${w * .22} ${h * .76} M${x} ${h * .56}L${w * .78} ${h * .76}`}/></>; break
-        case "provided-interface": case "entry-point": geometry = circle(Math.min(w,h)/2-stroke); break
+        case "provided-interface": case "entry-point": geometry = circle(symbolRadius); break
         case "required-interface": geometry = <path d={`M${w*.7} ${l}A${w*.45} ${h*.48} 0 0 0 ${w*.7} ${b}`}/>; break
-        case "exit-point": geometry = <>{circle(Math.min(w,h)/2-stroke)}<path d={`M${w*.25} ${h*.25}L${w*.75} ${h*.75}M${w*.75} ${h*.25}L${w*.25} ${h*.75}`}/></>;break
+        case "exit-point": geometry = <>{circle(symbolRadius)}<path d={`M${w*.25} ${h*.25}L${w*.75} ${h*.75}M${w*.75} ${h*.25}L${w*.25} ${h*.75}`}/></>;break
         case "send-signal": geometry = <path d={`M${l} ${l}H${w*.75}L${r} ${y}L${w*.75} ${b}H${l}Z`}/>;break
         case "accept-event": geometry = <path d={`M${l} ${l}H${r}V${b}H${l}L${w*.25} ${y}Z`}/>;break
         case "time-event": geometry = <path d={`M${l} ${l}H${r}L${l} ${b}H${r}Z`}/>;break
         case "region": geometry = <rect x={l} y={l} width={w-stroke} height={h-stroke} strokeDasharray="8 5"/>;break
         case "artifact": geometry = <>{rect()}<path d={`M${w-30} 8H${w-17}L${w-8} 17V38H${w-30}Z M${w-17} 8V17H${w-8}`}/></>;break
         case "use-case": geometry = <ellipse cx={x} cy={y} rx={(w - stroke) / 2} ry={(h - stroke) / 2}/>; break
-        case "junction": case "initial": geometry = circle(Math.min(w,h) / 2 - stroke,true); break
-        case "final": geometry = <>{circle(Math.min(w,h) / 2 - stroke)}{circle(Math.min(w,h) / 2 - stroke - 7,true)}</>; break
-        case "flow-final": geometry = <>{circle(Math.min(w,h) / 2 - stroke)}<path d={`M${w * .25} ${h * .25}L${w * .75} ${h * .75} M${w * .75} ${h * .25}L${w * .25} ${h * .75}`}/></>; break
+        case "junction": case "initial": geometry = circle(symbolRadius,true); break
+        case "final": geometry = <>{circle(symbolRadius)}{circle(symbolRadius - 7,true)}</>; break
+        case "flow-final": geometry = <>{circle(symbolRadius)}<path d={`M${w * .25} ${h * .25}L${w * .75} ${h * .75} M${w * .75} ${h * .25}L${w * .25} ${h * .75}`}/></>; break
         case "destruction": case "terminate": geometry = <path d={`M${w * .2} ${h * .2}L${w * .8} ${h * .8} M${w * .8} ${h * .2}L${w * .2} ${h * .8}`}/>; break
-        case "history": case "deep-history": geometry = <>{circle(Math.min(w,h) / 2 - stroke)}<text x={x} y={y + 6} textAnchor="middle" fill={color} stroke="none" fontSize={18}>{symbol === "history" ? "H" : "H*"}</text></>; break
+        case "history": case "deep-history": geometry = <>{circle(symbolRadius)}<text x={x} y={y + 6} textAnchor="middle" fill={color} stroke="none" fontSize={18}>{symbol === "history" ? "H" : "H*"}</text></>; break
         case "decision": geometry = <path d={`M${x} ${l}L${r} ${y}L${x} ${b}L${l} ${y}Z`}/>; break
         case "fork": geometry = <rect x={l} y={h * .3} width={w - stroke} height={h * .4} fill={color}/>; break
         case "lifeline": geometry = <><rect x={l} y={l} width={w - stroke} height={Math.min(64,h * .3)}/><path d={`M${x} ${Math.min(64,h * .3)}V${b}`} strokeDasharray="7 5"/></>; break

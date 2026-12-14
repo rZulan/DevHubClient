@@ -1,5 +1,6 @@
 import {normalizeCanvasItem, type CanvasItem} from "./shape-clipboard.ts"
 import {createClientId} from "../../lib/create-client-id.ts"
+import {circularUmlSymbols, umlCircleRadius} from "./uml-catalog.ts"
 import {defaultUmlShapeColors} from "./uml-colors.ts"
 import {umlConnectorSymbols, umlSides, type UmlConnection, type UmlConnectorSymbol, type UmlEndpoint, type UmlPoint, type UmlSide} from "./uml-connection-types.ts"
 
@@ -10,7 +11,15 @@ function rotate(point: UmlPoint, center: UmlPoint, angle: number): UmlPoint {con
 export function umlLocalPoint(item: CanvasItem, world: UmlPoint) {const p = rotate(world, {x:item.x+item.width/2,y:item.y+item.height/2}, -item.rotation); return {x: item.flipHorizontal ? item.x+item.width-p.x : p.x-item.x, y: item.flipVertical ? item.y+item.height-p.y : p.y-item.y}}
 export function umlAnchorPoint(item: CanvasItem, side: UmlSide, offset = .5): UmlPoint {
     let x = side === "left" ? 0 : side === "right" ? item.width : item.width * offset, y = side === "top" ? 0 : side === "bottom" ? item.height : item.height * offset
-    if (["use-case","initial","final","flow-final","history","deep-history","provided-interface","entry-point","exit-point","junction"].includes(item.umlSymbol ?? "")) {const nx = (x-item.width/2)/(item.width/2), ny = (y-item.height/2)/(item.height/2), length = Math.max(1,Math.hypot(nx,ny)); x=item.width/2+nx/length*item.width/2; y=item.height/2+ny/length*item.height/2}
+    const circular = item.umlSymbol && circularUmlSymbols.has(item.umlSymbol)
+    if (circular || item.umlSymbol === "use-case") {
+        const halfWidth = item.width / 2, halfHeight = item.height / 2
+        const nx = (x - halfWidth) / halfWidth, ny = (y - halfHeight) / halfHeight
+        const length = Math.hypot(nx, ny)
+        const radius = circular ? umlCircleRadius(item.width, item.height, item.outlineWidth) : undefined
+        x = halfWidth + nx / length * (radius ?? halfWidth)
+        y = halfHeight + ny / length * (radius ?? halfHeight)
+    }
     if (item.umlSymbol === "decision") {const nx = (x-item.width/2)/(item.width/2), ny = (y-item.height/2)/(item.height/2), length = Math.max(1,Math.abs(nx)+Math.abs(ny)); x=item.width/2+nx/length*item.width/2; y=item.height/2+ny/length*item.height/2}
     if (item.umlSymbol === "lifeline") {x = item.width/2; y = side === "top" ? 0 : side === "bottom" ? item.height : Math.max(64,item.height*offset)}
     if (item.flipHorizontal) x=item.width-x; if (item.flipVertical) y=item.height-y
@@ -20,6 +29,15 @@ export function umlEndpointPoint(items: CanvasItem[], endpoint: UmlEndpoint): Um
 export function umlEndpointAt(items: CanvasItem[], point: UmlPoint, tolerance = 12, preferredId?: string): UmlEndpoint | null {
     const hits = items.filter(canConnectUmlShape).map((item,index) => {const p=umlLocalPoint(item,point); const inside=p.x>=-tolerance&&p.x<=item.width+tolerance&&p.y>=-tolerance&&p.y<=item.height+tolerance
         if (!inside) return null
+        if (item.umlSymbol && circularUmlSymbols.has(item.umlSymbol)) {
+            const dx = p.x - item.width / 2, dy = p.y - item.height / 2
+            const reach = Math.max(Math.abs(dx), Math.abs(dy))
+            if (reach > 0) {
+                const horizontal = Math.abs(dx) >= Math.abs(dy)
+                const side: UmlSide = horizontal ? (dx < 0 ? "left" : "right") : (dy < 0 ? "top" : "bottom")
+                return {item, index, side, offset: .5 + (horizontal ? dy : dx) / (2 * reach)}
+            }
+        }
         const side = [...umlSides].sort((a,b)=>{const distance=(s:UmlSide)=>s==="left"?Math.abs(p.x):s==="right"?Math.abs(item.width-p.x):s==="top"?Math.abs(p.y):Math.abs(item.height-p.y);return distance(a)-distance(b)})[0]
         return {item,index,side,offset:Math.max(0,Math.min(1,side==="left"||side==="right"?p.y/item.height:p.x/item.width))}}
     ).filter((h):h is NonNullable<typeof h>=>!!h)
