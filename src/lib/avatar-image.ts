@@ -5,7 +5,7 @@ export function avatarFileError(file: {size: number; type: string}) {
     return ""
 }
 
-/** Center-crop and downsize before upload so organization/team listings stay small. */
+/** Center-crop and downsize the image before upload. */
 export async function prepareAvatarImage(file: File): Promise<string> {
     const error = avatarFileError(file)
     if (error) throw new Error(error)
@@ -25,7 +25,7 @@ export async function prepareAvatarImage(file: File): Promise<string> {
         const side = Math.min(image.naturalWidth, image.naturalHeight)
         context.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, 256, 256)
         const result = canvas.toDataURL("image/webp", .85)
-        if (result.length > 174800) throw new Error("This image is too complex to save as an icon. Choose a smaller or simpler image.")
+        if (result.length > 174800) throw new Error("This image is too complex to save. Choose a smaller or simpler image.")
         return result
     } finally {URL.revokeObjectURL(url)}
 }

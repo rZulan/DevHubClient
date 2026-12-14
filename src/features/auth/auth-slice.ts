@@ -38,8 +38,11 @@ const authSlice = createSlice({
         setUser: (state, action: PayloadAction<UserResponse>) => {
             state.user = action.payload
         },
+        setProfileAvatar: (state, action: PayloadAction<Pick<AuthUser, "id" | "avatarUrl">>) => {
+            if (state.user?.id === action.payload.id) state.user.avatarUrl = action.payload.avatarUrl
+        },
     },
 })
 
-export const {clearSession, setCredentials, setUser} = authSlice.actions
+export const {clearSession, setCredentials, setUser, setProfileAvatar} = authSlice.actions
 export default authSlice.reducer

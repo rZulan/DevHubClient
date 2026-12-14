@@ -20,7 +20,7 @@ type DiscoveryProfilePage = {
     nextCursor: string | null
 }
 
-const discoveryApi = api.enhanceEndpoints({addTagTypes: ["DiscoveryProfiles"]}).injectEndpoints({
+const discoveryApi = api.injectEndpoints({
     endpoints: (builder) => ({
         discoveryProfiles: builder.infiniteQuery<DiscoveryProfilePage, string, string | null>({
             keepUnusedDataFor: 0,

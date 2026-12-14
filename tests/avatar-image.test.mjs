@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {avatarFileError, avatarMaxFileBytes} from '../src/features/workshop/avatar-image.ts'
+import {avatarFileError, avatarMaxFileBytes} from '../src/lib/avatar-image.ts'
 
 test('avatar uploads accept supported raster formats and reject active/empty/oversized files', () => {
     for(const type of ['image/png','image/jpeg','image/webp']) assert.equal(avatarFileError({type,size:1024}),'')

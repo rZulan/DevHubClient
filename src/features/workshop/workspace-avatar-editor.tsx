@@ -3,7 +3,7 @@ import {useEffect, useRef, useState} from "react"
 import {Camera, Check, LoaderCircle, Trash2} from "lucide-react"
 import {Button} from "@/components/ui/button"
 import {getApiErrorMessage} from "@/features/auth/api-error"
-import {prepareAvatarImage} from "./avatar-image"
+import {prepareAvatarImage} from "@/lib/avatar-image"
 import {WorkspaceAvatar} from "./workspace-avatar"
 
 export function WorkspaceAvatarEditor({name, avatarUrl, label, disabled = false, onSave, kind}: {

@@ -147,6 +147,7 @@ export const api = createApi({
     baseQuery: baseQueryWithReauthentication,
     tagTypes: [
         "CurrentUser",
+        "DiscoveryProfiles",
         "Organizations",
         "Teams",
         "TeamMembers",
@@ -198,6 +199,12 @@ export const api = createApi({
                 body: profile,
             }),
             invalidatesTags: ["CurrentUser", "OrganizationMembers", "TeamMembers", "Chats"],
+        }),
+        setCurrentUserAvatar: builder.mutation<UserResponse, string>({
+            query: (avatarUrl) => ({url: "/users/me/avatar", method: "PUT", body: {avatarUrl}}),
+            invalidatesTags: (result) => result
+                ? ["CurrentUser", "OrganizationMembers", "TeamMembers", "Chats", "ChatMessages", "DiscoveryProfiles"]
+                : [],
         }),
         disconnectExternalAccount: builder.mutation<void, "google" | "github">({
             query: (provider) => ({
@@ -725,6 +732,7 @@ export const {
     useLogoutMutation,
     useRegisterMutation,
     useUpdateCurrentUserMutation,
+    useSetCurrentUserAvatarMutation,
     useDisconnectExternalAccountMutation,
     useListOrganizationsQuery,
     useCreateOrganizationMutation,

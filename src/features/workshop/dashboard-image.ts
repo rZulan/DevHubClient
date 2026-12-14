@@ -1,4 +1,4 @@
-import {avatarFileError} from "./avatar-image.ts"
+import {avatarFileError} from "../../lib/avatar-image.ts"
 
 export const dashboardImageFits = [
     {id: "cover", label: "Fill", description: "Crop to fill the frame."},
