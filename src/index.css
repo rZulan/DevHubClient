@@ -395,6 +395,11 @@
     height: 1.8rem;
 }
 
+.workshop-board-settings li[data-dragging] {
+    border-radius: .5rem;
+    background: var(--popover);
+}
+
 .workshop-board-settings small {
     display: block;
     margin-top: .25rem;
@@ -10714,12 +10719,11 @@
     text-align: left;
     cursor: pointer;
     min-width: 0;
-    transition: background .15s, box-shadow .15s;
+    transition: background-color .15s;
 }
 
 .workshop-todo-card:hover, .workshop-todo-card:focus-visible {
-    box-shadow: 0 4px 18px color-mix(in srgb, var(--primary) 10%, transparent);
-    background: color-mix(in oklab, var(--primary) 5%, var(--workshop-card-surface));
+    background-color: color-mix(in oklab, var(--primary) 5%, var(--workshop-card-surface));
 }
 
 .workshop-todo-card:focus-visible {
@@ -10821,46 +10825,7 @@
     position: relative;
     overflow: hidden;
     min-height: 100px;
-    padding: 20px 34px 30px;
-}
-
-.workshop-task .workshop-task-edge {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    height: auto;
-    width: 28px;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: var(--muted-foreground);
-    cursor: pointer;
-    opacity: 0;
-    transition: opacity 180ms ease, background .15s, color .15s;
-}
-
-.workshop-task .workshop-task-edge-left {
-    left: 0;
-}
-
-.workshop-task .workshop-task-edge-right {
-    right: 0;
-}
-
-.workshop-task .workshop-task-edge:hover, .workshop-task .workshop-task-edge:focus-visible {
-    background: color-mix(in srgb, var(--primary) 14%, transparent);
-    color: var(--primary);
-}
-
-.workshop-task .workshop-task-edge:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: -2px;
-}
-
-.workshop-task .workshop-task-edge svg {
-    width: 18px;
-    height: 18px;
+    padding: 20px 16px 30px;
 }
 
 .workshop-task-drag-handle {
@@ -10882,23 +10847,6 @@
     overflow-wrap: anywhere;
 }
 
-.workshop-task:hover .workshop-task-edge,
-.workshop-task:focus-within .workshop-task-edge {
-    opacity: 1;
-}
-
-@media (hover: none) {
-    .workshop-task .workshop-task-edge {
-        opacity: 1;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .workshop-task .workshop-task-edge {
-        transition: none;
-    }
-}
-
 .workshop-task {
     background-color: color-mix(in oklab, var(--workshop-card-surface) 96%, var(--foreground));
     transition: transform 180ms ease, opacity 180ms ease, box-shadow 180ms ease, border-color 180ms ease, background-color 180ms ease;
@@ -10914,11 +10862,6 @@
     border-color: var(--primary);
     box-shadow: 0 10px 22px color-mix(in srgb, var(--primary) 15%, transparent);
     cursor: grabbing;
-}
-
-.workshop-task-dragging .workshop-task-edge {
-    opacity: 0;
-    pointer-events: none;
 }
 
 .workshop-board-column {
@@ -10954,10 +10897,6 @@
     transition: rotate 160ms ease-out;
     border-color: var(--primary);
     box-shadow: 0 12px 28px rgb(0 0 0 / .2);
-}
-
-.workshop-task-drag-preview .workshop-task-edge {
-    visibility: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -12836,7 +12775,6 @@ body:has(.workshop-shell) :is([data-slot="dropdown-menu-content"], [data-slot="s
 }
 @media (pointer: coarse) {
     .workshop-task-actions-trigger { display: inline-flex; min-width: 36px; min-height: 36px; }
-    .workshop-task-edge { opacity: 1; }
 .tool-resize-handle::after { content: ""; position: absolute; inset: -12px; }
     .workshop-zoom-control button { min-width: 36px; min-height: 36px; }
 }

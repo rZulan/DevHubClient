@@ -1,18 +1,17 @@
 .workshop-content:has(.workshop-todo-board) { display: flex; flex-direction: column; overflow: hidden; }
 .workshop-page.workshop-board-page {
     --todo-page-max-width: 1216px;
+    --todo-page-gutter: clamp(1rem, 1.25vw, 1.5rem);
     width: 100%;
     max-width: var(--todo-page-max-width);
-    padding-inline: clamp(1rem, 1.25vw, 1.5rem);
+    padding-inline: var(--todo-page-gutter);
 }
 @media (width > 1920px) {
     .workshop-page.workshop-board-page { --todo-page-max-width: 1400px; }
 }
 .workshop-page.workshop-board-page:has(> .workshop-todo-board) {
-    --todo-width-by-column-count: calc(4rem + 24rem * var(--todo-column-count));
     flex: 1;
     height: 100%;
-    max-width: min(var(--todo-page-max-width), var(--todo-width-by-column-count));
     min-height: 0;
     overflow: hidden;
     padding-block: clamp(.75rem, 2dvh, 1.25rem);
@@ -39,7 +38,11 @@
 }
 .workshop-board.workshop-todo-board {
     --todo-column-min-width: 23.5rem;
+    --todo-width-by-column-count: calc(4rem + 24rem * var(--todo-column-count));
     flex: 1 1 0;
+    align-self: center;
+    width: 100%;
+    max-width: calc(var(--todo-width-by-column-count) - 2 * var(--todo-page-gutter));
     min-height: 0;
     grid-template-columns: repeat(var(--todo-column-count), minmax(max(var(--todo-column-min-width), var(--todo-column-fill-width, 0px)), 1fr));
     grid-template-rows: minmax(0, 1fr);
@@ -48,16 +51,21 @@
     padding-bottom: .5rem;
 }
 .workshop-shell[data-page-fullscreen] .workshop-board-page {
-    padding-inline: clamp(.75rem, 1.25vw, 1.5rem);
+    --todo-page-gutter: clamp(.75rem, 1.25vw, 1.5rem);
 }
-.workshop-shell[data-page-fullscreen] .workshop-board-page:has(> .workshop-todo-board) {
-    max-width: var(--todo-width-by-column-count);
+.workshop-shell[data-page-fullscreen] .workshop-board-page:is([data-board-open], :has(> .workshop-todo-board)) {
+    max-width: none;
 }
 @media (width > 1920px) {
-    .workshop-page.workshop-board-page:has(> .workshop-todo-board) {
+    .workshop-shell:not([data-page-fullscreen]) .workshop-board-page:is([data-board-open], :has(> .workshop-todo-board)) {
         --todo-page-max-width: 100%;
-        --todo-width-by-column-count: 100%;
-        padding-inline: clamp(5rem, 5vw, 10rem);
+        --todo-page-gutter: clamp(5rem, 5vw, 10rem);
+    }
+    .workshop-board.workshop-todo-board {
+        max-width: none;
+    }
+    .workshop-shell[data-page-fullscreen] .workshop-todo-board {
+        max-width: calc(100% - 2 * (clamp(5rem, 5vw, 10rem) - var(--todo-page-gutter)));
     }
 }
 @media (640px < width <= 1920px) {

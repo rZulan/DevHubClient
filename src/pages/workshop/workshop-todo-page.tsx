@@ -399,7 +399,8 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
     }
 
     return (
-        <div className="workshop-page workshop-board-page" style={{"--todo-column-count": columns.length} as CSSProperties}>
+        <div className="workshop-page workshop-board-page" data-board-open={!!selectedId || undefined}
+             style={{"--todo-column-count": columns.length} as CSSProperties}>
             <section className="workshop-page-heading workshop-todo-heading compact connection-node-anchor" ref={headingRef}>
                 <div className="workshop-todo-heading-main">
                     {selectedId &&

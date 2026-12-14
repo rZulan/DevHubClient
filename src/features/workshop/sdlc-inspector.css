@@ -76,14 +76,14 @@
     max-inline-size: 100%;
     padding-inline: 3px 6px;
 }
-.workshop-named-assignee[data-assignee-fit]:is(:hover, :focus-within) {
+.workshop-named-assignee[data-assignee-fit]:is([data-assignee-hovered], :focus-within) {
     --assignee-label: 1fr;
     --assignee-label-opacity: 1;
     --assignee-border: var(--border);
     --assignee-surface: var(--secondary);
     --assignee-actions: auto;
 }
-.workshop-named-assignee[data-assignee-tight]:is(:hover, :focus-within) .workshop-assignee-details {
+.workshop-named-assignee[data-assignee-tight]:is([data-assignee-hovered], :focus-within) .workshop-assignee-details {
     position: absolute;
     inset-block-end: -2px;
     inset-inline-end: -2px;

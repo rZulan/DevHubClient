@@ -1,5 +1,5 @@
 import {useRef} from "react"
-import {ArrowDown, ArrowUp, ChevronsLeft, ChevronsRight, Copy, Pencil, Trash2, UserRound, CheckCircle2, GripHorizontal, Ellipsis} from "lucide-react"
+import {Copy, Pencil, Trash2, UserRound, CheckCircle2, GripHorizontal, Ellipsis} from "lucide-react"
 import {Card} from "@/components/ui/card"
 import {Button} from "@/components/ui/button"
 import {ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuSub, ContextMenuSubTrigger, ContextMenuSubContent} from "@/components/ui/context-menu"
@@ -17,7 +17,6 @@ export function TodoTaskCard({task, columns, members, userId, canManage, disable
     onAssign: (id: string, remove: boolean) => void; onError: (message: string) => void
 }) {
     const ids = task.assigneeIds ?? (task.assigneeId ? [task.assigneeId] : [])
-    const index = columns.findIndex(column => column.id === task.status), previous = columns[index - 1], next = columns[index + 1]
     const complete = columns.at(-1)
     const openingDialog = useRef(false)
     function openDialog(action: () => void | false) {
@@ -41,8 +40,8 @@ export function TodoTaskCard({task, columns, members, userId, canManage, disable
                     {columns.map(column => <Item key={column.id} disabled={task.status === column.id} onSelect={() => onMove(column.id)}>{column.name}</Item>)}
                 </SubContent></Sub>
                 {(onMoveUp || onMoveDown) && <>
-                    <Item disabled={disabled || !onMoveUp} onSelect={onMoveUp}><ArrowUp className="size-4"/> Move up</Item>
-                    <Item disabled={disabled || !onMoveDown} onSelect={onMoveDown}><ArrowDown className="size-4"/> Move down</Item>
+                    <Item disabled={disabled || !onMoveUp} onSelect={onMoveUp}>Move up</Item>
+                    <Item disabled={disabled || !onMoveDown} onSelect={onMoveDown}>Move down</Item>
                 </>}
                 {complete && task.status !== complete.id && <Item disabled={disabled} onSelect={() => onMove(complete.id)}><CheckCircle2 className="size-4"/> Mark complete</Item>}
                 {userId && members.some(member => member.id === userId) && <Item disabled={disabled} onSelect={() => onAssign(userId, ids.includes(userId))}><UserRound className="size-4"/>{ids.includes(userId) ? "Unassign me" : "Assign to me"}</Item>}
@@ -68,11 +67,7 @@ export function TodoTaskCard({task, columns, members, userId, canManage, disable
         {task.targetDate && <span className="workshop-task-dates" data-completed={task.status === complete?.id}>{todoDateLabel(task)}</span>}
         <WorkshopAssignees ids={ids} members={members} editable={canManage} disabled={disabled} subject={task.title}
             onAdd={id => onAssign(id, false)} onRemove={id => onAssign(id, true)}/>
-        {canManage && <>
-            {previous && <Button aria-label={`Move ${task.title} to ${previous.name}`} data-tooltip={`Move to ${previous.name}`} className="workshop-task-edge workshop-task-edge-left" disabled={disabled} variant="ghost" onClick={() => onMove(previous.id)}><ChevronsLeft/></Button>}
-            {next && <Button aria-label={`Move ${task.title} to ${next.name}`} data-tooltip={`Move to ${next.name}`} className="workshop-task-edge workshop-task-edge-right" disabled={disabled} variant="ghost" onClick={() => onMove(next.id)}><ChevronsRight/></Button>}
-            <span className="workshop-task-drag-handle" data-tooltip="Drag to reorder or move to another column" aria-hidden="true"><GripHorizontal/></span>
-        </>}
+        {canManage && <span className="workshop-task-drag-handle" data-tooltip="Drag to reorder or move to another column" aria-hidden="true"><GripHorizontal/></span>}
     </Card></ContextMenuTrigger>
         <ContextMenuContent onCloseAutoFocus={closeMenu}>{items()}</ContextMenuContent>
     </ContextMenu>

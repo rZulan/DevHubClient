@@ -1,10 +1,12 @@
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {type FormEvent, useRef, useState} from "react"
-import {ArrowDown, ArrowUp, Plus, Trash2} from "lucide-react"
+import {GripVertical, Plus, Trash2} from "lucide-react"
 import {Button} from "@/components/ui/button"
 import {Dialog, DialogContent, DialogHeader, DialogTitle} from "@/components/ui/dialog"
 import {Input} from "@/components/ui/input"
+import {moveListItem} from "./list-reorder"
 import {type Todo, type TodoColumn, useConfigureTodoColumnsMutation} from "./todo-api"
+import {useListReorder} from "./use-list-reorder"
 
 export function TodoBoardSettings({todo, organizationId, movesPending, onClose}: {
     todo: Todo;
@@ -16,21 +18,24 @@ export function TodoBoardSettings({todo, organizationId, movesPending, onClose}:
     const addedColumnId = useRef<string | null>(null)
     const [revision] = useState(todo.boardRevision)
     const [error, setError] = useState("")
+    const [reorderStatus, setReorderStatus] = useState("")
     const [save, {isLoading}] = useConfigureTodoColumnsMutation()
     const removedTasks = todo.tasks.filter(task => !columns.some(column => column.id === task.status)).length
+    const canReorder = !isLoading && columns.length > 1
+    const reorder = useListReorder<HTMLOListElement>((id, {targetId, direction}) => {
+        if (!canReorder) return
+        const source = columns.findIndex(column => column.id === id)
+        const target = columns.findIndex(column => column.id === targetId)
+        const next = moveListItem(columns, source, target, direction)
+        if (!next) return
+        setColumns(next)
+        setReorderStatus(`${columns[source].name} moved to column ${next.indexOf(columns[source]) + 1}.`)
+    })
 
     function addColumn() {
         const id = `col_${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`
         addedColumnId.current = id
         setColumns(current => [...current, {id, name: "New column"}])
-    }
-
-    function reorder(index: number, direction: number) {
-        setColumns(current => {
-            const next = [...current]
-            ;[next[index], next[index + direction]] = [next[index + direction], next[index]]
-            return next
-        })
     }
 
     async function submit(event: FormEvent) {
@@ -59,13 +64,17 @@ export function TodoBoardSettings({todo, organizationId, movesPending, onClose}:
         <DialogContent className="workshop-modal sm:max-w-lg">
             <DialogHeader><DialogTitle>Customize board</DialogTitle></DialogHeader>
             <form onSubmit={submit} className="workshop-board-settings">
-                <ol>
-                    {columns.map((column, index) => <li key={column.id} ref={element => {
+                <p className="sr-only" role="status">{reorderStatus}</p>
+                <ol ref={reorder.list}>
+                    {columns.map((column, index) => <li key={column.id} data-reorder-id={column.id} ref={element => {
                         if (element && column.id === addedColumnId.current) {
                             element.scrollIntoView({block: "nearest"})
                             addedColumnId.current = null
                         }
                     }}>
+                        <Button type="button" variant="ghost" size="icon" aria-label={`Reorder ${column.name || `column ${index + 1}`}`}
+                                data-tooltip="Drag to reorder or use the arrow keys" disabled={!canReorder}
+                                {...reorder.handleProps(column.id, canReorder)}><GripVertical aria-hidden="true"/></Button>
                         <span className="workshop-column-position">{index + 1}</span>
                         <div><Input aria-label={`Column ${index + 1} name`} required maxLength={50} value={column.name}
                                     disabled={isLoading}
@@ -75,12 +84,6 @@ export function TodoBoardSettings({todo, organizationId, movesPending, onClose}:
                                     } : item))}/>
                             {index === columns.length - 1 && <small>Complete · rightmost column</small>}
                         </div>
-                        <Button type="button" variant="ghost" size="icon" aria-label={`Move ${column.name} left`}
-                                data-tooltip="Move left" disabled={isLoading || index === 0}
-                                onClick={() => reorder(index, -1)}><ArrowUp/></Button>
-                        <Button type="button" variant="ghost" size="icon" aria-label={`Move ${column.name} right`}
-                                data-tooltip="Move right" disabled={isLoading || index === columns.length - 1}
-                                onClick={() => reorder(index, 1)}><ArrowDown/></Button>
                         <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${column.name}`}
                                 data-tooltip="Remove column" disabled={isLoading || columns.length === 1}
                                 onClick={() => setColumns(current => current.filter(item => item.id !== column.id))}><Trash2/></Button>

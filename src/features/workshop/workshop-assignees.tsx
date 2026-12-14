@@ -42,16 +42,29 @@ export function WorkshopAssignees({ids, members, editable, disabled, subject, sh
 }) {
     const [open, setOpen] = useState(false)
     const [search, setSearch] = useState("")
+    const [hoveredAssignees, setHoveredAssignees] = useState<string[]>([])
     const available = members.filter(member => !ids.includes(member.id) && `${showNames ? member.nickname ?? "" : ""} ${member.name} ${member.username}`.toLowerCase().includes(search.toLowerCase()))
     return <div className={`workshop-task-assignees${showNames ? " workshop-assignees-named" : ""}`} role="group" aria-label={`Assignees for ${subject}`}
+                onPointerOut={hoveredAssignees.length ? event => {
+                    // The picker is rendered in a portal outside the assignee row.
+                    if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+                        setHoveredAssignees([])
+                    }
+                } : undefined}
                 onDragStart={event => event.stopPropagation()}>
         {ids.map(id => {
             const member = members.find(candidate => candidate.id === id)
             const name = (showNames && member?.nickname) || member?.name || "Former member"
             const avatar = <Avatar><AvatarImage src={member?.avatarUrl} alt=""
                                                 draggable={false}/><AvatarFallback>{member?.initials ?? "?"}</AvatarFallback></Avatar>
+            const hovered = hoveredAssignees.includes(id)
             if (showNames) return <span className="workshop-named-assignee" key={id} role="group" aria-label={name} data-tooltip={name} tabIndex={0}
-                onPointerEnter={event => {if (event.pointerType !== "touch") fitAssigneePill(event.currentTarget)}}
+                data-assignee-hovered={hovered || undefined}
+                onPointerEnter={event => {
+                    if (event.pointerType === "touch" || hovered) return
+                    fitAssigneePill(event.currentTarget)
+                    setHoveredAssignees(current => [...current, id])
+                }}
                 onFocus={event => {if (!event.currentTarget.contains(event.relatedTarget)) fitAssigneePill(event.currentTarget)}}>
                 <span className="workshop-assignee-pill">
                     <span className="workshop-assignee-avatar" aria-hidden="true" onPointerUp={event => {
