@@ -8,6 +8,8 @@ import {createElement, Fragment} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import * as shikiHighlighter from '../src/features/workshop/shiki-highlighter.ts'
 import * as codeHighlightHook from '../src/features/workshop/use-note-code-highlight.ts'
+import * as checklists from '../src/features/workshop/markdown-checklists.ts'
+import * as selectExports from './fixtures/workshop-select.mjs'
 
 const require = createRequire(import.meta.url)
 const source = ts.transpileModule(readFileSync(new URL('../src/features/workshop/note-markdown.tsx', import.meta.url), 'utf8'), {
@@ -19,13 +21,8 @@ const tokenComponentSource = ts.transpileModule(readFileSync(new URL('../src/fea
 }).outputText
 const tokenExports = {}
 vm.runInNewContext(tokenComponentSource, {exports: tokenExports, require})
-const selectSource = ts.transpileModule(readFileSync(new URL('../src/features/workshop/workshop-select.tsx', import.meta.url), 'utf8'), {
-    compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX},
-}).outputText
-const selectExports = {}
-vm.runInNewContext(selectSource, {exports: selectExports, require})
-vm.runInNewContext(source, {exports, require: name => name === './shiki-highlighter.ts' ? shikiHighlighter : name === './note-code-highlight.tsx' ? tokenExports : name === './use-note-code-highlight.ts' ? codeHighlightHook : name === '@/features/workshop/workshop-select' ? selectExports : name === '@/features/workshop/workshop-toast' ? {WorkshopToast: () => null} : require(name)})
-const render = (body, compact = false) => renderToStaticMarkup(createElement(exports.NoteMarkdown, {body, compact}))
+vm.runInNewContext(source, {exports, require: name => name === './shiki-highlighter.ts' ? shikiHighlighter : name === './note-code-highlight.tsx' ? tokenExports : name === './use-note-code-highlight.ts' ? codeHighlightHook : name === './markdown-checklists.ts' ? checklists : name === '@/features/workshop/workshop-select' ? selectExports : name === '@/features/workshop/workshop-toast' ? {WorkshopToast: () => null} : require(name)})
+const render = (body, compact = false, checklistKey) => renderToStaticMarkup(createElement(exports.NoteMarkdown, {body, compact, checklistKey}))
 
 test('note bodies render headings, emphasis, lists, quotes and code as Markdown', () => {
     const html = render('# Release notes\n\n**Bold** and *italic* with `code`.\n\n- First\n- Second\n\n1. Start\n2. Finish\n\n> Keep it focused.\n\n```js\nconst ready = true\n```')
@@ -39,6 +36,54 @@ test('GitHub-style tables, checklists and strikethrough appear in note previews'
     assert.match(html, /<del>Old plan<\/del>/)
     assert.match(html, /<table>/)
     assert.match(html, /<th>Item<\/th>/)
+})
+
+test('signed-in previews have labeled checkbox controls and compact cards keep static indicators', () => {
+    const body = '- [x] Review **changes**\n- [ ] Run tests\n  - [ ] Integration tests'
+    const key = checklists.markdownChecklistKey('member', 'note', 'org', 'project', 'note')
+    const html = render(body, false, key)
+    assert.match(html, /<input type="checkbox" aria-label="Review changes" checked=""/)
+    assert.match(html, /<input type="checkbox" aria-label="Run tests"\/>/)
+    assert.match(html, /<input type="checkbox" aria-label="Integration tests"\/>/)
+    assert.doesNotMatch(render(body, true, key), /<input/)
+})
+
+test('personal checklist overrides are isolated by account and page and survive reopening', () => {
+    const library = ts.transpileModule(readFileSync(new URL('../src/features/workshop/markdown-checklists.ts', import.meta.url), 'utf8'), {
+        compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022},
+    }).outputText
+    const storage = new Map()
+    const localStorage = {
+        getItem: key => storage.get(key) ?? null,
+        setItem: (key, value) => storage.set(key, value),
+        removeItem: key => storage.delete(key),
+    }
+    const window = new EventTarget()
+    function openChecklistStorage() {
+        const exports = {}
+        vm.runInNewContext(library, {exports, localStorage, window, CustomEvent})
+        return exports
+    }
+    const first = openChecklistStorage()
+    const key = first.markdownChecklistKey('alice', 'wiki', 'org', 'project', 'page')
+    const otherAccount = first.markdownChecklistKey('bob', 'wiki', 'org', 'project', 'page')
+    const otherPage = first.markdownChecklistKey('alice', 'wiki', 'org', 'project', 'other-page')
+    let changes = 0
+    const unsubscribe = first.subscribeToMarkdownChecklist(key, () => changes++)
+    first.saveMarkdownTask(key, 'review', true, false)
+    first.saveMarkdownTask(key, 'test', false, true)
+    assert.equal(changes, 2)
+    unsubscribe()
+
+    const reopened = openChecklistStorage()
+    const tasks = reopened.parseMarkdownChecklist(reopened.readMarkdownChecklist(key))
+    assert.equal(tasks.get('review'), true)
+    assert.equal(tasks.get('test'), false)
+    assert.equal(reopened.readMarkdownChecklist(otherAccount), null)
+    assert.equal(reopened.readMarkdownChecklist(otherPage), null)
+    reopened.saveMarkdownTask(key, 'review', false, false)
+    assert.equal(reopened.parseMarkdownChecklist(reopened.readMarkdownChecklist(key)).has('review'), false)
+    assert.equal(changes, 2)
 })
 
 test('Markdown cannot execute HTML or unsafe link and image URLs', () => {

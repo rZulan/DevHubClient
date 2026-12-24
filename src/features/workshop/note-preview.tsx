@@ -9,8 +9,9 @@ import {claimNoteHover, createNotePeel, type NotePeel, type NotePreviewMotion} f
 import type {StickyNote} from "./tool-documents"
 import "./note-preview.css"
 
-export function NotePreview({note, source, canEdit, animateOpening = true, initialPeel, onEdit, onClose}: {
+export function NotePreview({note, source, canEdit, animateOpening = true, initialPeel, onEdit, onClose, checklistKey}: {
     note: StickyNote; source: HTMLElement | null; canEdit: boolean; animateOpening?: boolean; initialPeel?: NotePeel | null; onEdit?: () => void; onClose: () => void
+    checklistKey?: string
 }) {
     const paper = useRef<HTMLDivElement>(null)
     const motion = useRef<NotePreviewMotion | null>(null)
@@ -108,7 +109,7 @@ export function NotePreview({note, source, canEdit, animateOpening = true, initi
             <div ref={attachPaper} className="notes-editor-paper notes-reader-paper note-preview-paper" data-closing={isClosing}
                 style={noteStyle(note.color)}>
                 <h3>{noteEmoji(note) && <span className="note-emoji" aria-hidden="true">{noteEmoji(note)}</span>}{note.title}</h3>
-                {note.body ? <NoteMarkdown body={note.body}/> : <p className="notes-reader-empty">No details yet.</p>}
+                {note.body ? <NoteMarkdown body={note.body} checklistKey={checklistKey}/> : <p className="notes-reader-empty">No details yet.</p>}
             </div>
         </DialogContent>
     </Dialog>

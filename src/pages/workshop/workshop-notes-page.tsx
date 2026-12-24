@@ -16,6 +16,7 @@ import {useToolDocument} from "@/features/workshop/use-tool-document"
 import {downloadFile, type StickyNote} from "@/features/workshop/tool-documents"
 import {noteColors, noteStyle} from "@/features/workshop/sticky-notes"
 import {NoteMarkdown} from "@/features/workshop/note-markdown"
+import {markdownChecklistKey} from "@/features/workshop/markdown-checklists"
 import {NoteBodyEditor} from "@/features/workshop/note-body-editor"
 import {useNoteDrafts} from "@/features/workshop/use-note-drafts"
 import {noteDraftKey, type NoteDraft} from "@/features/workshop/note-drafts"
@@ -34,7 +35,9 @@ export function WorkshopNotesPage() {
 
 function NotesBoard() {
     const {organization, project, isPersistedOrganization} = useOutletContext<WorkshopOutletContext>()
-    const userId = useAppSelector(state => state.auth.user?.id) ?? "current"
+    const accountId = useAppSelector(state => state.auth.user?.id)
+    const userId = accountId ?? "current"
+    const checklistKey = (noteId: string) => markdownChecklistKey(accountId, "note", organization.id, project!.id, noteId)
     const canWrite = hasWorkshopPermission(organization, userId, "Manage notes")
     const editor = useToolDocument({organizationId: organization.id, projectId: project!.id, tool: "notes"}, userId, canWrite, isPersistedOrganization)
     const {document, setDocument, canEdit, status, error} = editor
@@ -138,12 +141,12 @@ function NotesBoard() {
                             <Trash2 aria-hidden="true"/>
                         </button>}
                     </span>
-                    <div className={`sticky-note-body ${note.body ? "" : "empty"}`}>{note.body ? <NoteMarkdown body={note.body} compact/> : "No details yet."}</div>
+                    <div className={`sticky-note-body ${note.body ? "" : "empty"}`}>{note.body ? <NoteMarkdown body={note.body} checklistKey={checklistKey(note.id)} compact/> : "No details yet."}</div>
                     <span className="sticky-note-footer"><time dateTime={note.updatedAt}>{new Date(note.updatedAt).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"})}</time></span>
                 </article>)}
             </div> : <WorkshopEmptyState icon={StickyNoteIcon} title="No notes yet" description={canWrite ? "Create a note to capture ideas, reminders, and meeting takeaways." : "Notes shared by your team will appear here."} action={canWrite && <Button disabled={!canEdit} onClick={createNote}><Plus/>Create note</Button>}/>)}
 
-        {draft && mode === "read" && <NotePreview note={draft} source={previewSource.current} initialPeel={previewPeel.current} canEdit={canEdit} animateOpening={animatePreview} onEdit={canWrite ? () => setMode("write") : undefined} onClose={() => setDraft(null)}/>}
+        {draft && mode === "read" && <NotePreview note={draft} checklistKey={checklistKey(draft.id)} source={previewSource.current} initialPeel={previewPeel.current} canEdit={canEdit} animateOpening={animatePreview} onEdit={canWrite ? () => setMode("write") : undefined} onClose={() => setDraft(null)}/>}
         <Dialog open={!!draft && mode !== "read"} onOpenChange={open => {if (!open) setDraft(null)}}>
             <DialogContent className="notes-editor-dialog w-[calc(100%-2rem)] sm:max-w-xl lg:max-w-5xl" overlayClassName="notes-modal-overlay" aria-describedby={undefined}>
                 <DialogHeader><DialogTitle>{creating ? "Create note" : "Edit note"}</DialogTitle></DialogHeader>
@@ -160,7 +163,7 @@ function NotesBoard() {
                                 <label htmlFor="sticky-note-title" className="sr-only">Note title</label><Input id="sticky-note-title" autoFocus required readOnly={!canEdit} maxLength={150} placeholder="Give your note a title" value={draft.title} onChange={event => updateDraft({...draft, title: event.target.value})}/>
                             </div>
                             <NoteBodyEditor body={draft.body} readOnly={!canEdit} onChange={body => updateDraft({...draft, body})}/>
-                        </> : <div className="notes-editor-preview" role="region" aria-label="Markdown preview"><h3>{noteEmoji(draft) && <span className="note-emoji" aria-hidden="true">{noteEmoji(draft)}</span>}{draft.title || "Untitled note"}</h3>{draft.body ? <NoteMarkdown body={draft.body}/> : <p className="notes-reader-empty">Your formatted note will appear here.</p>}</div>}
+                        </> : <div className="notes-editor-preview" role="region" aria-label="Markdown preview"><h3>{noteEmoji(draft) && <span className="note-emoji" aria-hidden="true">{noteEmoji(draft)}</span>}{draft.title || "Untitled note"}</h3>{draft.body ? <NoteMarkdown body={draft.body} checklistKey={checklistKey(draft.id)}/> : <p className="notes-reader-empty">Your formatted note will appear here.</p>}</div>}
                     </div>
                     {canWrite && <fieldset className="note-color-picker" disabled={!canEdit}><legend>Note color</legend><div>
                         <button type="button" className="note-no-color" aria-label="No color" aria-pressed={draft.color === null}

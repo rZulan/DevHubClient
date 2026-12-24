@@ -1,11 +1,37 @@
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {WorkshopSelect} from "@/features/workshop/workshop-select"
-import {Children, isValidElement, useEffect, useId, useState, type ComponentProps, type CSSProperties, type ReactNode} from "react"
-import Markdown, {type Components, type Options} from "react-markdown"
+import {Children, createContext, isValidElement, useCallback, useContext, useEffect, useId, useMemo, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type ReactNode} from "react"
+import Markdown, {type Components, type ExtraProps, type Options} from "react-markdown"
 import remarkGfm from "remark-gfm"
 import {loadNoteCodeOptions, noteCodeTheme, noteCodeThemeFromMeta} from "./shiki-highlighter.ts"
 import {NoteCodeTokens} from "./note-code-highlight.tsx"
 import {useNoteCodeHighlight} from "./use-note-code-highlight.ts"
+import {parseMarkdownChecklist, readMarkdownChecklist, rehypeMarkdownChecklists, saveMarkdownTask, subscribeToMarkdownChecklist} from "./markdown-checklists.ts"
+
+const ChecklistContext = createContext<{storageKey?: string; compact: boolean; tasks: ReadonlyMap<string, boolean>}>({
+    compact: false, tasks: new Map(),
+})
+
+function MarkdownChecklist({storageKey, compact, children}: {storageKey?: string; compact: boolean; children: ReactNode}) {
+    const subscribe = useCallback((notify: () => void) => subscribeToMarkdownChecklist(storageKey, notify), [storageKey])
+    const getSnapshot = useCallback(() => readMarkdownChecklist(storageKey), [storageKey])
+    const snapshot = useSyncExternalStore(subscribe, getSnapshot, () => null)
+    const tasks = useMemo(() => parseMarkdownChecklist(snapshot), [snapshot])
+    return <ChecklistContext value={{storageKey, compact, tasks}}>{children}</ChecklistContext>
+}
+
+function MarkdownTask({checked: authored = false, node, "aria-label": label}: ComponentProps<"input"> & ExtraProps) {
+    const {storageKey, compact, tasks} = useContext(ChecklistContext)
+    const taskId = node?.properties.dataMarkdownTask
+    const checked = typeof taskId === "string" ? tasks.get(taskId) ?? authored : authored
+    if (!storageKey || compact || typeof taskId !== "string") {
+        return <span className="note-task-checkbox" data-checked={checked} role="img" aria-label={checked ? "Completed task" : "Incomplete task"}/>
+    }
+    return <span className="note-task-checkbox" data-checked={checked}>
+        <input type="checkbox" aria-label={label || "Task"} checked={checked}
+            onChange={event => saveMarkdownTask(storageKey, taskId, event.currentTarget.checked, authored)}/>
+    </span>
+}
 
 function codeText(children: ReactNode): string {
     return Children.toArray(children).map(child => {
@@ -59,7 +85,7 @@ const components: Components = {
     code: ({node: _node, ...props}) => <code {...props}/>,
     pre: ({children}) => <NoteCodeBlock>{children}</NoteCodeBlock>,
     img: ({node: _node, src, title, ...props}) => src ? <img {...props} src={src} alt={props.alt ?? ""} loading="lazy" data-tooltip={title}/> : <span>{props.alt}</span>,
-    input: ({checked}) => <span className="note-task-checkbox" role="img" aria-label={checked ? "Completed task" : "Incomplete task"}>{checked ? "☑" : "☐"}</span>,
+    input: MarkdownTask,
     table: ({children}) => <div className="note-markdown-table"><table>{children}</table></div>,
 }
 const compactComponents: Components = {
@@ -70,12 +96,17 @@ const compactComponents: Components = {
     pre: ({children}) => <NoteCodeBlock compact>{children}</NoteCodeBlock>,
 }
 
-export function NoteMarkdown({body, compact = false, components: customComponents, rehypePlugins}: {body: string; compact?: boolean; components?: Components; rehypePlugins?: Options["rehypePlugins"]}) {
+export function NoteMarkdown({body, compact = false, components: customComponents, rehypePlugins, checklistKey}: {
+    body: string; compact?: boolean; components?: Components; rehypePlugins?: Options["rehypePlugins"]; checklistKey?: string
+}) {
     const prefix = `note-${useId().replaceAll(":", "")}-`
     const heading: Components["h2"] = ({node: _node, id, ...props}) => <h2 {...props} id={id === "footnote-label" ? `${prefix}footnote-label` : id}/>
     const link: Components["a"] = ({node: _node, ...props}) => <MarkdownLink {...props} aria-describedby={props["aria-describedby"] === "footnote-label" ? `${prefix}footnote-label` : props["aria-describedby"]}/>
     return <div className={`note-markdown${compact ? " note-markdown-compact" : ""}`}>
-        <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={rehypePlugins} remarkRehypeOptions={{clobberPrefix: prefix}} skipHtml components={{...components, a: link, ...(compact ? compactComponents : {}), h2: heading, ...customComponents}}>{body}</Markdown>
+        <MarkdownChecklist storageKey={checklistKey} compact={compact}>
+            <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeMarkdownChecklists, ...(rehypePlugins ?? [])]}
+                remarkRehypeOptions={{clobberPrefix: prefix}} skipHtml components={{...components, a: link, ...(compact ? compactComponents : {}), h2: heading, ...customComponents}}>{body}</Markdown>
+        </MarkdownChecklist>
     </div>
 }
 

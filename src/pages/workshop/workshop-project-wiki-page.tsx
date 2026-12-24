@@ -19,6 +19,7 @@ import {hasWorkshopPermission} from "@/features/workshop/workshop-access"
 import {useToolDocument} from "@/features/workshop/use-tool-document"
 import {downloadFile} from "@/features/workshop/tool-documents"
 import {deleteWikiPage, saveWikiPage, wikiAncestors, wikiCanAddSubpage, wikiParentOptions, wikiLimits, wikiPageHref, wikiPageVersion, type WikiDocument, type WikiPage, type WikiPageForm, type WikiRevision} from "@/features/workshop/wiki-document"
+import {markdownChecklistKey} from "@/features/workshop/markdown-checklists"
 import {WikiTableOfContents} from "@/features/workshop/wiki-table-of-contents"
 import type {WikiHeadingNavigation} from "@/features/workshop/wiki-active-heading"
 import {WikiMarkdown} from "@/features/workshop/wiki-markdown"
@@ -46,7 +47,12 @@ export function WorkshopProjectWikiPage() {
 
 function ProjectWiki() {
     const {organization, project: selectedProject, isPersistedOrganization} = useOutletContext<WorkshopOutletContext>()
-    const project = selectedProject!, userId = useAppSelector(state => state.auth.user?.id) ?? "current"
+    const project = selectedProject!
+    const accountId = useAppSelector(state => state.auth.user?.id)
+    const userId = accountId ?? "current"
+    const checklistKey = (pageId: string, revisionId?: string) => markdownChecklistKey(
+        accountId, "wiki", organization.id, project.id, pageId, ...(revisionId ? [revisionId] : []),
+    )
     const canWrite = hasWorkshopPermission(organization, userId, "Manage wiki")
     const editor = useToolDocument({organizationId: organization.id, projectId: project.id, tool: "wiki"}, userId, canWrite, isPersistedOrganization)
     const {document, status, canEdit} = editor
@@ -250,7 +256,7 @@ function ProjectWiki() {
                     <label htmlFor="wiki-title">Page title</label><Input id="wiki-title" autoFocus required maxLength={wikiLimits.title} readOnly={!canEdit} value={pageForm.title} placeholder="Give this page a title" onChange={event => setPageForm({...pageForm, title: event.target.value})}/>
                     <label htmlFor="wiki-parent">Parent page</label><WorkshopSelect id="wiki-parent" aria-label="Parent page" className="wiki-parent-select" value={pageForm.parentId ?? ""} disabled={!canEdit} onValueChange={parentId => setPageForm({...pageForm, parentId: parentId || null})}><option value="">Top level</option>{pageForm.parentId && !parents.some(parent => parent.id === pageForm.parentId) && <option value={pageForm.parentId} disabled>Parent unavailable — choose another</option>}{parents.map(parent => <option key={parent.id} value={parent.id} disabled={parent.disabled}>{parent.label}{parent.disabled ? " (nesting limit)" : ""}</option>)}</WorkshopSelect>
                     <div className="wiki-editor-tabs" role="group" aria-label="Wiki editor mode"><Button type="button" variant={!preview ? "secondary" : "ghost"} aria-pressed={!preview} onClick={() => setPreview(false)}><Pencil/>Write</Button><Button type="button" variant={preview ? "secondary" : "ghost"} aria-pressed={preview} onClick={() => setPreview(true)}><Eye/>Preview</Button></div>
-                    {preview ? <div className="wiki-preview" role="region" aria-label="Wiki page preview"><h2>{pageForm.title || "Untitled page"}</h2>{pageForm.body ? <WikiMarkdown body={pageForm.body} pages={document.pages} projectId={project.id}/> : <p>Your formatted page will appear here.</p>}</div> : <>
+                    {preview ? <div className="wiki-preview" role="region" aria-label="Wiki page preview"><h2>{pageForm.title || "Untitled page"}</h2>{pageForm.body ? <WikiMarkdown body={pageForm.body} pages={document.pages} projectId={project.id} checklistKey={checklistKey(pageForm.id)}/> : <p>Your formatted page will appear here.</p>}</div> : <>
                         <div className="wiki-formatting" role="group" aria-label="Markdown formatting">
                             <button type="button" aria-label="Heading" data-tooltip="Heading" disabled={!canEdit} onClick={() => insert("## ")}><Heading aria-hidden="true"/></button>
                             <button type="button" aria-label="Bold" data-tooltip="Bold" disabled={!canEdit} onClick={() => insert("**", "**")}><Bold aria-hidden="true"/></button>
@@ -288,7 +294,13 @@ function ProjectWiki() {
                     </header>
                     {showHistory && <section className="wiki-history" aria-label="Page revision history"><h3>Page history</h3><p>Current version and up to 20 previous versions. Select a version to read or restore it.</p><button type="button" className={!historical ? "selected" : ""} onClick={() => setHistorical(null)}><strong>Current version</strong><span>{page.message || "Update page"}</span><small>{date(page.updatedAt)} · {author(page.authorId)}</small></button>{page.history.map(revision => <button type="button" key={revision.id} className={historical?.id === revision.id ? "selected" : ""} onClick={() => setHistorical(revision)}><strong>{revision.title}</strong><span>{revision.message || "Update page"}</span><small>{date(revision.updatedAt)} · {author(revision.authorId)}</small></button>)}</section>}
                     {historical && <WorkshopToast variant="info"><p>Viewing the version from {date(historical.updatedAt)}.</p>{canManage && <Button size="sm" disabled={!canEdit || !!pageForm} onClick={() => {startEditing(page); setPageForm({id: page.id, title: historical.title, body: historical.body, message: `Restore version from ${date(historical.updatedAt)}`, parentId: page.parentId ?? null, baseVersion: wikiPageVersion(page)})}}>Restore this version</Button>}</WorkshopToast>}
-                    <article ref={article} className="wiki-article" aria-label="Wiki page content">{historical && <h2>{historical.title}</h2>}{(historical ?? page).body ? <WikiMarkdown key={`${page.id}:${historical?.id ?? page.updatedAt}`} body={(historical ?? page).body} pages={document.pages} projectId={project.id} pageSlug={page.slug} collapsedSections={collapsedSections} onToggleSection={toggleSection} onRevealSection={revealSection}/> : <p className="wiki-muted">This page has no content yet.{canWrite ? " Edit the page to start writing." : ""}</p>}</article>
+                    <article ref={article} className="wiki-article" aria-label="Wiki page content">
+                        {historical && <h2>{historical.title}</h2>}
+                        {(historical ?? page).body ? <WikiMarkdown key={`${page.id}:${historical?.id ?? page.updatedAt}`} body={(historical ?? page).body}
+                            pages={document.pages} projectId={project.id} pageSlug={page.slug} collapsedSections={collapsedSections}
+                            checklistKey={checklistKey(page.id, historical?.id)} onToggleSection={toggleSection} onRevealSection={revealSection}/>
+                            : <p className="wiki-muted">This page has no content yet.{canWrite ? " Edit the page to start writing." : ""}</p>}
+                    </article>
                 </div><WikiTableOfContents article={article} contentKey={`${page.id}:${historical?.id ?? page.updatedAt}`} body={(historical ?? page).body} id={tocId} expanded={tocOpen} onAvailableChange={setHasToc} onWideChange={setTocWide} headingNavigation={headingNavigation} collapsedSections={collapsedSections} onToggleSection={toggleSection} onRevealSection={revealSection} onExpandAll={() => setSectionsExpanded(true)} onCollapseAll={() => setSectionsExpanded(false)}/></div></>}
                 </div>
             </section>

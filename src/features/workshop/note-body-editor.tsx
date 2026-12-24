@@ -5,6 +5,7 @@ import {Textarea} from "@/components/ui/textarea"
 import {splitNoteBody, replaceNoteCode, type NoteCodeSegment} from "./note-code-fences.ts"
 import {loadNoteCodeOptions, noteCodeTheme} from "./shiki-highlighter.ts"
 import {NoteCodeTokens} from "./note-code-highlight.tsx"
+import {useCodeEditorScroll} from "./use-code-editor-scroll"
 import {useNoteCodeHighlight} from "./use-note-code-highlight.ts"
 
 export const noteBodyMaxLength = 10_000
@@ -12,8 +13,7 @@ export const noteBodyMaxLength = 10_000
 function InlineCodeEditor({block, readOnly, onChange, onRemove}: {block: NoteCodeSegment; readOnly: boolean; onChange: (source: string, language: string, theme: string) => void; onRemove: () => void}) {
     const [options, setOptions] = useState<Awaited<ReturnType<typeof loadNoteCodeOptions>> | null>(null)
     const [loadError, setLoadError] = useState(false)
-    const textarea = useRef<HTMLTextAreaElement>(null)
-    const highlighted = useRef<HTMLPreElement>(null)
+    const {textarea, viewport, highlighted, onScroll} = useCodeEditorScroll()
     const pendingCaret = useRef<number | null>(null)
     const {tokens, palette} = useNoteCodeHighlight(block.source, block.language, block.theme)
     useEffect(() => {
@@ -26,7 +26,7 @@ function InlineCodeEditor({block, readOnly, onChange, onRemove}: {block: NoteCod
             textarea.current.setSelectionRange(pendingCaret.current, pendingCaret.current)
             pendingCaret.current = null
         }
-    }, [block.source])
+    }, [block.source, textarea])
     function indent(event: KeyboardEvent<HTMLTextAreaElement>) {
         if (event.key !== "Tab" || event.shiftKey || readOnly) return
         event.preventDefault()
@@ -52,9 +52,9 @@ function InlineCodeEditor({block, readOnly, onChange, onRemove}: {block: NoteCod
         </div>
         {loadError && <WorkshopToast variant="info">Highlighting options could not load. Your code is still editable.</WorkshopToast>}
         <div className="note-code-input">
-            <pre ref={highlighted} aria-hidden="true"><code><NoteCodeTokens tokens={tokens} source={block.source}/>{"\n"}</code></pre>
+            <pre ref={viewport} aria-hidden="true"><code ref={highlighted}><NoteCodeTokens tokens={tokens} source={block.source}/>{"\n"}</code></pre>
             <textarea ref={textarea} aria-label="Code source" autoFocus={!block.closed} readOnly={readOnly} value={block.source} spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off" onKeyDown={indent}
-                onChange={event => onChange(event.target.value, block.language, block.theme)} onScroll={event => {if (highlighted.current) {highlighted.current.scrollTop = event.currentTarget.scrollTop; highlighted.current.scrollLeft = event.currentTarget.scrollLeft}}}/>
+                onChange={event => onChange(event.target.value, block.language, block.theme)} onScroll={onScroll}/>
         </div>
         <div className="note-code-editor-hint">Tab indents · Shift+Tab moves focus · Continue writing below</div>
     </section>

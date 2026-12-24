@@ -12,8 +12,8 @@ function textContent(children: ReactNode): string {
     return Children.toArray(children).map(child => isValidElement<{children?: ReactNode}>(child) ? textContent(child.props.children) : typeof child === "string" || typeof child === "number" ? String(child) : "").join("")
 }
 
-export function WikiMarkdown({body, pages, projectId, pageSlug, collapsedSections, onToggleSection, onRevealSection}: {
-    body: string; pages: WikiPage[]; projectId: string; pageSlug?: string; collapsedSections?: ReadonlySet<string>
+export function WikiMarkdown({body, pages, projectId, pageSlug, collapsedSections, onToggleSection, onRevealSection, checklistKey}: {
+    body: string; pages: WikiPage[]; projectId: string; pageSlug?: string; collapsedSections?: ReadonlySet<string>; checklistKey?: string
     onToggleSection?: (id: string) => void; onRevealSection?: (id: string) => void
 }) {
     const location = useLocation(), prefix = useId()
@@ -38,5 +38,5 @@ export function WikiMarkdown({body, pages, projectId, pageSlug, collapsedSection
             return <Link {...props} className={page ? undefined : "wiki-missing-link"} to={`${wikiPageHref(location.search, projectId, page?.slug ?? target)}${anchor ? `#${anchor}` : ""}`} data-tooltip={page ? title : "This wiki page does not exist yet"}>{children}</Link>
         },
     }
-    return <NoteMarkdown body={body} components={components} rehypePlugins={[rehypeWikiImages, [rehypeWikiSections, {collapsedSections, prefix}]]}/>
+    return <NoteMarkdown body={body} checklistKey={checklistKey} components={components} rehypePlugins={[rehypeWikiImages, [rehypeWikiSections, {collapsedSections, prefix}]]}/>
 }

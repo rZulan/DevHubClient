@@ -10,6 +10,8 @@ import {MemoryRouter} from 'react-router-dom'
 import * as highlighter from '../src/features/workshop/shiki-highlighter.ts'
 import * as codeHighlight from '../src/features/workshop/use-note-code-highlight.ts'
 import * as wikiDocument from '../src/features/workshop/wiki-document.ts'
+import * as checklists from '../src/features/workshop/markdown-checklists.ts'
+import * as workshopSelect from './fixtures/workshop-select.mjs'
 
 const require = createRequire(import.meta.url)
 function load(file, dependencies = {}) {
@@ -21,14 +23,23 @@ function load(file, dependencies = {}) {
     return exports
 }
 const tokens = load('note-code-highlight.tsx')
-const workshopSelect = load('workshop-select.tsx')
-const notes = load('note-markdown.tsx', {'./shiki-highlighter.ts': highlighter, './note-code-highlight.tsx': tokens, './use-note-code-highlight.ts': codeHighlight, '@/features/workshop/workshop-select': workshopSelect, '@/features/workshop/workshop-toast': {WorkshopToast: () => null}})
+const notes = load('note-markdown.tsx', {'./shiki-highlighter.ts': highlighter, './note-code-highlight.tsx': tokens, './use-note-code-highlight.ts': codeHighlight, './markdown-checklists.ts': checklists, '@/features/workshop/workshop-select': workshopSelect, '@/features/workshop/workshop-toast': {WorkshopToast: () => null}})
 const copyLink = load('wiki-copy-link.tsx')
 const sections = load('wiki-sections.ts')
 const images = load('wiki-images.ts')
 const {WikiMarkdown} = load('wiki-markdown.tsx', {'./note-markdown': notes, './wiki-document': wikiDocument, './wiki-copy-link': copyLink, './wiki-sections': sections, './wiki-images': images})
 const render = (body, props = {}) => renderToStaticMarkup(createElement(MemoryRouter, null, createElement(WikiMarkdown, {body, pages: [], projectId: 'sample', ...props})))
 const headingIds = html => [...html.matchAll(/<h[1-6][^>]* id="([^"]+)"/g)].map(match => match[1])
+
+test('wiki sections retain their interactive checkboxes when collapsed', () => {
+    const checklistKey = checklists.markdownChecklistKey('member', 'wiki', 'org', 'sample', 'release')
+    const html = render('## Release checklist\n\n- [x] Review changes\n- [ ] Run tests', {
+        checklistKey, collapsedSections: new Set(['release-checklist']),
+    })
+    assert.match(html, /class="wiki-section-body" hidden=""[^>]*>/)
+    assert.match(html, /<input type="checkbox" aria-label="Review changes" checked=""/)
+    assert.match(html, /<input type="checkbox" aria-label="Run tests"\/>/)
+})
 
 test('inline image references render safe dimensions in both paragraphs and links', () => {
     const html = render('![Diagram](https://example.com/image.png){width=400 height=240}\n\n[![Logo](/logo.png){height=80}](https://example.com)\n\n![Original](/original.png)')
