@@ -21,7 +21,7 @@ export const dashboardQuickLinks: Record<DashboardQuickLink, {title: string; ico
     teams: {title: "Teams", icon: Users},
     "org-chart": {title: "Org Chart", icon: Network},
     sdlc: {title: "SDLC", icon: GitBranch},
-    todo: {title: "TODOs", icon: ListTodo},
+    todo: {title: "To-Do", icon: ListTodo},
     calendar: {title: "Calendar", icon: CalendarDays},
     "bug-reports": {title: "Bug Reports", icon: Bug},
     erd: {title: "ERD", icon: Database},
@@ -37,11 +37,11 @@ const imageFrames: Record<DashboardImageFrame, string> = {
     full: "Whole image",
 }
 const graphs: Record<DashboardGraph, string> = {
-    tasks: "Pending / Finished Tasks", todos: "Pending / Finished TODOs", bugs: "Pending / Resolved Bugs",
-    "bug-status": "Bugs Pie Chart", "todo-activity": "Finished TODOs per Day", "task-activity": "Finished Tasks per Day",
+    tasks: "Pending / Finished Tasks", todos: "Pending / Finished To-Dos", bugs: "Pending / Resolved Bugs",
+    "bug-status": "Bugs Pie Chart", "todo-activity": "Finished To-Dos per Day", "task-activity": "Finished Tasks per Day",
 }
 const info: Record<DashboardInfo, string> = {
-    "org-todos": "Org TODOs", "team-todos": "Personal Team TODOs", "personal-todos": "Personal TODOs",
+    "org-todos": "Org To-Dos", "team-todos": "Personal Team To-Dos", "personal-todos": "Personal To-Dos",
     "org-tasks": "Org Tasks", "team-tasks": "Personal Team Tasks", "personal-tasks": "Personal Tasks",
     schedule: "Today / Next Tasks and Events", "org-teams": "Org Teams", "org-members": "Members & Online", "team-members": "Personal Team Members",
 }

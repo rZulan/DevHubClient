@@ -13,7 +13,8 @@ import {dashboardWidgetAppearanceStyle} from "./dashboard-widget-appearance"
 import {dashboardEditorSelection, readDashboardEditor, selectDashboardEditorText, writeDashboardEditor} from "./dashboard-rich-text-dom"
 import {cleanDashboardTextStyle, dashboardFontSizes, dashboardFormattingRange, dashboardTextRuns, dashboardTextStyle, editDashboardRowText, extraDashboardFonts, replaceDashboardRuns, resolveDashboardTextRuns, sliceDashboardRuns, type DashboardTextRow as TextRow, type DashboardTextStyle, type TextRange} from "./dashboard-text-format"
 import {dashboardMemberTeams, dashboardPlaceholderValues, type DashboardDataContext} from "./dashboard-placeholders"
-import {useListDashboardTodosQuery, type Todo, type TodoTask} from "./todo-api"
+import {useListDashboardTodosQuery, type Todo} from "./todo-api"
+import {todoTaskAssignedTo} from "./todo-assignment"
 import type {DashboardWidget, DashboardWidgetAppearance} from "./workshop-types"
 
 const textAlignments = [
@@ -49,10 +50,6 @@ export function useDashboardOrganizationTodos(context: DashboardDataContext, ena
     return useListDashboardTodosQuery({organizationId: organization.id, projectIds: organization.projects.map(project => project.id).sort()}, {
         skip: !enabled || !persisted, refetchOnFocus: true, refetchOnReconnect: true,
     })
-}
-
-export function todoTaskAssignedTo(task: TodoTask, userId: string) {
-    return task.assigneeIds?.includes(userId) || task.assigneeId === userId
 }
 
 export function dashboardTodoFinished(todo: Todo) {

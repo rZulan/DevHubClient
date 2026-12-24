@@ -6,8 +6,8 @@ import {WorkshopSelect} from "./workshop-select"
 import {ConnectionLightning} from "./connections/connection-lightning"
 import {calendarEventError, calendarEventKinds, calendarKindLabels, type CalendarEvent} from "./calendar-document"
 
-export function CalendarEventDialog({event, existing, canEdit, timeZone, onSave, onDelete, onClose}: {
-    event: CalendarEvent; existing: boolean; canEdit: boolean; timeZone: string; onSave: (event: CalendarEvent) => string; onDelete: () => string; onClose: () => void;
+export function CalendarEventDialog({event, existing, canEdit, timeZone, personal = false, onSave, onDelete, onClose}: {
+    event: CalendarEvent; existing: boolean; canEdit: boolean; timeZone: string; personal?: boolean; onSave: (event: CalendarEvent) => string; onDelete: () => string; onClose: () => void;
 }) {
     const [draft, setDraft] = useState(event), [error, setError] = useState(""), [confirmDelete, setConfirmDelete] = useState(false)
     function update(changes: Partial<CalendarEvent>) {setDraft(current => ({...current, ...changes})); setError(""); setConfirmDelete(false)}
@@ -21,9 +21,9 @@ export function CalendarEventDialog({event, existing, canEdit, timeZone, onSave,
         <DialogHeader className="connection-node-anchor">
             <div className="connection-node-heading pe-7">
                 <DialogTitle className="connection-node-title">{existing ? canEdit ? "Edit event" : "Event details" : "New event"}</DialogTitle>
-                {existing && <ConnectionLightning node={{kind: "calendar-entry", id: event.id, label: event.title}}/>}
+                {existing && !personal && <ConnectionLightning node={{kind: "calendar-entry", id: event.id, label: event.title}}/>}
             </div>
-            <DialogDescription>Times are shown in {timeZone.replaceAll("_", " ")}.</DialogDescription>
+            <DialogDescription>{personal && "Only you can see this event. "}Times are shown in {timeZone.replaceAll("_", " ")}.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit}><fieldset disabled={!canEdit}>
             <label>Title<input autoFocus required maxLength={150} value={draft.title} onChange={event => update({title: event.target.value})} placeholder="e.g. Sprint planning"/></label>
@@ -34,7 +34,7 @@ export function CalendarEventDialog({event, existing, canEdit, timeZone, onSave,
             <label>Details<textarea rows={3} maxLength={5000} value={draft.description} onChange={event => update({description: event.target.value})} placeholder="Agenda, location, or a meeting link"/></label>
         </fieldset>
         {error && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}
-        {confirmDelete && <WorkshopToast variant="error"><p>Delete “{event.title}” from this project calendar?</p><Button type="button" variant="outline" onClick={() => setConfirmDelete(false)}>Keep event</Button><Button type="button" variant="destructive" disabled={!canEdit} onClick={() => {if (canEdit) {const error = onDelete(); if (error) setError(error); else onClose()}}}>Confirm delete</Button></WorkshopToast>}
+        {confirmDelete && <WorkshopToast variant="error"><p>Delete “{event.title}” from {personal ? "your personal calendar" : "this project calendar"}?</p><Button type="button" variant="outline" onClick={() => setConfirmDelete(false)}>Keep event</Button><Button type="button" variant="destructive" disabled={!canEdit} onClick={() => {if (canEdit) {const error = onDelete(); if (error) setError(error); else onClose()}}}>Confirm delete</Button></WorkshopToast>}
         <footer>{existing && canEdit && <Button type="button" variant="ghost" className="calendar-delete" onClick={() => setConfirmDelete(true)}>Delete event</Button>}<span/><Button type="button" variant="outline" onClick={onClose}>{canEdit ? "Cancel" : "Close"}</Button>{canEdit && <Button type="submit">{existing ? "Save changes" : "Add event"}</Button>}</footer>
         </form>
     </DialogContent></Dialog>

@@ -1,16 +1,18 @@
-import {memo, useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type PointerEvent} from "react"
+import {memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject} from "react"
 import {createPortal} from "react-dom"
 import {ExternalLink, PanelRightOpen, Search} from "lucide-react"
 import {CaretRightIcon} from "@phosphor-icons/react/dist/csr/CaretRight"
 import {Button} from "@/components/ui/button"
 import {Input} from "@/components/ui/input"
 import {TooltipHost} from "@/components/ui/tooltip-host"
+import {useCompactWorkshop} from "@/hooks/use-compact-workshop"
 import {colorSchemeAttribute} from "./appearance/color-schemes"
 import {dashboardCategories, dashboardWidgetCatalog, type DashboardCatalogItem} from "./dashboard-widget-catalog"
 import {dashboardPlaceholders} from "./dashboard-placeholders"
 import {DashboardWidgetLink} from "./dashboard-widget-link"
 import {DashboardImageFrame, DashboardTextFrame, dashboardWidgetStarterContent, readDashboardWidgetSettings} from "./dashboard-widget-settings"
 import {DashboardDataPreview} from "./dashboard-data-widget"
+import {WorkshopPanelResizer} from "./workshop-panel-resizer"
 
 export const dashboardWidgetDragMime = "application/x-zevont-dashboard-widget"
 
@@ -127,9 +129,48 @@ type PickerControls = {
 export function DashboardWidgetPicker({open, surface, dock, ...props}: PickerProps & PickerControls & {
     open: boolean; surface?: HTMLElement; dock?: HTMLElement | null
 }) {
+    const dockWidth = useRef<number | undefined>(undefined)
     const mount = surface ?? dock
     if (!open || !mount) return null
-    return <PickerContent {...props} mount={mount} separateWindow={!!surface}/>
+    return <PickerContent {...props} mount={mount} separateWindow={!!surface} dockWidth={dockWidth}/>
+}
+
+function DockedWidgetPicker({mount, preferredWidth, children}: {
+    mount: HTMLElement; preferredWidth: RefObject<number | undefined>; children: ReactNode
+}) {
+    const compact = useCompactWorkshop(800)
+    const [requestedWidth, setRequestedWidth] = useState(() => preferredWidth.current)
+    const [limits, setLimits] = useState({minimum: 0, maximum: 0})
+
+    useLayoutEffect(() => {
+        if (compact) return
+        function measure() {
+            const minimum = mount.offsetWidth
+            const maximum = Math.max(minimum, Math.min(640, Math.floor(window.innerWidth * .6)))
+            setLimits(current => current.minimum === minimum && current.maximum === maximum ? current : {minimum, maximum})
+        }
+        measure()
+        const observer = new ResizeObserver(measure)
+        observer.observe(mount)
+        window.addEventListener("resize", measure)
+        return () => {
+            observer.disconnect()
+            window.removeEventListener("resize", measure)
+        }
+    }, [compact, mount])
+
+    const {minimum, maximum} = limits
+    const width = Math.max(minimum, Math.min(maximum, requestedWidth ?? minimum))
+    const expanded = !compact && width > minimum
+    return <div className="dashboard-picker-panel" data-expanded={expanded || undefined}
+                style={expanded ? {"--dashboard-picker-expanded-width": `${width}px`} as CSSProperties : undefined}>
+        {children}
+        {!compact && minimum > 0 && maximum > minimum && <WorkshopPanelResizer side="right" label="widget picker" width={width}
+            minimum={minimum} maximum={maximum} onResize={next => {
+                preferredWidth.current = next === minimum ? undefined : next
+                setRequestedWidth(preferredWidth.current)
+            }}/>}
+    </div>
 }
 
 const WidgetPreview = memo(function WidgetPreview({item, projectName}: {item: DashboardCatalogItem; projectName?: string}) {
@@ -140,8 +181,8 @@ const WidgetPreview = memo(function WidgetPreview({item, projectName}: {item: Da
     return <DashboardDataPreview type={item.type} title={item.title} projectName={projectName}/>
 })
 
-function PickerContent({newSection, projectName, fits, full, onAdd, onDragOver, onDrop, onDragCancel, onNativeDragStart, mount, separateWindow, popupBlocked, onSwitchMode, onCollapse}: PickerProps & PickerControls & {
-    mount: HTMLElement; separateWindow: boolean
+function PickerContent({newSection, projectName, fits, full, onAdd, onDragOver, onDrop, onDragCancel, onNativeDragStart, mount, separateWindow, dockWidth, popupBlocked, onSwitchMode, onCollapse}: PickerProps & PickerControls & {
+    mount: HTMLElement; separateWindow: boolean; dockWidth: RefObject<number | undefined>
 }) {
     const [category, setCategory] = useState<(typeof dashboardCategories)[number] | "All">("All")
     const [query, setQuery] = useState("")
@@ -232,7 +273,7 @@ function PickerContent({newSection, projectName, fits, full, onAdd, onDragOver, 
     }
     const heading = newSection ? "Add a section" : "Widgets"
     const Surface = separateWindow ? "main" : "section"
-    return createPortal(<Surface className={`dashboard-picker-surface ${separateWindow ? "dashboard-picker-window" : "dashboard-picker-docked"}`} aria-labelledby="widget-palette-title">
+    const content = <Surface className={`dashboard-picker-surface ${separateWindow ? "dashboard-picker-window" : "dashboard-picker-docked"}`} aria-labelledby="widget-palette-title">
         {separateWindow && <TooltipHost ownerDocument={mount.ownerDocument}/>}
         <header className="dashboard-picker-header">
             <div className="dashboard-picker-heading">
@@ -279,5 +320,6 @@ function PickerContent({newSection, projectName, fits, full, onAdd, onDragOver, 
         </details>
         {dragPreview && createPortal(<div ref={ghost} className="dashboard-picker-ghost" aria-hidden="true" data-allowed={dragPreview.allowed}
             style={{translate: `${dragPreview.x + 14}px ${dragPreview.y + 14}px`}}>{title(dragPreview.item)}</div>, document.body)}
-    </Surface>, mount)
+    </Surface>
+    return createPortal(separateWindow ? content : <DockedWidgetPicker mount={mount} preferredWidth={dockWidth}>{content}</DockedWidgetPicker>, mount)
 }

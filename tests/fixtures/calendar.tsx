@@ -2,8 +2,10 @@
 import {useEffect, useState} from "react"
 import {createRoot} from "react-dom/client"
 import {Provider} from "react-redux"
+import {HubConnectionBuilder} from "@microsoft/signalr"
 import {MemoryRouter, Outlet, Route, Routes, useLocation} from "react-router-dom"
 import {store} from "@/app/store"
+import {setUser} from "@/features/auth/auth-slice"
 import {WorkshopCalendarPage} from "@/pages/workshop/workshop-calendar-page"
 import {WorkshopTodoPage} from "@/pages/workshop/workshop-todo-page"
 import {ProjectToolsNavigation} from "@/features/workshop/project-tools-navigation"
@@ -14,12 +16,29 @@ import {calendarToday, shiftCalendarDate, validCalendarDocument} from "@/feature
 import {seedOrganizations} from "@/features/workshop/workshop-data"
 import {ResponsiveWorkshopPanel} from "@/features/workshop/responsive-workshop-panel"
 import {todoDateError} from "@/features/workshop/todo-schedule"
+import {workshopLimitsApi} from "@/features/workshop/workshop-limits-api"
+import {workshopDefaults} from "@/features/workshop/workshop-limits"
 import {useCompactWorkshop} from "@/hooks/use-compact-workshop"
 import type {WorkshopOutletContext} from "@/layouts/workshop-layout"
 import "@/index.css"
 
 const today = calendarToday('Asia/Manila'), org = seedOrganizations[0]
 const project = {...org.projects[0],id:'calendar-preview-project',name:'Atlas workspace'}
+const otherProject = {...project,id:'other-project',name:'Another project'}
+const personalPreview = new URLSearchParams(window.location.search).has('personal')
+if (personalPreview) {
+    store.dispatch(setUser({id:'current',email:'calendar-preview@example.test',firstName:'Calendar',lastName:'Preview',username:'calendar_preview',createdAtUtc:''}))
+    workshopLimitsApi.injectEndpoints({overrideExisting:true,endpoints:builder=>({
+        getWorkshopLimits:builder.query({queryFn:()=>({data:workshopDefaults})}),
+    })})
+    const build = HubConnectionBuilder.prototype.build
+    HubConnectionBuilder.prototype.build = function () {
+        const connection = build.call(this)
+        connection.start = async () => {}
+        connection.invoke = async <T,>() => undefined as T
+        return connection
+    }
+}
 const key = (id: string) => `isolated-calendar-api:${id}`
 function load(id: string): SavedToolDocument {
     const cached = localStorage.getItem(key(id)); if (cached) return JSON.parse(cached)
@@ -40,8 +59,11 @@ toolDocumentsApi.injectEndpoints({overrideExisting:true,endpoints:builder=>({
 const todoKey = (id: string) => `isolated-calendar-todos-v2:${id}`
 function loadTodos(id: string): Todo[] {
     const saved = localStorage.getItem(todoKey(id)); if (saved) return JSON.parse(saved)
+    if (id === otherProject.id && personalPreview) return [{id:'other-board',projectId:id,name:'Cross-project release',description:'',targetDate:today,
+        createdAtUtc:new Date().toISOString(),tasks:[{id:'other-task',todoId:'other-board',projectId:id,title:'My cross-project task',description:'',
+            status:'pending',assigneeId:'current',assigneeIds:[],targetDate:today}],columns:[{id:'pending',name:'Pending'},{id:'done',name:'Done'}],boardRevision:0}]
     return id === project.id ? [{id:'deadline',projectId:id,name:'Ship calendar & navigation',description:'Validate the release.',startDate:shiftCalendarDate(today,-3),targetDate:shiftCalendarDate(today,5),createdAtUtc:new Date().toISOString(),tasks:[
-        {id:'review',todoId:'deadline',projectId:id,title:'Review the calendar layout',description:'Check dates on desktop and mobile.',status:'progress',assigneeId:null,assigneeIds:[],startDate:shiftCalendarDate(today,-1),targetDate:shiftCalendarDate(today,2)},
+        {id:'review',todoId:'deadline',projectId:id,title:'Review the calendar layout',description:'Check dates on desktop and mobile.',status:'progress',assigneeId:null,assigneeIds:personalPreview ? ['current'] : [],startDate:shiftCalendarDate(today,-1),targetDate:shiftCalendarDate(today,2)},
         {id:'regression',todoId:'deadline',projectId:id,title:'Run regression tests',description:'',status:'pending',assigneeId:null,assigneeIds:[],startDate:shiftCalendarDate(today,2),targetDate:shiftCalendarDate(today,4)},
         {id:'done',todoId:'deadline',projectId:id,title:'Confirm release scope',description:'',status:'done',assigneeId:null,assigneeIds:[],targetDate:today},
     ],columns:[{id:'pending',name:'Pending'},{id:'progress',name:'In progress'},{id:'done',name:'Done'}],boardRevision:0}] : []
@@ -62,6 +84,10 @@ function savePreviewDates(arg:PreviewScope & {todoId:string;boardRevision:number
 }
 todoApi.injectEndpoints({overrideExisting:true,endpoints:builder=>({
     listTodos:builder.query<Todo[],PreviewScope>({queryFn:({projectId})=>({data:loadTodos(projectId)}),providesTags:(_data,_error,scope)=>tags(scope)}),
+    listDashboardTodos:builder.query<Todo[],{organizationId:string;projectIds:string[]}>({
+        queryFn:({projectIds})=>({data:projectIds.flatMap(loadTodos)}),
+        providesTags:(_data,_error,{organizationId,projectIds})=>projectIds.flatMap(projectId=>tags({organizationId,projectId})),
+    }),
     getTodo:builder.query({queryFn:({projectId,todoId}:PreviewScope & {todoId:string})=>{const board=loadTodos(projectId).find(item=>item.id===todoId);return board?{data:board}:{error:{status:404,data:'Missing'}}},providesTags:(_data,_error,scope)=>tags(scope)}),
     todoPages:builder.infiniteQuery({infiniteQueryOptions:{initialPageParam:0,getNextPageParam:()=>undefined},queryFn:({queryArg}:{queryArg:PreviewScope})=>({data:{items:loadTodos(queryArg.projectId),hasMore:false}}),providesTags:(_data,_error,scope)=>tags(scope)}),
     updateTodoDates:builder.mutation({queryFn:savePreviewDates,invalidatesTags:(_data,_error,scope)=>tags(scope)}),
@@ -76,13 +102,18 @@ todoApi.injectEndpoints({overrideExisting:true,endpoints:builder=>({
 })})
 export function Preview() {
     const [dark,setDark]=useState(false),[readonly,setReadonly]=useState(false),[projectId,setProjectId]=useState(project.id),[open,setOpen]=useState(false),[groups,setGroups]=useState<Record<string,boolean>>({planning:true,design:true,knowledge:true})
+    const [pageFullscreen, setPageFullscreen] = useState(false)
     const compact=useCompactWorkshop(), location=useLocation()
     useEffect(()=>{document.documentElement.classList.toggle('dark',dark);return()=>document.documentElement.classList.remove('dark')},[dark])
     useEffect(()=>setOpen(false),[location.pathname])
-    const context:WorkshopOutletContext={organization:{...org,ownerUserId:readonly?'other-owner':'current',roles:readonly?[]:org.roles},project:{...project,id:projectId,name:projectId===project.id?'Atlas workspace':'Another project'},isPersistedOrganization:true,selectProject:setProjectId,canInvite:false,openInviteDialog(){},previewColorScheme(){}}
-    return <div className="workshop-shell members-collapsed">
+    useEffect(()=>{
+        const linked = new URLSearchParams(location.search).get('project')
+        if (linked === project.id || linked === otherProject.id) setProjectId(linked)
+    },[location.search])
+    const context:WorkshopOutletContext={organization:{...org,ownerUserId:readonly?'other-owner':'current',roles:readonly?[]:org.roles,projects:[project,otherProject]},project:projectId===project.id?project:otherProject,isPersistedOrganization:true,selectProject:setProjectId,canInvite:false,openInviteDialog(){},previewColorScheme(){},pageFullscreen}
+    return <div className="workshop-shell members-collapsed" data-page-fullscreen={pageFullscreen || undefined}>
         <ResponsiveWorkshopPanel compact={compact} open={open} onOpenChange={setOpen} title="Workshop navigation" side="left"><aside className="workshop-sidebar"><div className="workshop-org-header"><strong style={{padding:16,fontSize:16}}>Atlas Studio</strong></div><nav className="workshop-nav" aria-label="Project navigation">{projectNavigationCategories.map(category=><ProjectToolsNavigation key={category.id} userId="calendar-preview" organizationId="calendar-preview" category={category} expanded={groups[category.id]} onToggle={()=>setGroups(current=>({...current,[category.id]:!current[category.id]}))}/>)}</nav></aside></ResponsiveWorkshopPanel>
-        <section className="workshop-main-column"><header className="workshop-topbar"><div>{compact&&<button onClick={()=>setOpen(true)} aria-label="Open workshop navigation">Menu</button>}<h1>Calendar</h1></div><div style={{display:'flex',gap:14,fontSize:12,flexWrap:'wrap',alignItems:'center'}}><label><input type="checkbox" checked={dark} onChange={event=>setDark(event.target.checked)}/> Dark theme</label><label><input type="checkbox" checked={readonly} onChange={event=>setReadonly(event.target.checked)}/> Read-only</label><select aria-label="Preview project" value={projectId} onChange={event=>setProjectId(event.target.value)}><option value={project.id}>Atlas workspace</option><option value="other-project">Another project</option></select></div></header><main className="workshop-content"><Outlet context={context}/></main></section>
+        <section className="workshop-main-column"><header className="workshop-topbar"><div>{compact&&<button onClick={()=>setOpen(true)} aria-label="Open workshop navigation">Menu</button>}<h1>Calendar</h1></div><div style={{display:'flex',gap:14,fontSize:12,flexWrap:'wrap',alignItems:'center'}}><label><input type="checkbox" checked={dark} onChange={event=>setDark(event.target.checked)}/> Dark theme</label><label><input type="checkbox" checked={readonly} onChange={event=>setReadonly(event.target.checked)}/> Read-only</label><select aria-label="Preview project" value={projectId} onChange={event=>setProjectId(event.target.value)}><option value={project.id}>Atlas workspace</option><option value="other-project">Another project</option></select><button type="button" onClick={() => setPageFullscreen(true)}>Enter full screen</button></div></header><main className="workshop-content"><Outlet context={context}/></main>{pageFullscreen && <button type="button" aria-label="Exit full screen" className="workshop-fullscreen-exit" onClick={() => setPageFullscreen(false)}>×</button>}</section>
     </div>
 }
 createRoot(document.getElementById('root')!).render(<Provider store={store}><MemoryRouter initialEntries={['/calendar']}><Routes><Route element={<Preview/>}><Route path="calendar" element={<WorkshopCalendarPage/>}/><Route path="todo" element={<WorkshopTodoPage/>}/><Route path="workshop/:organizationId/todo" element={<WorkshopTodoPage/>}/><Route path="*" element={<p style={{padding:24}}>Isolated preview</p>}/></Route></Routes></MemoryRouter></Provider>)

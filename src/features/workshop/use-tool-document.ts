@@ -54,7 +54,9 @@ export function useToolDocument<T extends DocumentTool>(key: ToolKey & {tool: T}
         if (pending.current || state.current === "conflict") {
             queuedRemote.current = saved; clearTimeout(timer.current); timer.current = undefined
             setStatus("conflict"); backup()
-            if (alive.current) setError("A teammate saved changes while you were editing. Download your draft before reloading the shared document.")
+            if (alive.current) setError(key.personalCalendarUserId
+                ? "Another session saved changes. Download your draft before reloading your calendar."
+                : "A teammate saved changes while you were editing. Download your draft before reloading the shared document.")
             return
         }
         const next = normalize((saved.document ?? emptyDocuments[key.tool]) as Document)
@@ -72,7 +74,7 @@ export function useToolDocument<T extends DocumentTool>(key: ToolKey & {tool: T}
             if (alive.current) acceptRemote(saved)
         } catch { /* The existing document and recovery draft remain intact; reconnect/focus retries. */ }
     }
-    useProjectToolUpdates(key, persisted, noticeRevision => void refreshSharedDocument(noticeRevision))
+    useProjectToolUpdates(key, persisted && !key.personalCalendarUserId, noticeRevision => void refreshSharedDocument(noticeRevision))
     async function flush() {
         clearTimeout(timer.current); timer.current = undefined
         if (saving.current || !pending.current || !canWrite || ["loading", "load-error", "conflict"].includes(state.current)) return
@@ -244,6 +246,7 @@ export function useToolDocument<T extends DocumentTool>(key: ToolKey & {tool: T}
     function redo() {if (initializing.current) return; const next = future.current.pop(); if (next) {past.current.push(current.current); update(next); setHistoryVersion(value => value + 1)}}
     const loadLatest = useEffectEvent(() => void load())
     const flushLatest = useEffectEvent(() => void flush())
+    const refreshLatest = useEffectEvent(() => void refreshSharedDocument())
     useLayoutEffect(() => {
         alive.current = true; loadLatest()
         function leaving(event: BeforeUnloadEvent) {if (pending.current) {event.preventDefault(); flushLatest()}}
@@ -252,7 +255,14 @@ export function useToolDocument<T extends DocumentTool>(key: ToolKey & {tool: T}
         }
         window.addEventListener("beforeunload", leaving)
         window.addEventListener("keydown", saveShortcut)
-        return () => {alive.current = false; clearTimeout(timer.current); flushLatest(); window.removeEventListener("beforeunload", leaving); window.removeEventListener("keydown", saveShortcut)}
+        const privateCalendar = persisted && Boolean(key.personalCalendarUserId)
+        const refreshOnFocus = () => refreshLatest()
+        if (privateCalendar) window.addEventListener("focus", refreshOnFocus)
+        return () => {
+            alive.current = false; clearTimeout(timer.current); flushLatest()
+            window.removeEventListener("beforeunload", leaving); window.removeEventListener("keydown", saveShortcut)
+            if (privateCalendar) window.removeEventListener("focus", refreshOnFocus)
+        }
     }, [])
     const canEdit = canWrite && !initializing.current && !["loading", "load-error", "conflict"].includes(status)
     return {document, hasDocument, initialLoading: persisted && !loaded && status === "loading", initializeSdlc, setDocument, status, error: countdown > 0 ? `Saving resumes in ${countdown}s. Your draft is kept locally and remains editable.` : error, canEdit, save: flush, retry: () => status === "load-error" ? void load() : void flush(), reload: () => void load(true),

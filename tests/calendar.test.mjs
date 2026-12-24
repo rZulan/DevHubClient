@@ -124,3 +124,23 @@ test('calendar includes inclusive multi-day events and real TODO board deadlines
     assert.equal(items.find(item=>item.kind==='todo').todoId,'board')
     assert.deepEqual(calendarItemsOnDay(items,'2026-10-28').map(item=>item.id),['span','todo:board','later'])
 })
+
+test('personal calendar shows only assigned task dates and their boards across projects', () => {
+    const targetDate = '2026-10-28'
+    const first = {
+        id: 'board', projectId: 'first-project', name: 'Release', description: '', targetDate,
+        columns: [{id: 'pending'}, {id: 'finished'}],
+        tasks: [
+            {id: 'mine', title: 'My work', status: 'finished', targetDate, assigneeIds: ['other', 'me']},
+            {id: 'theirs', title: 'Other work', status: 'pending', targetDate, assigneeId: 'other'},
+        ],
+    }
+    const undated = {...first, id: 'second-board', projectId: 'second-project', targetDate: null,
+        tasks: [{id: 'legacy-me', status: 'pending', targetDate, assigneeId: 'me'}, {id: 'undated', status: 'pending', assigneeId: 'me'}]}
+    const unrelated = {...first, id: 'unrelated', tasks: [first.tasks[1]]}
+    const items = calendarItems({timeZone: 'UTC', events: [event]}, [first, undated, unrelated], 'me')
+    assert.deepEqual(new Set(items.map(item => item.id)), new Set([event.id, 'todo:board', 'task:mine', 'task:legacy-me']))
+    assert.equal(items.find(item => item.id === 'todo:board').completed, false, 'board status includes all tasks')
+    assert.equal(items.find(item => item.id === 'task:mine').completed, true)
+    assert.equal(items.find(item => item.id === 'task:legacy-me').projectId, 'second-project')
+})

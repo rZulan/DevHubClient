@@ -6,9 +6,10 @@ import {Bar, BarChart, LabelList, Pie, PieChart, XAxis, YAxis} from "recharts"
 import {ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig} from "@/components/ui/chart"
 import {DashboardMemberPresence} from "./dashboard-member-presence"
 import {dashboardMemberTeams, dashboardWidgetTeam, type DashboardDataContext} from "./dashboard-placeholders"
-import {DashboardTeamSetting, dashboardTodoFinished, readDashboardWidgetSettings, todoTaskAssignedTo, useDashboardOrganizationTodos} from "./dashboard-widget-settings"
+import {DashboardTeamSetting, dashboardTodoFinished, readDashboardWidgetSettings, useDashboardOrganizationTodos} from "./dashboard-widget-settings"
+import {todoTaskAssignedTo} from "./todo-assignment"
 import {calendarDate, calendarItems, calendarKindLabels, calendarToday, shiftCalendarDate, validCalendarDocument} from "./calendar-document"
-import {bugStatuses} from "./bug-reports"
+import {bugStatuses, type BugStatus} from "./bug-reports"
 import {useListBugReportsQuery} from "./bug-reports-api"
 import {dashboardWidgetByType} from "./dashboard-widget-catalog"
 import {useListTodosQuery} from "./todo-api"
@@ -19,6 +20,7 @@ import {useListTeamMembersQuery} from "@/services/api"
 type MetricColor = "pending" | "finished" | "new" | "in-progress" | "closed"
 type Metric = {name: string; value: number; color: MetricColor}
 const bugStatusColors = {new: "new", triaged: "pending", "in-progress": "in-progress", resolved: "finished", closed: "closed"} as const
+const bugStatusColor = (status: BugStatus) => bugStatusColors[status.id as keyof typeof bugStatusColors] ?? "in-progress"
 const localDate = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString(undefined, {month: "short", day: "numeric"})
 
 function comparisonMetrics(pending: number, finished: number, finishedLabel = "Finished"): Metric[] {
@@ -110,7 +112,7 @@ function WidgetList({items, empty = "Nothing to show yet."}: {items: ListRow[]; 
 type OrgTodoRow = {id: string; name: string; project: string; finished: boolean; to?: string}
 
 function OrgTodoList({items}: {items: OrgTodoRow[]}) {
-    if (!items.length) return <p className="dashboard-widget-empty">No organization TODOs yet.</p>
+    if (!items.length) return <p className="dashboard-widget-empty">No organization To-Dos yet.</p>
     return <ul className="dashboard-org-todos">{items.map(({id, name, project, finished, to}) => {
         const content = <>
             <span className="dashboard-org-todo-details">
@@ -156,10 +158,10 @@ export function DashboardDataPreview({type, title, projectName}: {type: Dashboar
     if (type.endsWith("-activity")) {
         const now = new Date(), today = calendarDate(now)
         const dates = [0, 1, 1, 3, 5, 5, 8, 15, 15, 17, 20, 20, 25, 32, 34, 42, 47, 54, 65, 66, 72, 79].map(days => `${shiftCalendarDate(today, -days)}T12:00:00`)
-        sample = <ActivityCalendar dates={dates} now={now} unit={type === "graph-todo-activity" ? "TODOs" : "tasks"}/>
+        sample = <ActivityCalendar dates={dates} now={now} unit={type === "graph-todo-activity" ? "To-Dos" : "tasks"}/>
     } else if (graph) {
         const pie = type === "graph-bug-status"
-        const items = pie ? bugStatuses.map((status, index) => ({name: status.label, value: [4, 2, 3, 5, 1][index], color: bugStatusColors[status.id]}))
+        const items = pie ? bugStatuses.map((status, index) => ({name: status.name, value: [4, 5, 6][index], color: bugStatusColor(status)}))
             : comparisonMetrics(5, 8, type === "graph-bugs" ? "Resolved" : "Finished")
         sample = <MetricChart items={items} pie={pie}/>
     } else if (type === "info-schedule") {
@@ -223,15 +225,15 @@ export function DashboardDataWidget({context, widget, editing, onContentChange}:
     else if (loading) body = <WorkshopSkeleton layout="widget" label={`Loading ${title ?? "widget"}…`}/>
     else if (teamScoped && !team) body = <p className="dashboard-widget-empty">Choose one of your teams in this widget.</p>
     else if (bugs) {
-        const {openCount = 0, resolvedCount = 0, statusCounts} = bugQuery.currentData ?? {}
+        const {openCount = 0, resolvedCount = 0, statusCounts, workflow} = bugQuery.currentData ?? {}
         const pie = type === "graph-bug-status"
-        const items = pie && statusCounts ? bugStatuses.map(status => ({name: status.label, value: statusCounts[status.id] ?? 0, color: bugStatusColors[status.id]}))
+        const items = pie && statusCounts ? (workflow?.statuses ?? bugStatuses).map(status => ({name: status.name, value: statusCounts[status.id] ?? 0, color: bugStatusColor(status)}))
             : comparisonMetrics(openCount, resolvedCount, "Resolved")
         body = <MetricChart pie={pie} items={items}/>
     } else if (graph) {
         const todos = projectTodos.currentData ?? []
         const tasks = todos.flatMap(todo => todo.tasks.map(task => ({...task, finished: task.status === (todo.columns.at(-1)?.id ?? "done")})))
-        if (type === "graph-todo-activity") body = <ActivityCalendar dates={todos.map(todo => todo.finishedAtUtc)} now={now} unit="TODOs"/>
+        if (type === "graph-todo-activity") body = <ActivityCalendar dates={todos.map(todo => todo.finishedAtUtc)} now={now} unit="To-Dos"/>
         else if (type === "graph-task-activity") body = <ActivityCalendar dates={tasks.map(task => task.finishedAtUtc)} now={now} unit="tasks"/>
         else {
             const total = type === "graph-todos" ? todos.length : tasks.length

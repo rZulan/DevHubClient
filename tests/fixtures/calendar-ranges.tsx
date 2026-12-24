@@ -1,6 +1,6 @@
 import {useState} from "react"
 import {createRoot} from "react-dom/client"
-import {ProjectCalendar} from "@/features/workshop/project-calendar"
+import {ProjectCalendar, useCalendarPosition} from "@/features/workshop/project-calendar"
 import type {CalendarItem} from "@/features/workshop/calendar-document"
 import "@/index.css"
 
@@ -12,8 +12,9 @@ const items: CalendarItem[] = [
 ]
 export function Preview() {
     const [opened, setOpened] = useState<CalendarItem | null>(null)
+    const position = useCalendarPosition()
     return <main className="dark" style={{minHeight:"100dvh", background:"var(--background)", color:"var(--foreground)"}}>
-        <ProjectCalendar items={items} timeZone="Asia/Manila" canEdit={false} onAdd={() => {}} onOpen={setOpened}/>
+        <ProjectCalendar items={items} timeZone="Asia/Manila" position={position} canEdit={false} onAdd={() => {}} onOpen={setOpened}/>
         {opened && <p role="status" style={{padding:16}}>{opened.title}: {opened.startDate} – {opened.endDate}</p>}
     </main>
 }

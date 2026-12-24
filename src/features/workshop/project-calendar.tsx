@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState, type KeyboardEvent} from "react"
+import {useEffect, useRef, useState, type KeyboardEvent, type ReactNode} from "react"
 import {ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Plus, Search, X} from "lucide-react"
 import {Button} from "@/components/ui/button"
 import {WorkshopEmptyState} from "./workshop-empty-state"
@@ -11,22 +11,33 @@ import "./project-calendar.css"
 
 type CalendarView = "month" | "week" | "agenda" | "gantt"
 const kinds = [...calendarEventKinds, "todo", "task"] as const
-const pluralKind = (kind: CalendarItem["kind"]) => kind === "todo" ? "TODOs" : `${calendarKindLabels[kind]}s`
+const pluralKind = (kind: CalendarItem["kind"], personal: boolean) => {
+    if (kind === "todo") return personal ? "My To-Dos" : "To-Dos"
+    if (kind === "task" && personal) return "My Tasks"
+    return `${calendarKindLabels[kind]}s`
+}
 const dateLabel = (date: string, options: Intl.DateTimeFormatOptions) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, options)
 const shortDate = (date: string) => dateLabel(date, {month: "short", day: "numeric"})
 const weekStart = (date: string) => shiftCalendarDate(date, -(new Date(`${date}T12:00:00`).getDay() + 6) % 7)
 const dateRange = (item: CalendarItem) => item.startDate === item.endDate ? shortDate(item.endDate) : `${shortDate(item.startDate)} – ${shortDate(item.endDate)}`
 
-export function ProjectCalendar({items, timeZone, linkedDate, canEdit, onAdd, onOpen}: {
-    items: CalendarItem[]; timeZone: string; linkedDate?: {date: string}; canEdit: boolean; onAdd: (date: string) => void; onOpen: (item: CalendarItem) => void
+export function useCalendarPosition() {
+    const [date, setSelected] = useState<string>()
+    const [view, setView] = useState<CalendarView>(() => window.matchMedia("(max-width: 640px)").matches ? "week" : "month")
+    return {date, setSelected, view, setView}
+}
+
+export function ProjectCalendar({items, timeZone, linkedDate, canEdit, personal = false, position, scopeSwitch, onAdd, onOpen}: {
+    items: CalendarItem[]; timeZone: string; linkedDate?: {date: string}; canEdit: boolean; personal?: boolean; onAdd: (date: string) => void; onOpen: (item: CalendarItem) => void
+    position: ReturnType<typeof useCalendarPosition>; scopeSwitch?: ReactNode
 }) {
     const [today, setToday] = useState(() => calendarToday(timeZone))
-    const [selected, setSelected] = useState(() => calendarToday(timeZone))
-    const [view, setView] = useState<CalendarView>(() => window.matchMedia("(max-width: 640px)").matches ? "week" : "month")
+    const {date, setSelected, view, setView} = position
+    const selected = date ?? today
     const [visibleKinds, setVisibleKinds] = useState<Set<CalendarItem["kind"]>>(() => new Set(kinds))
     const [query, setQuery] = useState("")
     const grid = useRef<HTMLDivElement>(null), dayAgenda = useRef<HTMLElement>(null)
-    useEffect(() => {if (linkedDate) setSelected(linkedDate.date)}, [linkedDate])
+    useEffect(() => {if (linkedDate) setSelected(linkedDate.date)}, [linkedDate, setSelected])
     useEffect(() => {
         const refresh = () => setToday(calendarToday(timeZone)), timer = setInterval(refresh, 60000)
         window.addEventListener("focus", refresh); refresh()
@@ -76,7 +87,7 @@ export function ProjectCalendar({items, timeZone, linkedDate, canEdit, onAdd, on
         return <div className="calendar-agenda-node connection-node-anchor" key={item.id}><CalendarSchedulePreview item={item} timeZone={timeZone} today={today}><button type="button" className="calendar-agenda-item" data-kind={item.kind} data-completed={item.completed} onClick={() => onOpen(item)}>
             <span className="calendar-item-copy"><span className="calendar-item-meta"><span className="calendar-kind-label"><i className="calendar-item-dot"/>{calendarKindLabels[item.kind]}</span>{item.completed ? <span className="calendar-item-status">Completed</span> : overdue ? <span className="calendar-item-status" data-overdue>Overdue</span> : detail && due ? <span className="calendar-item-status" data-due>Due this day</span> : null}</span><strong>{item.title}</strong>{item.parentTitle && <span className="calendar-parent-title">{item.parentTitle}</span>}<span className="calendar-item-dates">{!item.allDay ? `${item.startTime} – ${item.endTime}` : item.todoId || item.startDate !== item.endDate ? dateRange(item) : "All day"}</span></span>
             <span className="calendar-item-action" aria-hidden="true">{item.todoId ? <ArrowUpRight/> : <ChevronRight/>}</span>
-        </button></CalendarSchedulePreview><ConnectionLightning node={node}/></div>
+        </button></CalendarSchedulePreview>{!personal && <ConnectionLightning node={node}/>}</div>
     }
     function emptyState(day = false) {
         return <WorkshopEmptyState className="workshop-empty-state-inset calendar-empty-state" icon={CalendarDays}
@@ -85,11 +96,28 @@ export function ProjectCalendar({items, timeZone, linkedDate, canEdit, onAdd, on
             action={isFiltered ? <Button size="sm" variant="outline" onClick={resetFilters}>Clear filters</Button> : canEdit && <Button size="sm" variant="outline" onClick={() => onAdd(selected)}><Plus/>Add event</Button>}/>
     }
 
-    return <section className="project-calendar" aria-label="Project calendar" data-view={view}>
-        <div className="calendar-toolbar"><div className="calendar-period"><div className="calendar-period-title"><h2><CalendarMonthPicker selected={selected} onSelect={setSelected}>{view === "week" ? <>{shortDate(firstDay)} <span>–</span> {shortDate(lastDay)}</> : <>{dateLabel(selected, {month: "long"})} <span>{selected.slice(0, 4)}</span></>}</CalendarMonthPicker></h2><div className="calendar-month-controls"><button type="button" aria-label={`Previous ${view === "week" ? "week" : "month"}`} onClick={() => changePeriod(-1)}><ChevronLeft/></button><button type="button" aria-label={`Next ${view === "week" ? "week" : "month"}`} onClick={() => changePeriod(1)}><ChevronRight/></button></div></div><p>{view === "week" && `${weekYears} · `}{timeZone.replaceAll("_", " ")}<span aria-hidden="true">·</span>{shownItems.length} scheduled</p></div>
-            <div className="calendar-toolbar-actions"><Button size="sm" variant="outline" className="calendar-today" onClick={() => setSelected(today)}>Today</Button><div className="calendar-view-switch" role="group" aria-label="Calendar view">{(["month", "week", "agenda", "gantt"] as const).map(option => <button type="button" aria-pressed={view === option} key={option} onClick={() => setView(option)}>{option[0].toUpperCase() + option.slice(1)}</button>)}</div>{canEdit && <Button size="sm" className="calendar-new-event" onClick={() => onAdd(selected)}><Plus/>New event</Button>}</div>
+    return <section className="project-calendar" aria-label={personal ? "Personal calendar" : "Project calendar"} data-view={view}>
+        <div className="calendar-toolbar">
+            <div className="calendar-period">
+                <div className="calendar-period-title">
+                    <h2><CalendarMonthPicker selected={selected} onSelect={setSelected}>{view === "week"
+                        ? <>{shortDate(firstDay)} – {shortDate(lastDay)} <span>{weekYears}</span></>
+                        : <>{dateLabel(selected, {month: "long"})} <span>{selected.slice(0, 4)}</span></>
+                    }</CalendarMonthPicker></h2>
+                    <div className="calendar-month-controls">
+                        <button type="button" aria-label={`Previous ${view === "week" ? "week" : "month"}`} onClick={() => changePeriod(-1)}><ChevronLeft/></button>
+                        <button type="button" aria-label={`Next ${view === "week" ? "week" : "month"}`} onClick={() => changePeriod(1)}><ChevronRight/></button>
+                    </div>
+                </div>
+            </div>
+            <div className="calendar-toolbar-actions">
+                {scopeSwitch}
+                <Button size="sm" variant="outline" className="calendar-today" onClick={() => setSelected(today)}>Today</Button>
+                <div className="calendar-view-switch" role="group" aria-label="Calendar view">{(["month", "week", "agenda", "gantt"] as const).map(option => <button type="button" aria-pressed={view === option} key={option} onClick={() => setView(option)}>{option[0].toUpperCase() + option.slice(1)}</button>)}</div>
+                {canEdit && <Button size="sm" className="calendar-new-event" onClick={() => onAdd(selected)}><Plus/>New event</Button>}
+            </div>
         </div>
-        <div className="calendar-filter-bar"><div className="calendar-type-filters" role="group" aria-label="Show on calendar"><span className="calendar-filter-label">Show</span><div className="calendar-type-options">{kinds.map(kind => <label className="calendar-type-option" key={kind} data-kind={kind} data-checked={visibleKinds.has(kind)}><input type="checkbox" aria-label={pluralKind(kind)} checked={visibleKinds.has(kind)} onChange={() => setVisibleKinds(current => {const next = new Set(current); if (next.has(kind)) next.delete(kind); else next.add(kind); return next})}/><span>{pluralKind(kind)}</span><span className="calendar-type-count" aria-hidden="true">{periodItems.filter(item => item.kind === kind).length}</span></label>)}</div></div><div className="calendar-search"><Search aria-hidden="true"/><input type="search" aria-label="Search schedule" placeholder="Search schedule…" value={query} onChange={event => setQuery(event.target.value)}/>{query && <button type="button" aria-label="Clear search" onClick={() => setQuery("")}><X/></button>}</div></div>
+        <div className="calendar-filter-bar"><div className="calendar-type-filters" role="group" aria-label="Show on calendar"><span className="calendar-filter-label">Show</span><div className="calendar-type-options">{kinds.map(kind => <label className="calendar-type-option" key={kind} data-kind={kind} data-checked={visibleKinds.has(kind)}><input type="checkbox" aria-label={pluralKind(kind, personal)} checked={visibleKinds.has(kind)} onChange={() => setVisibleKinds(current => {const next = new Set(current); if (next.has(kind)) next.delete(kind); else next.add(kind); return next})}/><span>{pluralKind(kind, personal)}</span><span className="calendar-type-count" aria-hidden="true">{periodItems.filter(item => item.kind === kind).length}</span></label>)}</div></div><div className="calendar-search"><Search aria-hidden="true"/><input type="search" aria-label="Search schedule" placeholder="Search schedule…" value={query} onChange={event => setQuery(event.target.value)}/>{query && <button type="button" aria-label="Clear search" onClick={() => setQuery("")}><X/></button>}</div></div>
 
         <div className="calendar-layout"><div className="calendar-main-panel">
             {view === "gantt" ? <CalendarGantt items={shownItems} start={monthStart} end={monthEnd} today={today} selected={selected} timeZone={timeZone} onSelect={setSelected} onOpen={onOpen} empty={emptyState()}/> : view !== "agenda" ? <div className="calendar-month-grid" role="grid" aria-label={view === "week" ? `Week of ${shortDate(firstDay)}` : dateLabel(selected, {month: "long", year: "numeric"})} ref={grid} style={view === "month" ? {gridTemplateRows: `34px ${calendarWeeks.map(week => `minmax(${week.minHeight}px, 1fr)`).join(" ")}`, height: 34 + calendarWeeks.reduce((height, week) => height + week.minHeight, 0)} : undefined}>
