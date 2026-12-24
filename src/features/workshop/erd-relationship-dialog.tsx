@@ -2,7 +2,7 @@ import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {WorkshopSelect} from "@/features/workshop/workshop-select"
 import {useId, useState, type FormEvent, type ReactNode} from "react"
 import {ChevronDown} from "lucide-react"
-import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from "@/components/ui/dialog"
+import {Dialog, DialogContent, DialogHeader, DialogTitle} from "@/components/ui/dialog"
 import {Button} from "@/components/ui/button"
 import {Label} from "@/components/ui/label"
 import {RelationshipEndSelect} from "./erd-relationship-symbols"
@@ -46,8 +46,8 @@ export function ErdRelationshipDialog({document, fromId, toId, initial, canEdit,
         if (failure) setError(failure); else onClose()
     }
     const tables = document.tables.map(table => <option key={table.id} value={table.id}>{table.name}</option>)
-    return <Dialog open onOpenChange={open => {if (!open) onClose()}}><DialogContent className="workshop-task-edit-dialog erd-relationship-dialog">
-        <DialogHeader className="task-edit-header"><div><DialogTitle>{initial ? "Edit relationship" : "Connect tables"}</DialogTitle><DialogDescription>Choose the columns and relationship between {source?.name ?? "the source"} and {target?.name ?? "the target"}.</DialogDescription></div></DialogHeader>
+    return <Dialog open onOpenChange={open => {if (!open) onClose()}}><DialogContent className="workshop-task-edit-dialog erd-relationship-dialog" aria-describedby={undefined}>
+        <DialogHeader className="task-edit-header"><DialogTitle>{initial ? "Edit relationship" : "Connect tables"}</DialogTitle></DialogHeader>
         <form className="task-edit-form" onSubmit={submit}>
             <fieldset className="task-edit-fields" disabled={!canEdit}>
                 <div className="task-edit-metadata">

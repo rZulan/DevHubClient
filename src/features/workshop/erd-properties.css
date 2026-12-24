@@ -1,9 +1,4 @@
 .erd-properties-panel.tool-inspector:not(.erd-panel-collapsed) { width: 320px; padding: 16px; scrollbar-gutter: stable; font-size: 12px; }
-.erd-auto-arrange-track { display: inline-flex; align-items: center; width: 28px; height: 16px; padding: 2px; border-radius: 20px; background: var(--muted); flex-shrink: 0; }
-.erd-auto-arrange-track > i { width: 12px; height: 12px; background: var(--muted-foreground); border-radius: 50%; transition: transform .15s; }
-.erd-auto-arrange[aria-checked=true] .erd-auto-arrange-track { background: var(--primary); }
-.erd-auto-arrange[aria-checked=true] .erd-auto-arrange-track > i { background: var(--primary-foreground); transform: translateX(12px); }
-@media (prefers-reduced-motion: reduce) { .erd-auto-arrange-track > i { transition: none; } }
 .erd-properties-panel .erd-panel-heading { margin-bottom: 16px; }
 .erd-properties-panel .erd-panel-heading strong, .erd-properties-panel .tool-section-heading { font-size: 13px; }
 .erd-properties-panel .erd-panel-heading small { font-size: 11px; }

@@ -1,8 +1,8 @@
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
-import {useMemo, useState, type FormEvent} from "react"
+import {useId, useMemo, useState, type FormEvent} from "react"
 import {Database, KeyRound, Link2} from "lucide-react"
 import {Button} from "@/components/ui/button"
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/ui/dialog"
+import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle} from "@/components/ui/dialog"
 import {createErdJunction, erdDisplayType} from "./erd-schema"
 import {ErdEndSymbol} from "./erd-relationship-symbols"
 import type {ErdDocument, ErdRelationship} from "./tool-documents"
@@ -17,6 +17,7 @@ export function ErdJunctionDialog({document, relation, canEdit, onClose, onConfi
         catch (failure) {return {document: null, error: failure instanceof Error ? failure.message : "Could not create a junction table."}}
     }, [document, relation])
     const table = preview.document?.tables.at(-1)
+    const formId = useId()
     const [name, setName] = useState(table?.name ?? ""), [error, setError] = useState("")
     const left = document.tables.find(table => table.id === relation.fromTable)?.name ?? "Left table"
     const right = document.tables.find(table => table.id === relation.toTable)?.name ?? "Right table"
@@ -27,9 +28,14 @@ export function ErdJunctionDialog({document, relation, canEdit, onClose, onConfi
     }
     function submit(event: FormEvent) {event.preventDefault(); if (!preview.error && name.trim()) confirm(true)}
     return <Dialog open onOpenChange={open => {if (!open) onClose()}}>
-        <DialogContent className="erd-junction-dialog sm:max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto">
-            <DialogHeader><DialogTitle>Create a junction table?</DialogTitle><DialogDescription>Connect {left} and {right} through a table with both keys.</DialogDescription></DialogHeader>
-            <form onSubmit={submit} className="erd-junction-form">
+        <DialogContent className="erd-junction-dialog sm:max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto" aria-describedby={undefined}
+            footer={<DialogFooter className="erd-junction-actions">
+                <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+                <Button type="button" variant="outline" disabled={!canEdit} onClick={() => confirm(false)}>Keep as N:M</Button>
+                <Button type="submit" form={formId} disabled={!canEdit || !!preview.error || !name.trim()}>Create junction table</Button>
+            </DialogFooter>}>
+            <DialogHeader><DialogTitle>Create a junction table?</DialogTitle></DialogHeader>
+            <form id={formId} onSubmit={submit} className="erd-junction-form">
                 {table && <>
                     <label className="erd-junction-name">Table name<input aria-label="Junction table name" value={name} maxLength={150} disabled={!canEdit} onChange={event => {setName(event.target.value); setError("")}}/></label>
                     <div className="erd-junction-preview"><header><Database/><strong>{name || table.name}</strong><span>PK + FK</span></header>
@@ -42,7 +48,6 @@ export function ErdJunctionDialog({document, relation, canEdit, onClose, onConfi
                     {relation.onDelete === "SET NULL" && <WorkshopToast variant="info">Junction keys are required, so deletion will use RESTRICT.</WorkshopToast>}
                 </>}
                 {(preview.error || error) && <WorkshopToast variant="error">{error || preview.error}</WorkshopToast>}
-                <DialogFooter className="erd-junction-actions"><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button type="button" variant="outline" disabled={!canEdit} onClick={() => confirm(false)}>Keep as N:M</Button><Button type="submit" disabled={!canEdit || !!preview.error || !name.trim()}>Create junction table</Button></DialogFooter>
             </form>
         </DialogContent>
     </Dialog>

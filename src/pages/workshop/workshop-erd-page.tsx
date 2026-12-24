@@ -5,14 +5,14 @@ import {WorkshopNoProject, WorkshopEmptyState} from "@/features/workshop/worksho
 import {WorkshopSelect} from "@/features/workshop/workshop-select"
 import {useCallback, useMemo, useRef, useState, type SetStateAction} from "react"
 import {useOutletContext} from "react-router-dom"
-import {Database, EyeOff, FileCode, ImageDown, KeyRound, LayoutGrid, Link2, Plus} from "lucide-react"
+import {Database, Download, FileCode, FileJson, FileUp, FlaskConical, GitFork, ImageDown, KeyRound, LayoutGrid, Link2, LoaderCircle, Plus, Save, Table2, Unlink2} from "lucide-react"
 import {useAppSelector} from "@/app/hooks"
 import {Button} from "@/components/ui/button"
-import {DropdownMenuItem} from "@/components/ui/dropdown-menu"
+import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger} from "@/components/ui/dropdown-menu"
 import {hasWorkshopPermission} from "@/features/workshop/workshop-access"
 import {ToolCanvas} from "@/features/workshop/tool-canvas"
 import {canvasViewKey} from "@/features/workshop/canvas-view-storage"
-import {ToolDocumentHeader} from "@/features/workshop/tool-document-header"
+import {WorkshopCanvasNotice} from "@/features/workshop/workshop-limit-notices"
 import {ConnectionLightning} from "@/features/workshop/connections/connection-lightning"
 import {useConnectionNodeLink} from "@/features/workshop/connections/use-connection-node-link"
 import {useToolDocument} from "@/features/workshop/use-tool-document"
@@ -51,7 +51,7 @@ function ErdEditor() {
     const userId = useAppSelector(state => state.auth.user?.id) ?? "current"
     const canWrite = hasWorkshopPermission(organization, userId, "Edit ERD")
     const editor = useToolDocument({organizationId: organization.id, projectId: project!.id, tool: "erd"}, userId, canWrite, isPersistedOrganization)
-    const {document, setDocument: applyDocument, canEdit} = editor
+    const {document, setDocument: applyDocument, canEdit, status} = editor
     const autoArrangeKey = `devhub.erd.auto-arrange:${userId}:${organization.id}:${project!.id}`
     const [autoArrange, setAutoArrange] = useState(() => {
         try {return localStorage.getItem(autoArrangeKey) === "true"} catch {return false}
@@ -250,40 +250,77 @@ function ErdEditor() {
                         {!table.fields.length && <p>No columns yet</p>}
                     </article>{canEdit && <button type="button" className="erd-add-column" aria-label={`Add column to ${table.name}`} disabled={table.fields.length >= 200} onPointerDown={event => event.stopPropagation()} onClick={() => addColumn(table)}><Plus/>Add column</button>}</div>])), [document, canEdit, selected?.id, field?.id, renderIndex, updateTable, setDocument, addColumn])
     const overviewTables = useMemo(() => new Map(document.tables.map(table => [table.id, <ErdTableOverview key={table.id} table={table}/>])), [document.tables])
-    return <section ref={workspace} className="project-tool-workspace erd-workspace">
-        <ToolDocumentHeader title="Entity relationship diagram" projectName={project!.name} {...editor} canWrite={canWrite} persisted={isPersistedOrganization} onSave={() => void editor.save()} onRetry={editor.retry} onReload={editor.reload} tool="erd" document={document} exporting={exporting} exportItems={<>
-            <DropdownMenuItem data-tooltip={schemaIssues.length ? "Resolve schema issues before exporting SQL" : `Export ${erdDialectLabels[dialect]} SQL`} disabled={!document.tables.length || !!schemaIssues.length} onSelect={() => {setExportError(""); try {downloadFile(erdSql(document), `schema-${dialect}.sql`, "text/plain")} catch (error) {setExportError(error instanceof Error ? error.message : "Could not export SQL.")}}}><FileCode/>Export as SQL</DropdownMenuItem>
-            <DropdownMenuItem disabled={!document.tables.length} onSelect={() => void exportPng()}><ImageDown/>Export as PNG</DropdownMenuItem>
-        </>}>
-            <label className="erd-database-target">Database<WorkshopSelect aria-label="Database target" disabled={!canEdit} value={dialect} onValueChange={selectedValue => setDocument(current => ({...current, dialect: selectedValue as ErdDialect}))}>{erdDialects.map(value => <option key={value} value={value}>{erdDialectLabels[value]}</option>)}</WorkshopSelect></label>
-            <Button size="sm" variant="outline" className="erd-auto-arrange" role="switch" aria-label="Auto arrange" aria-checked={autoArrange} disabled={!canEdit} data-tooltip={autoArrange ? "Auto arrange is on. Tables rearrange after dropping or updating them." : "Auto arrange is off. Keep tables in their manual positions."} onClick={() => {
-                const enabled = !autoArrange
-                setAutoArrange(enabled)
-                try {localStorage.setItem(autoArrangeKey, String(enabled))} catch { /* Keep the preference for this session when storage is unavailable. */ }
-                if (enabled) {applyDocument(arrangeErd); setArrangement(value => value + 1)}
-            }}><LayoutGrid/> Auto arrange<span className="erd-auto-arrange-track" aria-hidden="true"><i/></span></Button>
-            <Button size="sm" variant={hideNotations ? "secondary" : "outline"} role="switch" aria-label="Hide notations" aria-checked={hideNotations} data-tooltip="Hide cardinality symbols while keeping relationship lines visible" onClick={() => {
-                const hidden = !hideNotations
-                setHideNotations(hidden)
-                try {localStorage.setItem(hideNotationsKey, String(hidden))} catch { /* Keep the view preference for this session. */ }
-            }}><EyeOff/>Hide notations<span className="text-xs text-muted-foreground" aria-hidden="true">{hideNotations ? "On" : "Off"}</span></Button>
-            <Button size="sm" variant={hideRelationships ? "secondary" : "outline"} role="switch" aria-label="Hide relationships" aria-checked={hideRelationships} data-tooltip="Hide relationship lines and cardinality symbols" onClick={() => {
-                const hidden = !hideRelationships
-                setHideRelationships(hidden)
-                try {localStorage.setItem(hideRelationshipsKey, String(hidden))} catch { /* Keep the view preference for this session. */ }
-            }}><EyeOff/>Hide relationships<span className="text-xs text-muted-foreground" aria-hidden="true">{hideRelationships ? "On" : "Off"}</span></Button>
-            <ErdImportDialog ref={importDialog} canEdit={canEdit} tableCount={document.tables.length} dialect={dialect} onImport={imported => {
-                applyDocument(arrangeErd(imported)); selectTables(imported.tables[0] ? [imported.tables[0].id] : []); setFieldId(""); setConnecting(null); setReattaching(null); setRelationError("")
-                setArrangement(value => value + 1)
-            }}/>
-        </ToolDocumentHeader>
+    const saveStatusLabel = canWrite ? {
+        loading: "Loading…", saved: isPersistedOrganization ? "All changes saved" : "Saved in this browser",
+        unsaved: "Unsaved changes", saving: "Saving…", error: "Save failed", conflict: "Save conflict", "load-error": "Could not load",
+    }[status] : "View only"
+    const documentControls = <>
+        <div className="tool-canvas-action-group" role="group" aria-label="Document actions">
+            <Button type="button" size="icon-sm" variant="ghost" aria-haspopup="dialog" disabled={!canEdit}
+                aria-label="Import ERD" data-tooltip="Import ERD" onClick={event => importDialog.current?.openPicker(event.currentTarget)}><FileUp/></Button>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button type="button" size="icon-sm" variant="ghost" disabled={exporting}
+                        aria-label={exporting ? "Exporting diagram" : "Export ERD"} data-tooltip="Export ERD">
+                        {exporting ? <LoaderCircle className="animate-spin"/> : <Download/>}
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent side="right" align="start" sideOffset={8} className="w-max min-w-44">
+                    <DropdownMenuItem data-tooltip={schemaIssues.length ? "Resolve schema issues before exporting SQL" : `Export ${erdDialectLabels[dialect]} SQL`} disabled={!document.tables.length || !!schemaIssues.length} onSelect={() => {
+                        setExportError("")
+                        try {downloadFile(erdSql(document), `schema-${dialect}.sql`, "text/plain")}
+                        catch (error) {setExportError(error instanceof Error ? error.message : "Could not export SQL.")}
+                    }}><FileCode/>Export as SQL</DropdownMenuItem>
+                    <DropdownMenuItem disabled={!document.tables.length} onSelect={exportPng}><ImageDown/>Export as PNG</DropdownMenuItem>
+                    <DropdownMenuSeparator/>
+                    <DropdownMenuItem onSelect={() => downloadFile(JSON.stringify(document, null, 2), "erd-draft.json", "application/json")}><FileJson/>Export draft (JSON)</DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+            {canWrite && <Button type="button" size="icon-sm" variant="secondary" aria-label="Save ERD" data-tooltip={`Save ERD · ${saveStatusLabel}`}
+                disabled={["loading", "load-error", "saving", "conflict"].includes(status)} onClick={() => void editor.save()}>
+                {status === "saving" ? <LoaderCircle className="animate-spin"/> : <Save/>}
+            </Button>}
+        </div>
+        <div className="tool-canvas-action-group" role="group" aria-label="Diagram settings">
+            <WorkshopSelect aria-label="Database target" title={`Database target · ${erdDialectLabels[dialect]}`} triggerIcon={<Database aria-hidden="true"/>}
+                disabled={!canEdit} value={dialect} onValueChange={selectedValue => setDocument(current => ({...current, dialect: selectedValue as ErdDialect}))}>
+                {erdDialects.map(value => <option key={value} value={value}>{erdDialectLabels[value]}</option>)}
+            </WorkshopSelect>
+            <Button type="button" size="icon-sm" variant={autoArrange ? "secondary" : "ghost"} aria-label="Auto arrange" aria-pressed={autoArrange}
+                data-tooltip={`Auto arrange ${autoArrange ? "on" : "off"}`} disabled={!canEdit} onClick={() => {
+                    const enabled = !autoArrange
+                    setAutoArrange(enabled)
+                    try {localStorage.setItem(autoArrangeKey, String(enabled))} catch { /* Keep the preference for this session when storage is unavailable. */ }
+                    if (enabled) {applyDocument(arrangeErd); setArrangement(value => value + 1)}
+                }}><LayoutGrid/></Button>
+            <Button type="button" size="icon-sm" variant={hideNotations ? "secondary" : "ghost"} aria-label="Hide notations" aria-pressed={hideNotations}
+                data-tooltip={hideNotations ? "Show notations" : "Hide notations"} onClick={() => {
+                    const hidden = !hideNotations
+                    setHideNotations(hidden)
+                    try {localStorage.setItem(hideNotationsKey, String(hidden))} catch { /* Keep the view preference for this session when storage is unavailable. */ }
+                }}><GitFork/></Button>
+            <Button type="button" size="icon-sm" variant={hideRelationships ? "secondary" : "ghost"} aria-label="Hide relationships" aria-pressed={hideRelationships}
+                data-tooltip={hideRelationships ? "Show relationships" : "Hide relationships"} onClick={() => {
+                    const hidden = !hideRelationships
+                    setHideRelationships(hidden)
+                    try {localStorage.setItem(hideRelationshipsKey, String(hidden))} catch { /* Keep the view preference for this session when storage is unavailable. */ }
+                }}><Unlink2/></Button>
+        </div>
+    </>
+    return <section ref={workspace} className="project-tool-workspace erd-workspace" aria-label="Entity relationship diagram">
+        <span role="status" className="sr-only">{saveStatusLabel}</span>
+        {editor.error && <WorkshopToast variant="error"><span>{editor.error}</span>
+            {status === "conflict" ? <Button size="sm" variant="outline" onClick={editor.reload}>Discard draft & reload</Button>
+                : <Button size="sm" variant="outline" onClick={editor.retry}>Retry</Button>}
+        </WorkshopToast>}
+        <WorkshopCanvasNotice tool="erd" document={document}/>
         {exportError && <WorkshopToast variant="error" onDismiss={() => setExportError("")}>{exportError}</WorkshopToast>}
         <div className="tool-editor-body">
             <ErdSchemaSidebar document={document} canEdit={canEdit} collapsed={tablesCollapsed} onToggle={() => setTablesCollapsed(value => !value)} selectedIds={selectedIds} onSelect={id => {selectTables([id]); setFieldId(""); focusCanvas()}} onAddTable={() => {addTable(); focusCanvas()}} schemaIssues={schemaIssues} onApply={next => {
                 setDocument(next); selectTables(selectedIds.filter(id => next.tables.some(table => table.id === id))); setFieldId(""); setConnecting(null); setReattaching(null); setRelationError("")
                 if (next.tables.some(table => !renderIndex.tables.has(table.id))) setArrangement(value => value + 1)
             }}/>
-            <ToolCanvas viewStorageKey={canvasViewKey(userId, organization.id, project!.id, "erd")} nodes={canvasNodes} cullNodes deferMoves selectedIds={selectedIds} onSelect={selectTables} {...editor} onDelete={deleteSelected} contentBounds={connectionBounds} fitViewKey={arrangement}
+            <ToolCanvas sideToolbar viewStorageKey={canvasViewKey(userId, organization.id, project!.id, "erd")} nodes={canvasNodes} cullNodes deferMoves selectedIds={selectedIds} onSelect={selectTables} {...editor} onDelete={deleteSelected} contentBounds={connectionBounds} fitViewKey={arrangement}
                 fileDrop={{hint: "Drop a .sql or .json file to import", onDrop: files => {
                     if (files.length !== 1) {workshopToast.error("Drop one .sql or .json file at a time."); return}
                     importDialog.current?.openFile(files[0])
@@ -302,9 +339,12 @@ function ErdEditor() {
                 })}
                 renderNode={(node, {panning, zooming}) => panning || zooming ? overviewTables.get(node.id) : renderedTables.get(node.id)}
                 renderConnections={(positions, viewport) => <ErdConnections document={document} plan={routePlan} showNotations={!hideNotations} showRelationships={!hideRelationships} positions={positions} viewport={viewport} canEdit={canEdit} selectedId={selectedRelationId} onSelect={selectRelation} onReattach={reattach}/>}>
-                <Button size="sm" variant="secondary" disabled={!canEdit} onClick={addTable}><Plus/> Table</Button>
-                {canEdit && relationshipSource && document.relationships.length < 2000 && <Button size="sm" variant="outline" onClick={() => setConnecting({fromId: relationshipSource, toId: ""})}>Add relationship</Button>}
-                {!document.tables.length && <Button size="sm" variant="ghost" disabled={!canEdit} onClick={addExample}>Load example</Button>}
+                <div className="tool-canvas-action-group" role="group" aria-label="Schema tools">
+                    <Button type="button" size="icon-sm" variant="ghost" aria-label="Add table" data-tooltip="Add table" disabled={!canEdit} onClick={addTable}><Table2/></Button>
+                    {canEdit && relationshipSource && document.relationships.length < 2000 && <Button type="button" size="icon-sm" variant="ghost" aria-label="Add relationship" data-tooltip="Add relationship" onClick={() => setConnecting({fromId: relationshipSource, toId: ""})}><Link2/></Button>}
+                    {!document.tables.length && canEdit && <Button type="button" size="icon-sm" variant="ghost" aria-label="Load example" data-tooltip="Load example" onClick={addExample}><FlaskConical/></Button>}
+                </div>
+                {documentControls}
             </ToolCanvas>
             {(selected || selectedRelation) && <ErdPanel className="erd-properties-panel" side="right" title="Properties" detail={selected ? undefined : "Relationship"} collapsed={propertiesCollapsed} onToggle={() => setPropertiesCollapsed(value => !value)}>
                 {selectedIds.length > 1 && <p className="tool-help">{selectedIds.length} tables selected. Editing {selected?.name}.</p>}
@@ -321,6 +361,10 @@ function ErdEditor() {
 
             </ErdPanel>}
         </div>
+        <ErdImportDialog ref={importDialog} canEdit={canEdit} tableCount={document.tables.length} dialect={dialect} onRestoreFocus={focusCanvas} onImport={imported => {
+            applyDocument(arrangeErd(imported)); selectTables(imported.tables[0] ? [imported.tables[0].id] : []); setFieldId(""); setConnecting(null); setReattaching(null); setRelationError("")
+            setArrangement(value => value + 1)
+        }}/>
         {connecting && <ErdRelationshipDialog document={document} {...connecting} canEdit={canEdit} onClose={() => setConnecting(null)} onSave={addRelation}/>}
         {reattaching && <ErdRelationshipDialog document={document} fromId={reattaching.draft.fromTable} toId={reattaching.draft.toTable} initial={reattaching.draft} canEdit={canEdit} onClose={() => setReattaching(null)} onSave={saveReattachment}/>}
         {junctionDraft && <ErdJunctionDialog document={document} relation={junctionDraft.relation} canEdit={canEdit} onClose={() => setJunctionDraft(null)} onConfirm={confirmJunction}/>}

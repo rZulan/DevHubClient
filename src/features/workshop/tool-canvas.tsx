@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent, type MouseEvent} from "react"
-import {Hand, Link2, MousePointer2, Redo2, Undo2} from "lucide-react"
+import {Hand, Link2, Magnet, MousePointer2, Redo2, Undo2} from "lucide-react"
 import {Button} from "@/components/ui/button"
 import {ZoomControls} from "./ideas/canvas-controls"
 import {canvasGridSpacing, combinedBounds, fitBounds, zoomAt, type Bounds, type CanvasView} from "./canvas-view"
@@ -34,7 +34,7 @@ function ConnectionPreview({connection, zoom}: {connection: ConnectionDraft; zoo
     </svg>
 }
 export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, renderNode, connections, canEdit, beginTransaction, endTransaction,
-    undo, redo, canUndo, canRedo, onDelete, onDuplicate, onCopy, onPaste, fileDrop, children, emptyState, contentBounds, onConnect, fitViewKey, viewStorageKey, cullNodes = false, deferMoves = false, renderConnections, connectionHint = "Click to connect or drag to another table", label = "Design canvas"}: {
+    undo, redo, canUndo, canRedo, onDelete, onDuplicate, onCopy, onPaste, fileDrop, children, emptyState, contentBounds, onConnect, fitViewKey, viewStorageKey, cullNodes = false, deferMoves = false, renderConnections, sideToolbar = false, connectionHint = "Click to connect or drag to another table", label = "Design canvas"}: {
     nodes: ToolCanvasNode[]; selectedIds: string[]; onSelect: (ids: string[]) => void
     onMove: (positions: NodePosition[]) => void; onResize?: (id: string, width: number, height: number) => void
     renderNode: (node: ToolCanvasNode, view: {zoom: number; panning: boolean; zooming: boolean}) => ReactNode; connections?: ReactNode; canEdit: boolean
@@ -47,7 +47,7 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
     viewStorageKey?: string
     onConnect?: (fromId: string, toId: string) => void
     cullNodes?: boolean; deferMoves?: boolean; renderConnections?: (positions: NodePosition[], viewport?: Bounds) => ReactNode
-    connectionHint?: string; label?: string
+    sideToolbar?: boolean; connectionHint?: string; label?: string
 }) {
     const root = useRef<HTMLDivElement>(null), world = useRef<HTMLDivElement>(null), grid = useRef<HTMLDivElement>(null)
     const lastPaste = useRef({text: "", count: 0})
@@ -58,6 +58,7 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
     const previewViews = useRef(new WeakSet<CanvasView>())
     const [reducedMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)"))
     const [hand, setHand] = useState(false), [space, setSpace] = useState(false), [snapping, setSnapping] = useState(true)
+    const [pointerFocused, setPointerFocused] = useState(false)
     const [panning, setPanning] = useState(false)
     const [panPreviewing, setPanPreviewing] = useState(false)
     const [zoomPreviewing, setZoomPreviewing] = useState(false)
@@ -277,6 +278,7 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
         if (gesture.current || event.button !== 0 && event.button !== 1) return
         finishPan(); cancelZoom()
         const {pan} = displayedView.current
+        setPointerFocused(true)
         event.stopPropagation(); event.preventDefault(); root.current?.focus({preventScroll: true})
         const panning = hand || space || event.button === 1 || event.pointerType === "touch" && !node
         let ids = selectedIds
@@ -299,6 +301,7 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
         if (event.defaultPrevented || gesture.current || event.button !== 0 || !canEdit || !onConnect || !root.current) return
         event.stopPropagation(); event.preventDefault()
         cancelZoom()
+        setPointerFocused(true)
         root.current.focus({preventScroll: true}); root.current.setPointerCapture(event.pointerId)
         const button = event.currentTarget.getBoundingClientRect()
         const point = worldPoint({clientX: button.left + button.width / 2, clientY: button.top + button.height / 2})
@@ -382,16 +385,28 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
     }
     const handActive = hand || space || panning
     // The toolbar follows tool changes and the start/end of a temporary pan.
-    const actions = useMemo(() => <div className="tool-canvas-actions" onPointerDown={event => event.stopPropagation()}>
-        <Button size="icon-sm" variant={handActive ? "ghost" : "secondary"} aria-label="Select tool" aria-pressed={!handActive} onClick={() => setHand(false)}><MousePointer2/></Button>
-        <Button size="icon-sm" variant={handActive ? "secondary" : "ghost"} aria-label="Hand tool" aria-pressed={handActive} onClick={() => setHand(true)}><Hand/></Button>
-        <Button size="icon-sm" variant="ghost" disabled={!canEdit || !canUndo} aria-label="Undo" onClick={undo}><Undo2/></Button>
-        <Button size="icon-sm" variant="ghost" disabled={!canEdit || !canRedo} aria-label="Redo" onClick={redo}><Redo2/></Button>
-        <Button size="sm" variant={snapping ? "secondary" : "ghost"} aria-pressed={snapping} onClick={() => setSnapping(value => !value)}>Snap {snapping ? "on" : "off"}</Button>
-        {children}
-    </div>, [canEdit, canRedo, canUndo, children, handActive, redo, snapping, undo])
+    const actions = useMemo(() => {
+        const tools = <>
+            <Button size="icon-sm" variant={handActive ? "ghost" : "secondary"} aria-label="Select tool" data-tooltip="Select tool" aria-pressed={!handActive} onClick={() => setHand(false)}><MousePointer2/></Button>
+            <Button size="icon-sm" variant={handActive ? "secondary" : "ghost"} aria-label="Hand tool" data-tooltip="Hand tool" aria-pressed={handActive} onClick={() => setHand(true)}><Hand/></Button>
+            <Button size="icon-sm" variant="ghost" disabled={!canEdit || !canUndo} aria-label="Undo" data-tooltip="Undo" onClick={undo}><Undo2/></Button>
+            <Button size="icon-sm" variant="ghost" disabled={!canEdit || !canRedo} aria-label="Redo" data-tooltip="Redo" onClick={redo}><Redo2/></Button>
+            <Button size={sideToolbar ? "icon-sm" : "sm"} variant={snapping ? "secondary" : "ghost"}
+                aria-label={sideToolbar ? "Snap to grid" : undefined} data-tooltip={sideToolbar ? `Snap to grid ${snapping ? "on" : "off"}` : undefined}
+                aria-pressed={snapping} onClick={() => setSnapping(value => !value)}>
+                {sideToolbar ? <Magnet/> : `Snap ${snapping ? "on" : "off"}`}
+            </Button>
+        </>
+        return <div className="tool-canvas-actions" data-placement={sideToolbar ? "left" : undefined} role="group" aria-label="Canvas tools"
+            onPointerDown={event => event.stopPropagation()}>
+            {sideToolbar ? <div className="tool-canvas-action-group">{tools}</div> : tools}
+            {children}
+        </div>
+    }, [canEdit, canRedo, canUndo, children, handActive, redo, sideToolbar, snapping, undo])
     const zoomControls = useMemo(() => <ZoomControls zoom={zoom} onZoom={changeZoom} onFit={() => fit(true)}/>, [zoom, changeZoom, fit])
-    return <div className={`tool-canvas workshop-ideation ${handActive ? "hand-tool" : ""} ${panning ? "panning" : ""} ${panPreviewing ? "pan-preview" : ""}`} ref={root} tabIndex={0} aria-label={label}
+    const canvas = <div className={`tool-canvas workshop-ideation ${handActive ? "hand-tool" : ""} ${panning ? "panning" : ""} ${panPreviewing ? "pan-preview" : ""}`} ref={root} tabIndex={0} aria-label={label}
+                data-pointer-focused={pointerFocused || undefined}
+                onBlur={event => {if (event.target === event.currentTarget) setPointerFocused(false)}}
                 {...touch}
                 onPointerDownCapture={event => {
                     if (!event.currentTarget.contains(event.target as Node)) return
@@ -444,6 +459,7 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
                 onKeyDown={event => {
                     if ((event.target as HTMLElement).closest("input, textarea, select, button, [contenteditable=true]")) return
                     if (event.defaultPrevented) return
+                    if (!event.repeat && event.target === event.currentTarget && !gesture.current) setPointerFocused(false)
                     const modified = event.ctrlKey || event.metaKey, key = event.key.toLowerCase()
                     if (event.code === "Space") {event.preventDefault(); setSpace(true)}
                     if (event.key === "Escape") {end(); finishPan(); cancelZoom(); onSelect([]); setHand(false)}
@@ -468,7 +484,7 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
         <div ref={grid} className="tool-canvas-grid" aria-hidden="true" style={{backgroundSize: `${gridSpacing}px ${gridSpacing}px`,
             backgroundPosition: translateGrid ? `${-gridSpacing / 2}px ${-gridSpacing / 2}px` : undefined,
             right: translateGrid ? -gridSpacing : 0, bottom: translateGrid ? -gridSpacing : 0}}/>
-        {actions}
+        {!sideToolbar && actions}
         <div ref={world} className="tool-world">
             {renderConnections ? renderConnections(movePreview, viewport) : connections}
             {displayNodes.filter(node => !cullNodes || selectedIds.includes(node.id) || intersectsViewport(node, viewport)).map(node => <div key={node.id} className={`tool-node ${selectedIds.includes(node.id) ? "selected" : ""} ${node.locked ? "locked" : ""} ${connection?.targetId === node.id ? "connection-target" : ""}`}
@@ -485,4 +501,5 @@ export function ToolCanvas({nodes, selectedIds, onSelect, onMove, onResize, rend
         {fileDrop && canEdit && fileDragging && <div aria-hidden="true" className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-lg border-2 border-dashed border-primary bg-background/90 p-6 text-center text-sm font-semibold text-foreground">{fileDrop.hint}</div>}
         {zoomControls}
     </div>
+    return sideToolbar ? <>{actions}{canvas}</> : canvas
 }

@@ -3,14 +3,37 @@
 .erd-schema-sidebar > .erd-panel-content { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .erd-schema-sidebar > .erd-panel-content[hidden] { display: none; }
 .erd-schema-tabs { display: contents; }
-.erd-schema-sidebar > .erd-panel-heading > .erd-schema-tab-list { flex: 1; flex-direction: row; }
-.erd-schema-tab-list { display: flex; flex-shrink: 0; padding: 4px; gap: 4px; border: 1px solid var(--border); border-radius: 9px; background: var(--secondary); }
-.erd-schema-tab-list > button { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 7px; padding: 8px 10px; border-radius: 6px; color: var(--muted-foreground); font-size: 12px; font-weight: 600; cursor: pointer; }
-.erd-schema-tab-list > button[data-state="active"] { background: var(--background); color: var(--foreground); box-shadow: 0 1px 4px #00000015; }
+.erd-schema-sidebar .erd-panel-heading > .erd-schema-tab-list { display: grid; flex: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.erd-schema-tab-list > button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 6px 10px;
+    border-radius: 7px;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 550;
+    text-align: start;
+    cursor: pointer;
+}
+.erd-schema-tab-list > button[data-state="active"] { background: var(--secondary); color: var(--foreground); font-weight: 600; }
+@media (hover: hover) {
+    .erd-schema-tab-list > button[data-state="inactive"]:hover { background: var(--muted); color: var(--foreground); }
+}
 .erd-schema-tab-list > button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.erd-schema-tab-list svg { width: 14px; height: 14px; }
-.erd-schema-tab-list i { width: 5px; height: 5px; border-radius: 50%; background: var(--primary); }
-.erd-schema-table-count { padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, currentColor 9%, transparent); font-size: 10px; font-variant-numeric: tabular-nums; }
+.erd-schema-tab-list svg { width: 14px; height: 14px; flex: none; }
+.erd-schema-draft-dot { width: 5px; height: 5px; margin-inline-start: auto; border-radius: 50%; background: var(--primary); }
+.erd-schema-table-count {
+    min-width: 20px;
+    margin-inline-start: auto;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: color-mix(in srgb, currentColor 9%, transparent);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
 .erd-schema-tab { display: flex; flex: 1; flex-direction: column; min-height: 0; gap: 10px; outline: none; }
 .erd-schema-tab[data-state="inactive"] { display: none; }
 .erd-schema-tables { overflow: hidden; }
@@ -22,16 +45,37 @@
 .erd-schema-tables .tool-layer-list > button { display: flex; justify-content: space-between; gap: 12px; padding: 12px 10px; }
 .erd-schema-tables .tool-layer-list > button > span { min-width: 0; overflow-wrap: anywhere; }
 .erd-schema-tables .tool-layer-list > button > small { flex-shrink: 0; color: var(--muted-foreground); }
-.erd-sql-theme-button { position: absolute; z-index: 1; top: 8px; right: 22px; display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid color-mix(in srgb, var(--erd-sql-ink) 18%, transparent); border-radius: 6px; background: var(--erd-sql-paper); color: var(--erd-sql-ink); cursor: pointer; }
-.erd-sql-theme-button:hover, .erd-sql-theme-button[data-state="open"] { background: color-mix(in srgb, var(--erd-sql-ink) 10%, var(--erd-sql-paper)); }
-.erd-sql-theme-button:focus-visible { background: color-mix(in srgb, var(--erd-sql-ink) 30%, var(--erd-sql-paper)); outline: none; }
+.erd-sql-editor { display: flex; flex: 1 0 auto; flex-direction: column; min-width: 0; gap: 6px; }
+.erd-sql-find { display: grid; flex-shrink: 0; gap: 4px; padding: 4px; border-radius: 7px; background: var(--secondary); }
+.erd-sql-find-row { display: flex; min-width: 0; align-items: center; gap: 4px; }
+.erd-sql-find-row > input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    min-height: 30px;
+    padding-inline: 6px;
+    border: 0;
+    border-radius: 5px;
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 12px;
+}
+.erd-sql-find-row > input:focus { background: color-mix(in oklab, var(--background) 92%, var(--foreground)); }
+.erd-sql-find-row > output, .erd-sql-find > p { color: var(--muted-foreground); font-size: 11px; }
+.erd-sql-find-row > output { max-width: 5.5em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.erd-sql-find-row > button { font-size: 11px; }
+.erd-sql-find-button, .erd-sql-theme-button { position: absolute; z-index: 1; top: 8px; right: 22px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid color-mix(in srgb, var(--erd-sql-ink) 18%, transparent); border-radius: 6px; background: var(--erd-sql-paper); color: var(--erd-sql-ink); cursor: pointer; }
+.erd-sql-find-button { right: 54px; }
+:is(.erd-sql-find-button, .erd-sql-theme-button):is(:hover, [data-state="open"], [aria-expanded="true"]) { background: color-mix(in srgb, var(--erd-sql-ink) 10%, var(--erd-sql-paper)); }
+:is(.erd-sql-find-button, .erd-sql-theme-button):focus-visible { background: color-mix(in srgb, var(--erd-sql-ink) 30%, var(--erd-sql-paper)); outline: none; }
 .erd-sql-theme-button:disabled { opacity: .6; cursor: default; }
 .erd-sql-theme-menu { width: 240px; max-height: min(360px, var(--radix-dropdown-menu-content-available-height)); }
 .erd-sql-source { position: relative; flex: 1; min-width: 0; min-height: 180px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .erd-sql-source > pre, .erd-sql-source > textarea { position: absolute; inset: 0; display: block; width: 100%; height: 100%; margin: 0; padding: 14px; font: 12px/1.75 var(--workshop-font-code); letter-spacing: normal; tab-size: 2; white-space: pre; overflow-wrap: normal; word-break: normal; border: 0; border-radius: inherit; }
-.erd-sql-source > pre { overflow: hidden; pointer-events: none; }
-.erd-sql-source code { font: inherit; }
-.erd-sql-source > textarea { overflow: auto; resize: none; color: transparent; -webkit-text-fill-color: transparent; caret-color: var(--erd-sql-ink); background: transparent; outline: none; }
+.erd-sql-source > pre { overflow: clip; pointer-events: none; }
+.erd-sql-source > pre > code { display: block; font: inherit; }
+.erd-sql-source ::highlight(erd-sql-match) { background-color: #edbd58; color: #1e170b; }
+.erd-sql-source > textarea { --caret-ink: var(--erd-sql-ink); overflow: auto; resize: none; color: transparent; -webkit-text-fill-color: transparent; background: transparent; outline: none; }
 .erd-sql-source > textarea::selection { background: #80808066; }
 .erd-sql-source > textarea::placeholder { -webkit-text-fill-color: #969696; color: #969696; }
 .erd-sql-error, .erd-sql-conflict { flex-shrink: 0; max-height: 100px; overflow: auto; color: var(--destructive); font-size: 12px; line-height: 1.6; white-space: pre-line; }
@@ -44,8 +88,23 @@
 .erd-schema-resizer { position: absolute; z-index: 3; top: 0; right: 0; bottom: 0; width: 6px; cursor: col-resize; touch-action: none; }
 .erd-schema-resizer:hover, .erd-schema-resizer:focus-visible { background: color-mix(in srgb, var(--primary) 35%, transparent); outline: none; }
 .workshop-drawer .erd-schema-sidebar:not(.erd-panel-collapsed) { width: 100%; min-width: 0; max-width: none; }
+.workshop-drawer .erd-schema-sidebar > .erd-panel-heading > button { display: none; }
+.workshop-drawer .erd-schema-sidebar > .erd-panel-content { gap: 8px; }
 .workshop-drawer .erd-schema-resizer { display: none; }
+@media (pointer: coarse) {
+    .erd-schema-tab-list > button { min-height: 40px; }
+    .erd-sql-find-row > :is(button, input) { min-height: 36px; }
+}
+@media (max-height: 500px) {
+    .erd-schema-sidebar:not(.erd-panel-collapsed) { overflow-y: auto; }
+    .erd-schema-sidebar > .erd-panel-content { flex-shrink: 0; min-height: 13rem; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1100px) {
+    .workshop-shell .erd-workspace .tool-editor-body:has(.tool-panel-launcher) { padding-top: 44px; }
+    .workshop-shell .erd-workspace .tool-panel-launcher { top: 2px; min-height: 40px; }
+}
 @media (max-height: 620px) { .erd-sql-source { min-height: 100px; } }
 @media (forced-colors: active) {
-    .erd-sql-theme-button:focus-visible, .erd-sql-source > textarea:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+    .erd-sql-source ::highlight(erd-sql-match) { background-color: Highlight; color: HighlightText; }
+    :is(.erd-sql-find-button, .erd-sql-theme-button, .erd-sql-find-row input, .erd-sql-source > textarea):focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
 }
