@@ -7,7 +7,7 @@ import {organizationProfileDraft, syncOrganizationProfileDraft} from '../src/fea
 
 const model = permissions => ({members:[{id:'owner',isOwner:true,roleId:'owner'},{id:'actor',roleId:'manager'},{id:'target',roleId:'member'}],roles:[{id:'owner',order:0,permissions:[]},{id:'manager',order:1,permissions},{id:'member',order:1000,permissions:[]}],teams:[]})
 test('individual tool grants stay isolated and never grant project visibility or administration', () => {
-    for (const permission of ['Edit ERD','Manage notes','Manage roadmap','Manage dashboard','Manage calendar','Manage issue portal','Manage connection defaults','Report issues']) {
+    for (const permission of ['Edit ERD','Manage notes','Manage roadmap','Manage dashboard','Manage calendar','Manage connection defaults','Report issues']) {
         const org = model([permission])
         assert.ok(hasWorkshopPermission(org,'actor',permission))
         for (const other of availablePermissions.filter(other => other !== permission)) assert.equal(hasWorkshopPermission(org,'actor',other),false,`${permission} must not imply ${other}`)
@@ -26,7 +26,7 @@ test('legacy and broader grants retain existing access without granting unrelate
     assert.equal(grantsWorkshopPermission(['Manage tasks'],'Manage calendar'),false)
     assert.equal(grantsWorkshopPermission(['Manage connections'],'Manage connection defaults'),false)
     assert.equal(grantsWorkshopPermission(['Manage projects'],'Manage connection defaults'),false)
-    assert.equal(grantsWorkshopPermission(['Manage bug reports'],'Manage issue portal'),false)
+    assert.ok(!availablePermissions.includes('Manage issue portal'))
     assert.ok(grantsWorkshopPermission(['Manage bug reports'],'Report issues'))
     for (const permission of availablePermissions) assert.ok(grantsWorkshopPermission(['Administrator'],permission))
 })

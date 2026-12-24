@@ -19,7 +19,6 @@ export type WorkshopPermission =
     | "Manage wiki"
     | "Manage bug reports"
     | "Report issues"
-    | "Manage issue portal"
     | "Manage roadmap"
     | "Manage dashboard"
     | "Manage invites"

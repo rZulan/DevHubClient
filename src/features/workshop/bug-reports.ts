@@ -1,16 +1,21 @@
-export const bugReportLinkPaths = {full: "/report-issue", short: "/b", legacy: "/report-bug"} as const
-export const bugReportRoutePatterns = Object.values(bugReportLinkPaths).map(path => `${path}/:token`)
-
-export const bugStatuses = [{id: "new", label: "New"}, {id: "triaged", label: "Triaged"}, {id: "in-progress", label: "In progress"}, {id: "resolved", label: "Resolved"}, {id: "closed", label: "Closed"}] as const
+export type BugStatus = {id: string; name: string; builtIn: boolean}
+export type BugWorkflow = {revision: number; statuses: BugStatus[]}
+export type BugStatusInput = {id: string | null; name: string}
+export const bugStatuses: BugStatus[] = [
+    {id: "new", name: "Pending", builtIn: true},
+    {id: "triaged", name: "Open", builtIn: true},
+    {id: "closed", name: "Closed", builtIn: true},
+]
+export const bugSortOptions = [
+    {id: "newest", label: "Newest first"}, {id: "oldest", label: "Oldest first"}, {id: "title", label: "Title A–Z"},
+] as const
 export const bugPriorities = [{id: "low", label: "Low"}, {id: "medium", label: "Medium"}, {id: "high", label: "High"}, {id: "critical", label: "Critical"}] as const
 export type BugCategory = {id: string; name: string; archived: boolean}
-export type BugPortal = {token: string; enabled: boolean; revision: number; shortCode?: string | null}
-export type BugSummary = {id: string; reference: string; email: string; title: string; status: string; priority: string; categoryId: string | null; source: string; createdAtUtc: string; attachmentCount: number}
+export type BugSummary = {id: string; reference: string; email: string; title: string; status: string; priority: string; categoryId: string | null; source: string; createdAtUtc: string; attachmentCount: number; archived?: boolean}
 export type BugAttachment = {id: string; fileName: string; contentType: string; size: number}
 export type BugDetail = Omit<BugSummary, "attachmentCount"> & {description: string; steps: string; environment: string; internalNotes: string; updatedAtUtc: string | null; revision: number; attachments: BugAttachment[]}
-export type BugInbox = {items: BugSummary[]; total: number; newCount: number; openCount: number; resolvedCount: number; categories: BugCategory[]; statusCounts?: Record<string, number>}
-export type PublicBugForm = {projectName: string; categories: BugCategory[]}
-export type BugFormValues = {email: string; title: string; description: string; steps: string; environment: string; priority: string; categoryId: string}
+export type BugInbox = {items: BugSummary[]; total: number; newCount: number; openCount: number; resolvedCount: number; categories: BugCategory[]; statusCounts?: Record<string, number>; workflow?: BugWorkflow}
+export type BugFormValues = {title: string; description: string; categoryId: string}
 export type BugReceipt = {reference: string}
 export const bugFileAccept = ".png,.jpg,.jpeg,.gif,.webp,.pdf,.zip,.mp4,.webm,.txt,.log,.csv,.json"
 export const bugFileLimits = {count: 5, file: 10 * 1024 * 1024, total: 25 * 1024 * 1024} as const
@@ -36,9 +41,3 @@ export function bugError(error: unknown, fallback = "The request could not be co
 }
 export function bugFileSize(bytes: number) {return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`}
 export const bugApiBase = (import.meta.env?.VITE_API_BASE_URL ?? "/api").replace(/\/$/, "")
-export async function publicBugRequest<T>(token: string, body?: FormData, signal?: AbortSignal): Promise<T> {
-    const response = await fetch(`${bugApiBase}/public/bug-reports/${encodeURIComponent(token)}`, {method: body ? "POST" : "GET", body, credentials: "omit", referrerPolicy: "no-referrer", signal})
-    const data = await response.json().catch(() => null)
-    if (!response.ok) throw {status: response.status, data}
-    return data as T
-}

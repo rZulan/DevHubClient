@@ -2,12 +2,7 @@ import {createBrowserRouter, redirect} from "react-router-dom"
 
 import {accountLoader, anonymousOnlyLoader, protectedLoader, rootLoader,} from "@/app/route-loaders"
 import {RouterFallback} from "@/components/router-fallback"
-import {ProtectedLayout} from "@/features/auth/protected-layout"
-import {bugReportRoutePatterns} from "@/features/workshop/bug-reports"
-import {AccountRootLayout} from "@/layouts/account-root-layout"
-import {DiscoveryLayout} from "@/layouts/discovery-layout"
 import {RootLayout} from "@/layouts/root-layout"
-import {AccountLayout} from "@/pages/account/account-layout"
 
 export const router = createBrowserRouter([
     {
@@ -17,10 +12,6 @@ export const router = createBrowserRouter([
         HydrateFallback: RouterFallback,
         children: [
             {path: "github-connected", lazy: async () => ({Component: (await import("@/pages/general/github-connected-page")).GitHubConnectedPage})},
-            ...bugReportRoutePatterns.map(path => ({
-                path,
-                lazy: async () => ({Component: (await import("@/pages/general/public-bug-report-page")).PublicBugReportPage}),
-            })),
             {
                 element: <RootLayout/>,
                 children: [
@@ -64,7 +55,7 @@ export const router = createBrowserRouter([
             {
                 id: "protected",
                 loader: protectedLoader,
-                element: <ProtectedLayout/>,
+                lazy: async () => ({Component: (await import("@/features/auth/protected-layout")).ProtectedLayout}),
                 children: [
                     {
                         path: "users/:username",
@@ -74,7 +65,7 @@ export const router = createBrowserRouter([
                     },
                     {
                         path: "discovery",
-                        element: <DiscoveryLayout/>,
+                        lazy: async () => ({Component: (await import("@/layouts/discovery-layout")).DiscoveryLayout}),
                         children: [
                             {
                                 index: true,
@@ -231,13 +222,13 @@ export const router = createBrowserRouter([
                         ],
                     },
                     {
-                        element: <AccountRootLayout/>,
+                        lazy: async () => ({Component: (await import("@/layouts/account-root-layout")).AccountRootLayout}),
                         children: [
                             {
                                 id: "account",
                                 path: "account",
                                 loader: accountLoader,
-                                element: <AccountLayout/>,
+                                lazy: async () => ({Component: (await import("@/pages/account/account-layout")).AccountLayout}),
                                 children: [
                                     {index: true, loader: () => redirect("/account/profile")},
                                     {

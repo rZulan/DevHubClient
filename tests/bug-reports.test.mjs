@@ -1,13 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {matchPath} from 'react-router-dom'
-import {bugError, bugFileError, bugFileLimits, bugFormData, bugReportLinkPaths, bugReportRoutePatterns, bugStatuses, bugPriorities} from '../src/features/workshop/bug-reports.ts'
+import {bugError, bugFileError, bugFileLimits, bugFormData, bugStatuses, bugPriorities} from '../src/features/workshop/bug-reports.ts'
 import {grantsWorkshopPermission} from '../src/features/workshop/workshop-permissions.ts'
 
 test('field validation explains the specific failure before the generic detail', () => {
     assert.equal(bugError({data: {detail: 'One or more request fields are invalid.', errors: {Email: ['Enter a valid email.']}}}), 'Enter a valid email.')
-    assert.equal(bugError({data: {detail: 'The public link is disabled.'}}), 'The public link is disabled.')
+    assert.equal(bugError({data: {detail: 'The issue is unavailable.'}}), 'The issue is unavailable.')
 })
 
 test('attachment limits handle file count, individual and combined sizes, types and empty files', () => {
@@ -23,15 +22,16 @@ test('attachment limits handle file count, individual and combined sizes, types 
     for (const name of ['recording.mp4','recording.webm','debug.log','error.json','notes.txt','report.pdf','screenshot.webp','evidence.zip']) assert.equal(bugFileError([{...file,name}]),'')
 })
 
-test('multipart submission retains the email, category, stable submission id and file bytes', async () => {
+test('team submission retains the category, stable submission id and file bytes', async () => {
     const file = new File(['console error'],'console.log',{type:'text/plain'})
-    const data = bugFormData('stable-request', {email:' tester@example.test ',title:'Broken button',description:'Expected save to work',steps:'Click save',environment:'Chrome',priority:'high',categoryId:'category'},[file])
-    assert.equal(data.get('email'),'tester@example.test')
+    const data = bugFormData('stable-request', {title:' Broken button ',description:'Expected save to work',categoryId:'category'},[file])
+    assert.equal(data.get('title'),'Broken button')
+    assert.equal(data.has('email'),false)
     assert.equal(data.get('submissionId'),'stable-request')
     assert.equal(data.get('categoryId'),'category')
     assert.equal(data.get('files').name,'console.log')
     assert.equal(await data.get('files').text(),'console error')
-    const uncategorized = bugFormData('stable-request',{email:'a@example.test',title:'Bug',description:'Broken',steps:'',environment:'',priority:'medium',categoryId:''},[])
+    const uncategorized = bugFormData('stable-request',{title:'Bug',description:'Broken',categoryId:''},[])
     assert.equal(uncategorized.has('categoryId'),false)
 })
 
@@ -40,18 +40,14 @@ test('bug triage is a separate permission and does not expand project access', (
     assert.equal(grantsWorkshopPermission(['Administrator'],'Manage bug reports'),true)
     for (const permission of ['Manage notes','Manage wiki','Manage projects','Edit ideation']) assert.equal(grantsWorkshopPermission([permission],'Manage bug reports'),false)
     assert.equal(grantsWorkshopPermission(['Manage bug reports'],'View all projects'),false)
-    assert.deepEqual(bugStatuses.map(status=>status.id),['new','triaged','in-progress','resolved','closed'])
+    assert.deepEqual(bugStatuses.map(status=>[status.id,status.name,status.builtIn]),[
+        ['new','Pending',true], ['triaged','Open',true], ['closed','Closed',true],
+    ])
     assert.deepEqual(bugPriorities.map(priority=>priority.id),['low','medium','high','critical'])
 })
 
-test('current, short, and legacy reporting links stay outside authentication', () => {
-    assert.equal(bugReportLinkPaths.full, '/report-issue')
-    for (const path of ['/report-issue/test-token', '/b/test-code', '/report-bug/test-token']) {
-        assert.ok(bugReportRoutePatterns.some(pattern => matchPath(pattern, path)), path)
-    }
-    assert.ok(!bugReportRoutePatterns.some(pattern => matchPath(pattern, '/report-issue/test-token/inbox')))
+test('issue reporting is exposed only through protected Workshop routes', () => {
     const router = readFileSync(new URL('../src/app/router.tsx',import.meta.url),'utf8')
-    assert.match(router, /\.\.\.bugReportRoutePatterns\.map[\s\S]+id: "protected"/)
-    const loaders = readFileSync(new URL('../src/app/route-loaders.ts',import.meta.url),'utf8')
-    assert.match(loaders.slice(0, loaders.indexOf('await ensureSessionRestored()')), /bugReportRoutePatterns\.some\(pattern => matchPath\(pattern, url\.pathname\)\)/)
+    assert.doesNotMatch(router, /bugReportRoutePatterns|public-bug-report|report-issue|report-bug|path:\s*["']\/?b\//)
+    assert.match(router, /id: "protected"[\s\S]+path: "bug-reports"/)
 })

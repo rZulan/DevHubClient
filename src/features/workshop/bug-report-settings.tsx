@@ -1,116 +1,82 @@
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {useRef, useState, type FormEvent, type Ref, type RefObject} from "react"
-import {Check, Copy, Ellipsis, Link2, LoaderCircle, RefreshCw, Tags} from "lucide-react"
+import {ArrowDown, ArrowUp, ListChecks, LockKeyhole, Tags, Trash2} from "lucide-react"
 import {Button} from "@/components/ui/button"
 import {Input} from "@/components/ui/input"
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/ui/dialog"
-import {
-    DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem,
-    DropdownMenuSeparator, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import {bugError, bugReportLinkPaths, type BugCategory} from "./bug-reports"
-import {useGetBugPortalQuery, useSaveBugCategoryMutation, useSaveBugPortalMutation, type BugScope} from "./bug-reports-api"
+import {createClientId} from "@/lib/create-client-id"
+import {bugError, type BugCategory, type BugStatusInput, type BugWorkflow} from "./bug-reports"
+import {useSaveBugCategoryMutation, useSaveBugWorkflowMutation, type BugScope} from "./bug-reports-api"
 import {ConnectionLightning} from "./connections/connection-lightning"
 
-export function BugPortalSettings({scope}: {scope: BugScope}) {
-    const portal = useGetBugPortalQuery(scope), [save, mutation] = useSaveBugPortalMutation()
+type StatusDraft = BugStatusInput & {key: string; builtIn: boolean}
+
+export function BugStatusManager({scope, workflow, onClose, onReload, returnFocus}: {
+    scope: BugScope; workflow: BugWorkflow; onClose: () => void; onReload: () => void
+    returnFocus: RefObject<HTMLButtonElement | null>
+}) {
+    const [save, mutation] = useSaveBugWorkflowMutation()
+    const [draft, setDraft] = useState<StatusDraft[]>(() => workflow.statuses.map(status => ({...status, key: status.id})))
+    const [name, setName] = useState("")
     const [error, setError] = useState("")
-    const [copiedLink, setCopiedLink] = useState("")
-    const [preferredLink, setPreferredLink] = useState("short")
-    const [rotating, setRotating] = useState(false)
-    const optionsButton = useRef<HTMLButtonElement>(null)
-    const openingRotation = useRef(false)
-    const url = portal.data?.token ? `${window.location.origin}${bugReportLinkPaths.full}/${portal.data.token}` : ""
-    const shortUrl = portal.data?.shortCode ? `${window.location.origin}${bugReportLinkPaths.short}/${portal.data.shortCode}` : ""
-    const showShort = Boolean(shortUrl && (preferredLink === "short" || !url))
-    const link = showShort ? shortUrl : url
-    const copied = Boolean(link && copiedLink === link)
-    const enabled = portal.data?.enabled ?? false
+    const [stale, setStale] = useState(false)
+    const changed = draft.length !== workflow.statuses.length || draft.some((status, index) =>
+        status.id !== workflow.statuses[index]?.id || status.name.trim() !== workflow.statuses[index]?.name)
 
-    async function update(enabled: boolean, rotate = false) {
-        if (!portal.data) return
-        setError(""); setCopiedLink("")
-        try {await save({...scope, enabled, rotate, revision: portal.data.revision}).unwrap(); setRotating(false)}
-        catch (failure) {setError(bugError(failure)); void portal.refetch()}
+    function add(event: FormEvent) {
+        event.preventDefault()
+        const nextName = name.trim()
+        if (!nextName || draft.length >= 30) return
+        setDraft([...draft.slice(0, -1), {id: null, key: createClientId(), name: nextName, builtIn: false}, draft[draft.length - 1]])
+        setName("")
     }
 
-    async function copy() {
-        setError(""); setCopiedLink("")
-        try {await navigator.clipboard.writeText(link); setCopiedLink(link)}
-        catch {setError("Select and copy the link from the field.")}
+    function move(index: number, step: -1 | 1) {
+        const next = [...draft], target = index + step
+        if (target <= 0 || target >= draft.length - 1) return
+        const [moved] = next.splice(index, 1)
+        next.splice(target, 0, moved)
+        setDraft(next)
     }
 
-    return <section className="bug-portal" aria-label="Public reporting link">
-        <div className="bug-portal-heading">
-            <span className="bug-portal-icon"><Link2 aria-hidden="true"/></span>
-            <h3>Public reporting</h3>
-            <button type="button" role="switch" aria-label="Enable public reporting link" aria-checked={enabled} aria-busy={mutation.isLoading}
-                className="bug-portal-switch" disabled={!portal.data || mutation.isLoading || portal.isFetching}
-                onClick={() => void update(!enabled)}>
-                <span/>
-            </button>
-        </div>
+    async function submit() {
+        setError("")
+        try {await save({...scope, revision: workflow.revision, statuses: draft.map(({id, name}) => ({id, name: name.trim()}))}).unwrap(); onClose()}
+        catch (failure) {
+            setError(bugError(failure))
+            setStale((failure as {status?: number}).status === 409)
+        }
+    }
 
-        {portal.isLoading ? (
-            <p className="bug-portal-loading" role="status"><LoaderCircle className="animate-spin"/>Loading link…</p>
-        ) : !portal.error && link ? (
-            <div className="bug-portal-link">
-                <Input value={link} aria-label={showShort ? "Short public issue report URL" : "Public issue report URL"}
-                    readOnly onFocus={event => event.currentTarget.select()}/>
-                <Button className="bug-portal-copy" variant="outline" disabled={!enabled || mutation.isLoading}
-                    onClick={() => void copy()} aria-label={copied ? "Link copied" : `Copy ${showShort ? "short" : "full"} link`}>
-                    {copied ? <Check/> : <Copy/>}{copied ? "Copied" : "Copy"}
-                </Button>
-                <DropdownMenu modal={false}>
-                    <DropdownMenuTrigger asChild>
-                        <Button ref={optionsButton} variant="ghost" size="icon" aria-label="Reporting link options" data-tooltip="Link options" disabled={mutation.isLoading}>
-                            <Ellipsis/>
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="min-w-36" onCloseAutoFocus={event => {
-                        if (openingRotation.current) {
-                            event.preventDefault()
-                            openingRotation.current = false
-                        }
-                    }}>
-                        {url && shortUrl && <>
-                            <DropdownMenuRadioGroup value={showShort ? "short" : "full"} onValueChange={value => {
-                                setPreferredLink(value)
-                                setCopiedLink("")
-                            }}>
-                                <DropdownMenuRadioItem value="short">Short link</DropdownMenuRadioItem>
-                                <DropdownMenuRadioItem value="full">Full link</DropdownMenuRadioItem>
-                            </DropdownMenuRadioGroup>
-                            <DropdownMenuSeparator/>
-                        </>}
-                        <DropdownMenuItem onSelect={() => {openingRotation.current = true; setRotating(true)}}>
-                            <RefreshCw/>Replace link
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            </div>
-        ) : null}
-
-        {portal.error && <div className="bug-portal-message">
-            <WorkshopToast variant="error">Could not load link settings. <Button variant="outline" size="sm" onClick={() => void portal.refetch()}>Retry</Button></WorkshopToast>
-        </div>}
-        {error && <div className="bug-portal-message">
-            <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>
-        </div>}
-        <Dialog open={rotating} onOpenChange={setRotating}>
-            <DialogContent onCloseAutoFocus={event => {event.preventDefault(); optionsButton.current?.focus()}} footer={
-                <DialogFooter className="py-3">
-                    <Button variant="outline" onClick={() => setRotating(false)}>Cancel</Button>
-                    <Button disabled={mutation.isLoading} onClick={() => void update(enabled, true)}>Replace link</Button>
-                </DialogFooter>
-            }>
-                <DialogHeader>
-                    <DialogTitle>Replace the public link?</DialogTitle>
-                    <DialogDescription>The current URLs will stop accepting reports.</DialogDescription>
-                </DialogHeader>
-            </DialogContent>
-        </Dialog>
-    </section>
+    return <Dialog open onOpenChange={open => {if (!open && !mutation.isLoading) onClose()}}>
+        <DialogContent className="bug-issue-dialog ring-0 sm:max-w-lg" showCloseButton={!mutation.isLoading}
+            onCloseAutoFocus={event => {event.preventDefault(); returnFocus.current?.focus({preventScroll: true})}}
+            footer={<DialogFooter className="py-3">
+                <Button variant="outline" disabled={mutation.isLoading} onClick={onClose}>Cancel</Button>
+                {stale ? <Button onClick={onReload}>Reload statuses</Button> : <Button disabled={!changed || draft.some(status => !status.name.trim()) || mutation.isLoading} onClick={() => void submit()}>Save statuses</Button>}
+            </DialogFooter>}>
+            <DialogHeader>
+                <DialogTitle><ListChecks className="inline-block size-4 mr-2"/>Issue statuses</DialogTitle>
+                <DialogDescription>Pending, Open, and Closed are built in. Add and arrange custom statuses between them.</DialogDescription>
+            </DialogHeader>
+            <ol className="bug-status-list">
+                {draft.map((status, index) => <li key={status.key}>
+                    {status.builtIn ? <><strong>{status.name}</strong><span><LockKeyhole/>Built in</span></> : <>
+                        <Input aria-label={`Status ${index + 1} name`} value={status.name} maxLength={50} disabled={mutation.isLoading || stale}
+                            onChange={event => setDraft(current => current.map(item => item.key === status.key ? {...item, name: event.target.value} : item))}/>
+                        <Button variant="ghost" size="icon-sm" aria-label={`Move ${status.name} up`} disabled={index <= 1 || mutation.isLoading || stale} onClick={() => move(index, -1)}><ArrowUp/></Button>
+                        <Button variant="ghost" size="icon-sm" aria-label={`Move ${status.name} down`} disabled={index >= draft.length - 2 || mutation.isLoading || stale} onClick={() => move(index, 1)}><ArrowDown/></Button>
+                        <Button variant="ghost" size="icon-sm" aria-label={`Remove ${status.name}`} disabled={mutation.isLoading || stale} onClick={() => setDraft(current => current.filter(item => item.key !== status.key))}><Trash2/></Button>
+                    </>}
+                </li>)}
+            </ol>
+            <form className="bug-category-add" onSubmit={add}>
+                <Input aria-label="New status name" placeholder="Status name" maxLength={50} value={name} disabled={mutation.isLoading || stale} onChange={event => setName(event.target.value)}/>
+                <Button type="submit" variant="outline" disabled={!name.trim() || draft.length >= 30 || mutation.isLoading || stale}>Add status</Button>
+            </form>
+            {error && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}
+        </DialogContent>
+    </Dialog>
 }
 
 export function BugCategoryManager({scope, categories, open, onOpenChange, focusedCategory, returnFocus}: {
@@ -125,7 +91,7 @@ export function BugCategoryManager({scope, categories, open, onOpenChange, focus
         catch (failure) {setError(bugError(failure))}
     }
     return <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="bug-categories-dialog sm:max-w-lg" onOpenAutoFocus={event => {
+        <DialogContent className="bug-issue-dialog ring-0 sm:max-w-lg" onOpenAutoFocus={event => {
             const input = focusedInput.current
             if (!input) return
             event.preventDefault()

@@ -4,7 +4,7 @@ export const permissionGroups: {title: string; permissions: WorkshopPermission[]
     {title: "Administration", permissions: ["Administrator", "Manage organization", "Manage dashboard", "Manage connection defaults", "Manage roles", "Manage members", "Change nicknames"]},
     {title: "Invitations & teams", permissions: ["Create invites", "Manage invites", "Manage teams"]},
     {title: "Projects", permissions: ["View all projects", "Manage projects", "Manage connections"]},
-    {title: "Tracking", permissions: ["Manage tasks", "Manage calendar", "Manage roadmap", "Report issues", "Manage bug reports", "Manage issue portal"]},
+    {title: "Tracking", permissions: ["Manage tasks", "Manage calendar", "Manage roadmap", "Report issues", "Manage bug reports"]},
     {title: "Design", permissions: ["Edit ERD", "Edit UML diagrams"]},
     {title: "Resources", permissions: ["Manage notes", "Manage wiki"]},
 ]
@@ -36,7 +36,6 @@ export const permissionDescriptions: Record<WorkshopPermission, string> = {
     "Manage wiki": "Create, edit, restore, and delete wiki pages in accessible projects.",
     "Report issues": "File issue reports from inside accessible projects.",
     "Manage bug reports": "File and triage issue reports and manage issue categories.",
-    "Manage issue portal": "View, enable, disable, or replace the public issue reporting link.",
     "Manage roadmap": "Update phases, ownership, deliverables, and cycle or release progress without managing project details.",
     "Edit ideation": "Existing access to ERD, UML diagrams, Notes, and archived Playground content.",
 }
