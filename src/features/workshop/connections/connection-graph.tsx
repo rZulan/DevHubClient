@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useId, useMemo, useRef, useState, type PointerEvent, type ReactNode} from "react"
-import {Maximize, Minus, Plus} from "lucide-react"
+import {Maximize, Minus, Plus, RotateCcw} from "lucide-react"
 import {Button} from "@/components/ui/button"
 import {canvasGridBackground} from "../canvas-view"
 import type {Edge, Graph, Point} from "./connection-graph-layout"
@@ -224,6 +224,12 @@ export function ConnectionGraph({graph, title, hideTitle, toolbar, legend, messa
         commit({zoom: defaultZoom, offset: origin, fit: positions.size ? graphFrame(vertices, center) : null})
     }
 
+    function resetNodePositions() {
+        if (drag.current?.moved || !positions.size) return
+        stopMotion()
+        commit(camera.current, new Map())
+    }
+
     return <section className="connection-graph" aria-labelledby={titleId} style={grid}>
         <header className="connection-graph-header">
             <h3 id={titleId} className={hideTitle ? "sr-only" : undefined}>{title}</h3>
@@ -268,10 +274,12 @@ export function ConnectionGraph({graph, title, hideTitle, toolbar, legend, messa
         {message && <div className="connection-graph-message">{message}</div>}
         <footer className="connection-graph-footer">
             {legend && <div className="connection-graph-legend">{legend}</div>}
-            <div className="connection-graph-tools" aria-label="Graph zoom">
+            <div className="connection-graph-tools" role="group" aria-label="Graph controls">
                 <Button type="button" size="icon-sm" variant="ghost" aria-label="Zoom out" data-tooltip="Zoom out" onClick={() => zoom(1 / 1.25)}><Minus/></Button>
                 <Button type="button" size="icon-sm" variant="ghost" aria-label="Zoom in" data-tooltip="Zoom in" onClick={() => zoom(1.25)}><Plus/></Button>
                 <Button type="button" size="icon-sm" variant="ghost" aria-label="Fit graph" data-tooltip="Fit graph" onClick={fit}><Maximize/></Button>
+                <Button type="button" size="icon-sm" variant="ghost" aria-label="Reset node positions" data-tooltip="Reset node positions"
+                    disabled={!positions.size || dragging} onClick={resetNodePositions}><RotateCcw/></Button>
             </div>
         </footer>
     </section>

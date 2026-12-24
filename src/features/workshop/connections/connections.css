@@ -276,7 +276,7 @@ button.connection-lightning-trigger > svg[aria-hidden] {
 .connection-field > span {display: flex; flex-wrap: wrap; gap: .4rem; font-weight: 550}
 .connection-field small, .connection-step h4 small {font-size: .72rem; color: var(--muted-foreground); font-weight: 400}
 .connection-argument {display: grid; align-content: start; gap: .35rem; min-width: 0}
-.connection-argument > select {font-size: .73rem; color: var(--muted-foreground)}
+.connection-argument > [data-workshop-select] {font-size: .73rem}
 .connection-node-section, .connection-rule-section {display: grid; gap: .65rem; min-width: 0}
 .connection-node-section {border-bottom: 1px solid var(--border); padding-bottom: .85rem}
 .connection-node-list {grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr))}
@@ -331,17 +331,15 @@ button.connection-tree-row:not([aria-disabled="true"]), .connection-tree-add:not
 .connection-search {position: relative; min-width: 0; display: block}
 .connection-search > svg {position: absolute; z-index: 1; left: .6rem; top: 50%; width: .84rem; height: .84rem; transform: translateY(-50%); color: var(--muted-foreground); pointer-events: none}
 .connection-search > input {padding-left: 1.8rem}
-.connection-index select, .connection-node-picker select, .connection-editor :is(select, [data-workshop-select]), .connection-runs-list select {
-    width: 100%; min-width: 0; min-height: 2rem; padding: .28rem .42rem; border: 1px solid var(--input); border-radius: .5rem;
-    color: var(--foreground); background: var(--background); font: inherit; font-size: .8rem;
+.connection-index [data-workshop-select], .connection-node-picker [data-workshop-select], .connection-editor [data-workshop-select], .connection-runs-list [data-workshop-select] {
+    width: 100%; min-width: 0; min-height: 2rem; font-size: .8rem;
 }
-.connection-index select:focus-visible, .connection-node-picker select:focus-visible, .connection-editor select:focus-visible, .connection-runs-list select:focus-visible {outline: 2px solid var(--ring); outline-offset: 1px}
 .connection-node-select.workshop-select-trigger > span:first-child {white-space: normal}
 .connection-node-menu.workshop-select-menu {
     width: max-content; min-width: min(max(180px, var(--radix-select-trigger-width)), calc(100vw - 24px));
     max-width: min(30rem, calc(100vw - 24px));
 }
-.connection-node-menu .workshop-select-option > span:first-child {min-width: 0; max-width: 100%}
+.connection-node-menu .workshop-select-option > span:last-child {min-width: 0; max-width: 100%}
 
 .connection-rules-layout, .connection-rule-editor {display: grid; min-width: 0; gap: .62rem}
 .connection-rule-preview {padding: .64rem; border-radius: .5rem; background: var(--muted); color: var(--foreground); font-size: .8rem; overflow-wrap: anywhere}
@@ -371,7 +369,7 @@ button.connection-tree-row:not([aria-disabled="true"]), .connection-tree-add:not
 .connection-remove-rule {justify-self: start}
 .connection-save {justify-self: end}
 .connection-row, .connection-editor-footer {display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; min-width: 0}
-.connection-runs-list .connection-row select {flex: 1 1 8rem; width: auto}
+.connection-runs-list .connection-row [data-workshop-select] {flex: 1 1 8rem; width: auto}
 .connection-inline-error, .connection-notice {border: 1px solid var(--border); border-radius: .5rem; padding: .58rem; margin: 0; font-size: .82rem; overflow-wrap: anywhere}
 .connection-inline-error {color: var(--destructive); border-color: color-mix(in oklab, var(--destructive) 27%, var(--border))}
 .connection-inline-error > button {text-decoration: underline; cursor: pointer}
@@ -407,6 +405,22 @@ button.connection-tree-row:not([aria-disabled="true"]), .connection-tree-add:not
         inset-block: 0;
         inset-inline-start: 0;
     }
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) and (max-width: 1100px) {
+    .connections-page-map {
+        --connection-map-inset: .65rem;
+        --connection-map-panel-minimum: clamp(14rem, 37vw, 19rem);
+    }
+    .connections-page-map > .connection-graph .connection-graph-header {align-self: start; padding-block-end: .55rem}
+    .connections-page-map > .connection-map-panel[data-expanded="true"] {position: relative; inset: auto}
+    .connections-page-map .connections-page-navigation {gap: .2rem; padding: .25rem .55rem}
+    .connections-page-map .connection-map-panel-toggle[data-slot="button"] {inset-block-start: .25rem; inset-inline-end: .4rem}
+    .connections-page-map .connections-tabs a {display: grid; place-items: center; min-block-size: 38px; padding: .2rem; font-size: .7rem; white-space: nowrap}
+    .connections-page-map .connection-index-controls {gap: .3rem; padding: 0 .55rem .4rem}
+    .connections-page-map .connection-index-filter > [data-slot="button"] {padding-inline: .45rem}
+    .workshop-shell:not([data-page-fullscreen]):has(> .workshop-messages-button)
+        .connections-page-map > .connection-graph .connection-graph-footer {padding-inline-end: 4.75rem}
 }
 
 @media (max-width: 580px) {

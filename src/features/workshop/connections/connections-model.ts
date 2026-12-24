@@ -4,7 +4,7 @@ import type {SavedToolDocument} from "../tool-documents-api"
 import type {ConnectionAnchor, ConnectionBindings, ConnectionCapability, ConnectionChoice, ConnectionDefinition, ConnectionDraft, ConnectionField, ConnectionNode, ConnectionNodeRef, ConnectionRule, ConnectionScope} from "./connections-api"
 
 export const toolLabels: Record<string, string> = {
-    todo: "TODOs", erd: "ERD", calendar: "Calendar", "bug-reports": projectToolLabels["bug-reports"],
+    todo: "To-Do", erd: "ERD", calendar: "Calendar", "bug-reports": projectToolLabels["bug-reports"],
     sdlc: "SDLC Roadmap", uml: "UML", wiki: "Project Wiki", notes: "Notes",
 }
 
@@ -29,14 +29,14 @@ export type ConnectionSummary = Pick<ConnectionDefinition, "id" | "title" | "nod
 
 export const todoCalendarConnection: ConnectionSummary = {
     id: "todo-calendar",
-    title: "TODOs → Calendar",
+    title: "To-Do → Calendar",
     nodes: [anchorNode({kind: "todo", label: toolLabels.todo}), anchorNode({kind: "calendar", label: toolLabels.calendar})],
     rules: [],
 }
 
 export const sdlcTodoConnection: ConnectionSummary = {
     id: "sdlc-todo",
-    title: "SDLC Roadmap → TODOs",
+    title: "SDLC Roadmap → To-Do",
     nodes: [anchorNode({kind: "sdlc", label: toolLabels.sdlc}), anchorNode({kind: "todo", label: toolLabels.todo})],
     rules: [],
 }

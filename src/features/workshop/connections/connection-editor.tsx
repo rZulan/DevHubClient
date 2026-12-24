@@ -42,11 +42,11 @@ function NodeSelect({label, placeholder, nodes, value, onChange, disabled, outpu
 function CapabilitySelect({label, choices, value, onChange, disabled}: {
     label: string; choices: ConnectionChoice[]; value: string; onChange: (value: string) => void; disabled: boolean
 }) {
-    return <select aria-label={label} value={value} onChange={event => onChange(event.target.value)} disabled={disabled || (!choices.length && !value)}>
+    return <WorkshopSelect aria-label={label} value={value} onValueChange={onChange} disabled={disabled || (!choices.length && !value)}>
         <option value="">{choices.length ? `Choose ${label.toLowerCase()}` : `No ${label.toLowerCase()} available`}</option>
         {value && !choices.some(choice => choice.kind === value) && <option value={value}>Unavailable {label.toLowerCase()}</option>}
         {choices.map(choice => <option key={choice.kind} value={choice.kind}>{choice.label}</option>)}
-    </select>
+    </WorkshopSelect>
 }
 
 function ArgumentsFields({scope, choice, node, value, onChange, disabled, binding}: {
@@ -76,11 +76,11 @@ function ArgumentsFields({scope, choice, node, value, onChange, disabled, bindin
         let control
         if (options || field.type === "boolean") {
             const values = options ?? [{value: "true", label: "Yes"}, {value: "false", label: "No"}]
-            control = <select value={fieldValue} onChange={event => change(field.key, event.target.value)} disabled={disabled}>
+            control = <WorkshopSelect value={fieldValue} onValueChange={value => change(field.key, value)} disabled={disabled}>
                 <option value="">{field.required ? "Select a value" : "Any or default"}</option>
                 {fieldValue && !values.some(option => option.value === fieldValue) && <option value={fieldValue}>{fieldValue} (unavailable)</option>}
                 {values.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
+            </WorkshopSelect>
         } else if (field.type === "long-text" || field.type === "multiline") {
             control = <Textarea rows={3} value={fieldValue} onChange={event => change(field.key, event.target.value)} disabled={disabled}/>
         } else {
@@ -90,17 +90,17 @@ function ArgumentsFields({scope, choice, node, value, onChange, disabled, bindin
         return <div key={field.key} className="connection-argument">
             <label className="connection-field"><span>{field.label}{!field.required && <small>Optional</small>}</span>{boundField
                 ? <small>Uses {candidates.find(field => field.key === boundField)?.label ?? boundField} from the event</small> : control}</label>
-            {binding && (candidates.length > 0 || boundField) && <select aria-label={`${field.label} value source`} value={boundField} disabled={disabled} onChange={event => {
+            {binding && (candidates.length > 0 || boundField) && <WorkshopSelect aria-label={`${field.label} value source`} value={boundField} disabled={disabled} onValueChange={fieldKey => {
                 const next = {...binding.values}
                 const args = {...value}
-                if (event.target.value) {next[field.key] = {eventField: event.target.value}; delete args[field.key]}
+                if (fieldKey) {next[field.key] = {eventField: fieldKey}; delete args[field.key]}
                 else delete next[field.key]
                 binding.change(args, next)
             }}>
                 <option value="">Enter a value</option>
                 {boundField && !candidates.some(candidate => candidate.key === boundField) && <option value={boundField}>Unavailable event field</option>}
                 {candidates.map(candidate => <option key={candidate.key} value={candidate.key}>Use event’s {candidate.label}</option>)}
-            </select>}
+            </WorkshopSelect>}
         </div>
     })}</div>
 }
@@ -190,9 +190,9 @@ function RuleEditor({scope, rule, nodes, catalog, writable, busy, change}: {
                     conditions: [...rule.conditions, {node: conditionNodes[0].reference, kind: "", arguments: {}}]})}><Plus/>Condition</Button>}
             </div>
             {rule.conditions.length > 1 && <label className="connection-field"><span>Match</span>
-                <select disabled={!writable} value={rule.matchAny ? "any" : "all"} onChange={event => change({...rule, matchAny: event.target.value === "any"})}>
+                <WorkshopSelect disabled={!writable} value={rule.matchAny ? "any" : "all"} onValueChange={value => change({...rule, matchAny: value === "any"})}>
                     <option value="all">All conditions</option><option value="any">Any condition</option>
-                </select></label>}
+                </WorkshopSelect></label>}
             {rule.conditions.map((condition, index) => {
                 const choices = findCapability(catalog, condition.node)?.conditionChoices ?? []
                 const update = (next: typeof condition) => change({...rule, conditions: rule.conditions.map((item, i) => index === i ? next : item)})
@@ -260,12 +260,12 @@ function RuleEditor({scope, rule, nodes, catalog, writable, busy, change}: {
             <label><input type="checkbox" checked={rule.includeAutomation} disabled={!writable} onChange={event => change({...rule, includeAutomation: event.target.checked})}/>Include events from automations</label>
         </div>
         <label className="connection-field"><span>Run frequency</span>
-            <select value={rule.runOnce ? "once" : "recurring"} disabled={!writable}
+            <WorkshopSelect value={rule.runOnce ? "once" : "recurring"} disabled={!writable}
                 aria-describedby={rule.runOnce ? `connection-frequency-${rule.id}` : undefined}
-                onChange={event => change({...rule, runOnce: event.target.value === "once"})}>
+                onValueChange={value => change({...rule, runOnce: value === "once"})}>
                 <option value="recurring">Every matching event</option>
                 <option value="once">Once after enabling</option>
-            </select>
+            </WorkshopSelect>
         </label>
         {rule.runOnce && <p id={`connection-frequency-${rule.id}`} className="connection-muted">To run it again, save it paused, then enable and save it.</p>}
     </div>

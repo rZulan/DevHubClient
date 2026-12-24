@@ -71,13 +71,6 @@ body:has(.connection-dialog[data-state="open"]) .workshop-shell {
     min-height: 2rem;
     border-radius: .5rem;
 }
-.connection-dialog-picker .workshop-select-trigger:focus-visible {outline-color: var(--muted-foreground)}
-.connection-dialog-picker-menu .workshop-select-option[data-highlighted] {
-    background: transparent;
-    color: inherit;
-    outline: 1px solid var(--muted-foreground);
-    outline-offset: -1px;
-}
 .connection-dialog .connection-editor {gap: .85rem; padding: 0; border: 0; background: transparent}
 .connection-dialog .connection-node-list {grid-template-columns: minmax(0, 1fr)}
 .connection-dialog .connection-node-section {padding-bottom: .8rem}
@@ -248,4 +241,13 @@ body:has(.connection-dialog[data-state="open"]) .workshop-shell {
     }
     .connection-graph-header, .connection-graph-footer {padding-block: .55rem; padding-inline-start: .55rem}
     .connection-graph-footer, .connection-dialog-workspace .connection-graph-header {padding-inline-end: .55rem}
+}
+
+@media (orientation: landscape) and (max-height: 600px) and (min-width: 500px) and (max-width: 1100px) {
+    .connection-dialog:has(> :is(.connection-graph, .connection-dialog-workspace)) {
+        height: min(calc(100dvh - 1rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 44rem);
+    }
+    .connection-dialog-workspace {
+        grid-template: "sidebar canvas" minmax(0, 1fr) / clamp(13rem, 40%, 19rem) minmax(0, 1fr);
+    }
 }

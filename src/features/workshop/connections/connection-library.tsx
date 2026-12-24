@@ -307,7 +307,7 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
     const updateDraft = (next: ConnectionDraft) => {setEditing(next); setNotice(""); setProblem(""); setValidation(null)}
     const builtInDetails = selectedSdlcTodo ? <div className="connection-editor-footer">
         <Button asChild variant="outline"><Link to={connectionNodeLink(scope, {kind: "sdlc"})} onClick={onClose}>Open roadmap<ArrowUpRight/></Link></Button>
-        <Button asChild><Link to={connectionNodeLink(scope, {kind: "todo"})} onClick={onClose}>Open TODOs<ArrowUpRight/></Link></Button>
+        <Button asChild><Link to={connectionNodeLink(scope, {kind: "todo"})} onClick={onClose}>Open To-Do<ArrowUpRight/></Link></Button>
     </div> : selectedTodoCalendar ? <TodoCalendarConnectionSettings scope={scope} enabled={todoCalendarEnabled} writable={writable}/> : null
 
     if (anchor) {
@@ -373,7 +373,7 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
                 <div className="connection-dialog-sidebar-body">
                     <div className="connection-dialog-picker">
                         <label className="connection-field"><span>Connection</span>
-                            <WorkshopSelect aria-label="Connection" menuClassName="connection-dialog-picker-menu"
+                            <WorkshopSelect aria-label="Connection"
                                 disabled={saveResult.isLoading} value={activeId} onValueChange={id => selectInSidebar(id, focusedNode)}>
                                 {!activeId && <option value="" disabled>New connection</option>}
                                 {sidebarConnections.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
@@ -421,10 +421,10 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
                     <label className="connection-search"><Search aria-hidden="true"/><Input aria-label="Filter connections"
                         placeholder="Search connections or nodes" value={search} onChange={event => setSearch(event.target.value)}/></label>
                     <div className="connection-index-filter">
-                        <select aria-label="Filter connection status" value={stateFilter} onChange={event => setStateFilter(event.target.value)}>
+                        <WorkshopSelect aria-label="Filter connection status" value={stateFilter} onValueChange={setStateFilter}>
                             <option value="">All statuses</option>{Object.entries(connectionStateLabels).map(([state, label]) =>
                                 <option key={state} value={state}>{label}</option>)}
-                        </select>
+                        </WorkshopSelect>
                         {writable && <Button type="button" size="sm" onClick={event => {
                             editorTrigger.current = event.currentTarget
                             create()

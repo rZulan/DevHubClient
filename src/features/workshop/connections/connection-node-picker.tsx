@@ -89,10 +89,10 @@ function PickerContents({scope, nodes, catalog, onAdd}: PickerProps) {
         <div className="connection-picker-filter">
             <label className="connection-search"><Search aria-hidden="true"/><Input aria-label="Search project nodes" placeholder="Search project nodes" value={search}
                 maxLength={150} onChange={event => setSearch(event.target.value)}/></label>
-            <select aria-label="Filter by node type" value={kind} onChange={event => setKind(event.target.value)}>
+            <WorkshopSelect aria-label="Filter by node type" value={kind} onValueChange={setKind}>
                 <option value="">All node types</option>
                 {catalog.map(item => <option key={item.nodeKind} value={item.nodeKind}>{item.label}</option>)}
-            </select>
+            </WorkshopSelect>
         </div>
         <NodeResults key={JSON.stringify([scope.organizationId, scope.projectId, q, kind])} scope={scope} q={q} kind={kind} added={added} onAdd={onAdd}/>
         <DialogFooter className="connection-picker-footer">
@@ -111,3 +111,4 @@ export function ConnectionNodePicker(props: PickerProps) {
         </DialogContent>
     </Dialog>
 }
+import {WorkshopSelect} from "../workshop-select"

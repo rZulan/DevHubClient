@@ -37,11 +37,11 @@ export function ConnectionRuns({scope, connectionId, focusId, onFilter}: {
     return <section className="connection-runs-list">
         <div className="connection-section-title"><h3><History aria-hidden="true"/> Runs</h3>
             <div className="connection-row">
-                <select aria-label="Filter runs by connection" value={connectionId ?? ""} onChange={event => onFilter(event.target.value || null)}>
+                <WorkshopSelect aria-label="Filter runs by connection" value={connectionId ?? ""} onValueChange={value => onFilter(value || null)}>
                     <option value="">All connections</option>
                     {connectionId && !available.some(connection => connection.id === connectionId) && <option value={connectionId}>Selected connection</option>}
                     {available.map(connection => <option key={connection.id} value={connection.id}>{connection.title}</option>)}
-                </select>
+                </WorkshopSelect>
                 <Button type="button" variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw/>Refresh</Button>
             </div>
         </div>
@@ -57,3 +57,4 @@ export function ConnectionRuns({scope, connectionId, focusId, onFilter}: {
         </div>}
     </section>
 }
+import {WorkshopSelect} from "../workshop-select"
