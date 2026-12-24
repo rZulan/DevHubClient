@@ -78,6 +78,45 @@
         grid-template-columns: repeat(var(--todo-column-count), min(95%, var(--todo-column-min-width)));
     }
 }
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1100px) {
+    .workshop-shell .workshop-page.workshop-board-page:has(> .workshop-todo-board) {
+        padding-block: 8px;
+        overflow-y: auto;
+    }
+    .workshop-board-page[data-board-open] > .workshop-todo-heading {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 6px 12px;
+        margin-block-end: 6px;
+    }
+    .workshop-board-page[data-board-open] .workshop-todo-title-row h2 { font-size: 23px; line-height: 1.2; }
+    .workshop-board-page[data-board-open] .workshop-todo-heading-meta { margin-block-start: 3px; }
+    .workshop-board-page[data-board-open] .workshop-todo-actions { width: auto; justify-content: end; }
+    .workshop-board-page[data-board-open] .workshop-todo-actions > button { min-height: 40px; }
+    .workshop-board-page[data-board-open] > .todo-board-progress-track + .workshop-todo-board { margin-block-start: 8px; }
+    .workshop-board.workshop-todo-board { min-height: 9rem; }
+    .workshop-todo-board > .workshop-board-column { position: relative; }
+    .workshop-todo-board > .workshop-board-column > header { min-height: 48px; padding-block: .45rem; }
+    .workshop-todo-board > .workshop-board-column:has(> .workshop-add-task) > header { padding-inline-end: 3.25rem; }
+    .workshop-todo-board .workshop-board-column > .workshop-add-task {
+        position: absolute;
+        inset-block-start: 4px;
+        inset-inline-end: 4px;
+        width: 40px;
+        min-height: 40px;
+        margin: 0;
+    }
+    .workshop-todo-board .workshop-add-task > span { display: none; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 640px) {
+    .workshop-board-page[data-board-open] .workshop-todo-actions .workshop-todo-action-label { display: none; }
+    .workshop-board-page[data-board-open] .workshop-todo-actions > button:has(.workshop-todo-action-label) { width: 40px; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 460px) {
+    .workshop-board-page[data-board-open] > .workshop-todo-heading { grid-template-columns: minmax(0, 1fr); }
+    .workshop-board-page[data-board-open] .workshop-todo-actions { justify-self: end; }
+}
 .workshop-todo-board > .workshop-board-column { min-height: 0; overflow: hidden; }
 .workshop-todo-board > .workshop-board-column > header { flex-shrink: 0; }
 .workshop-todo-board .workshop-task-list {

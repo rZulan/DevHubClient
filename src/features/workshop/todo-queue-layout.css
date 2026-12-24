@@ -1,0 +1,111 @@
+.workshop-todo-layout-switch {
+    display: inline-flex;
+    gap: .2rem;
+    padding: .2rem;
+    background: var(--muted);
+    border-radius: .65rem;
+}
+.workshop-todo-layout-switch button {
+    border-radius: .45rem;
+    padding: .35rem .7rem;
+    color: var(--muted-foreground);
+    font-size: .8rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.workshop-todo-layout-switch button:hover { color: var(--foreground); }
+.workshop-todo-layout-switch button[aria-pressed=true] {
+    background: var(--background);
+    color: var(--foreground);
+}
+.todo-queue-layout {
+    --todo-queue-section-gap: 1rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--todo-queue-section-gap);
+}
+.todo-queue-section { min-inline-size: 0; }
+.todo-queue-section + .todo-queue-section { position: relative; }
+.todo-queue-section + .todo-queue-section::before {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: calc(var(--todo-queue-section-gap) / -2);
+    border-block-start: 1px solid var(--border);
+    content: "";
+    pointer-events: none;
+}
+.todo-queue-section-heading { display: flex; align-items: center; gap: .55rem; padding-inline: .3rem; }
+.todo-queue-section-heading h3 { margin: 0; font-size: .95rem; font-weight: 650; }
+.todo-queue-section-heading > span, .todo-queue-number {
+    display: inline-grid;
+    place-items: center;
+    font-variant-numeric: tabular-nums;
+    background: var(--muted);
+    border-radius: .4rem;
+    min-width: 1.45rem;
+    padding: .15rem .35rem;
+    font-size: .75rem;
+}
+.todo-queue-section-heading > span { color: var(--muted-foreground); }
+.todo-queue-number { flex: none; font-weight: 700; color: var(--primary); }
+.todo-queue-scroll {
+    --todo-queue-card-height: 13.5rem;
+    --todo-queue-padding: .25rem;
+    block-size: calc(var(--todo-queue-card-height) + 2 * var(--todo-queue-padding) + 10px);
+    margin-block-start: .4rem;
+    padding: var(--todo-queue-padding);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+}
+.todo-queue-scroll:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.todo-queue-empty { margin: 0; padding: .8rem .45rem; color: var(--muted-foreground); font-size: .85rem; }
+.todo-queue-items {
+    position: relative;
+    display: flex;
+    gap: 18px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.todo-queue-items > .todo-queue-item {
+    flex: 0 0 min(85%, clamp(17.25rem, 32%, 23.5rem));
+    block-size: var(--todo-queue-card-height);
+    translate: var(--todo-queue-shift, 0px) 0;
+}
+.todo-queue-item .workshop-todo-card { gap: .75rem; }
+.todo-queue-item .workshop-todo-card-heading strong,
+.todo-queue-item .workshop-todo-card p {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+.todo-queue-item .workshop-todo-card-heading { flex-shrink: 0; }
+.todo-queue-item .workshop-todo-card progress { flex-shrink: 0; }
+.todo-queue-item:has(.todo-queue-controls) .workshop-todo-progress { padding-inline-end: 2rem; }
+.todo-queue-item[data-queue-draggable] .workshop-todo-card { cursor: grab; user-select: none; -webkit-touch-callout: none; }
+.todo-queue-item[data-queue-dragging] { opacity: 0; }
+.todo-queue-layout[data-queue-reordering] .workshop-todo-card { cursor: grabbing; }
+@media (prefers-reduced-motion: no-preference) {
+    .todo-queue-layout[data-queue-reordering] .todo-queue-item { transition: translate .16s ease-out; }
+}
+.todo-queue-controls {
+    position: absolute;
+    inset-block-end: .75rem;
+    inset-inline-end: 1rem;
+}
+.todo-queue-section:has(> .todo-queue-scroll[data-queue-drop]) .todo-queue-section-heading h3 {
+    color: var(--primary);
+}
+.todo-queue-item.todo-queue-preview {
+    position: fixed;
+    inset: 0 auto auto 0;
+    z-index: 100;
+    pointer-events: none;
+}
+.todo-queue-preview .workshop-todo-card { box-shadow: 0 8px 28px #0004; }
+@media (max-width: 640px) {
+    .todo-queue-item .workshop-todo-card { padding-inline: 1rem; }
+    .todo-queue-item > .workshop-todo-card-connections { inset-inline-end: 40px; }
+}

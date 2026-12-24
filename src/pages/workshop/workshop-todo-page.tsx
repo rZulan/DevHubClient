@@ -5,7 +5,6 @@ import {WorkshopNoProject, WorkshopEmptyState} from "@/features/workshop/worksho
 import {memo, type ComponentProps, type CSSProperties, type FormEvent, type RefObject, useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from "react"
 import {
     ArrowLeft,
-    ArrowRight,
     CalendarDays,
     CheckCircle2,
     Circle,
@@ -27,6 +26,8 @@ import {Label} from "@/components/ui/label"
 import {Textarea} from "@/components/ui/textarea"
 import {WorkshopAssignees} from "@/features/workshop/workshop-assignees"
 import {TodoBoardSettings} from "@/features/workshop/todo-board-settings"
+import {TodoQueueLayout} from "@/features/workshop/todo-queue-layout"
+import {TodoListCard, TodoTargetDate} from "@/features/workshop/todo-list-card"
 import {useTodoBoardDrag} from "@/features/workshop/use-todo-board-drag"
 import {useTodoBoardMoves} from "@/features/workshop/use-todo-board-moves"
 import {getTodoBoardProgress, TodoBoardProgress, TodoBoardProgressSummary} from "@/features/workshop/todo-board-progress"
@@ -34,7 +35,7 @@ import {TodoTaskCard} from "@/features/workshop/todo-task-card"
 import {TodoTaskEditDialog, TodoTaskDeleteDialog} from "@/features/workshop/todo-task-dialogs"
 import {TodoDatesDialog} from "@/features/workshop/todo-dates-dialog"
 import {TodoDateFields} from "@/features/workshop/todo-dates"
-import {readTodoDates, todoDateError, todoDateLabel} from "@/features/workshop/todo-schedule"
+import {readTodoDates, todoDateError} from "@/features/workshop/todo-schedule"
 import {hasWorkshopPermission} from "@/features/workshop/workshop-access"
 import {
     defaultTodoColumns,
@@ -43,6 +44,7 @@ import {
     type TodoTask,
     type TodoTaskDetails,
     type TodoDates,
+    type TodoQueueDrop,
     useUpdateTodoDatesMutation,
     useUpdateTodoTaskMutation,
     useDeleteTodoTaskMutation,
@@ -50,6 +52,9 @@ import {
     useCreateTodoMutation,
     useCreateTodoTaskMutation,
     useGetTodoQuery,
+    useGetTodoQueueQuery,
+    useListTodosQuery,
+    useMoveTodoInQueueMutation,
     useTodoPagesInfiniteQuery
 } from "@/features/workshop/todo-api"
 import type {WorkshopOutletContext} from "@/layouts/workshop-layout"
@@ -99,39 +104,7 @@ const TodoBoardTaskCard = memo(function TodoBoardTaskCard({task, actions, canMov
     return sameAssignees && shallowEqual(previousFields, nextFields)
 })
 
-const formatDate = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric"
-})
-
-function TodoTargetDate({todo, prefix = ""}: { todo: Todo; prefix?: string }) {
-    const [today, setToday] = useState(() => new Date().setHours(0, 0, 0, 0))
-    useEffect(() => {
-        const now = new Date()
-        const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
-        const refresh = () => setToday(new Date().setHours(0, 0, 0, 0))
-        const timer = window.setTimeout(refresh, nextDay.getTime() - now.getTime())
-        window.addEventListener("focus", refresh)
-        return () => {
-            window.clearTimeout(timer);
-            window.removeEventListener("focus", refresh)
-        }
-    }, [today])
-    const past = todo.targetDate && new Date(`${todo.targetDate}T00:00:00`).getTime() < today
-    const status = past && todo.tasks.length > 0
-        ? todo.tasks.every(task => task.status === (todo.columns ?? defaultTodoColumns).at(-1)?.id) ? "completed" : "overdue"
-        : undefined
-    const description = status === "overdue" ? "Overdue — unfinished tasks" : status === "completed" ? "All tasks completed" : undefined
-
-    return <span className="workshop-todo-date" data-status={status} data-tooltip={description}>
-    <CalendarDays aria-hidden="true"/>
-        {todo.targetDate ? todo.startDate ? todoDateLabel(todo) : `${prefix}${formatDate(todo.targetDate)}` : "No target date"}
-        {description && <span className="sr-only"> — {description}</span>}
-  </span>
-}
-
-function TodoLoading({label = "Loading TODOs…"}: { label?: string }) {
+function TodoLoading({label = "Loading To-Dos…"}: { label?: string }) {
     return <div className="workshop-todo-loading" role="status">
         <span className="sr-only">{label}</span>
         <span className="workshop-todo-loading-dot" aria-hidden="true"/>
@@ -169,10 +142,15 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
         return () => observer.disconnect()
     }, [])
     const selectedId = params.get("todoProject") === project.id ? params.get("todo") : null
+    const queueLayout = !selectedId && params.get("todoView") === "queue"
     const list = useTodoPagesInfiniteQuery({
         ...scope,
         pageSize: Math.min(100, (columnCount ?? 1) * 4)
-    }, {skip: !!selectedId || columnCount === null})
+    }, {skip: !!selectedId || queueLayout || columnCount === null})
+    const queue = useGetTodoQueueQuery(scope, {skip: !queueLayout})
+    const queueTodos = useListTodosQuery(scope, {skip: !queueLayout})
+    const [moveTodo, {isLoading: movingTodo}] = useMoveTodoInQueueMutation()
+    const queueSaving = useRef(false)
     const detail = useGetTodoQuery({...scope, todoId: selectedId ?? ""}, {skip: !selectedId})
     const todos = [...new Map(list.currentData?.pages.flatMap(page => page.items).map(todo => [todo.id, todo])).values()]
     const [error, setError] = useState("")
@@ -208,7 +186,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
 
     useEffect(() => {
         const target = loadMoreRef.current
-        if (!target || selectedId || !hasNextPage || isFetching || isError || !("IntersectionObserver" in window)) return
+        if (!target || selectedId || queueLayout || !hasNextPage || isFetching || isError || !("IntersectionObserver" in window)) return
         const observer = new IntersectionObserver(entries => {
             if (entries.some(entry => entry.isIntersecting)) {
                 observer.disconnect()
@@ -217,7 +195,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
         }, {rootMargin: "0px 0px 240px 0px"})
         observer.observe(target)
         return () => observer.disconnect()
-    }, [selectedId, hasNextPage, isFetching, isError, fetchNextPage, todos.length])
+    }, [selectedId, queueLayout, hasNextPage, isFetching, isError, fetchNextPage, todos.length])
     const [createTodo, {isLoading: creatingTodo}] = useCreateTodoMutation()
     const [createTask, {isLoading: creatingTask}] = useCreateTodoTaskMutation()
     const [assignTask, {isLoading: assigningTask}] = useAssignTodoTaskMutation()
@@ -291,6 +269,31 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
         })
     }
 
+    function switchLayout(view: "cards" | "queue") {
+        setError("")
+        setParams(current => {
+            const next = new URLSearchParams(current)
+            if (view === "queue") next.set("todoView", view)
+            else next.delete("todoView")
+            return next
+        }, {preventScrollReset: true})
+    }
+
+    async function moveQueuedTodo(todoId: string, drop: TodoQueueDrop) {
+        if (!canManage || !queue.currentData || queueSaving.current) return
+        queueSaving.current = true
+        setError("")
+        try {
+            await moveTodo({...scope, ...drop, todoId, revision: queue.currentData.revision}).unwrap()
+        } catch (cause) {
+            const changed = cause && typeof cause === "object" && "status" in cause && cause.status === 409
+            if (changed) dispatch(todoApi.util.invalidateTags([{type: "Todos", id: `/organizations/${organization.id}/projects/${project.id}/todos`}]))
+            setError(changed ? "The queue or To-Do changed. Try moving it again." : "The To-Do could not be moved. Please try again.")
+        } finally {
+            queueSaving.current = false
+        }
+    }
+
     async function submitTodo(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
         if (!canManage || saving.current) return
@@ -299,7 +302,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
         const dates = readTodoDates(form), invalid = todoDateError(dates.startDate, dates.targetDate)
         if (invalid) {setError(invalid); return}
         if (!name) {
-            setError("Enter a TODO name.");
+            setError("Enter a To-Do name.");
             return
         }
         saving.current = true
@@ -314,7 +317,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
             setCreating(false)
             openTodo(todo.id)
         } catch {
-            setError("The TODO could not be saved. Please try again.")
+            setError("The To-Do could not be saved. Please try again.")
         } finally {
             saving.current = false
         }
@@ -373,7 +376,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
     }
 
     async function saveDates(dates: TodoDates) {
-        if (!dating || !canManage || boardWriteBusy || saving.current) throw new Error("TODO unavailable")
+        if (!dating || !canManage || boardWriteBusy || saving.current) throw new Error("To-Do unavailable")
         saving.current = true
         try {await updateDates({...scope, todoId: dating.id, boardRevision: dating.boardRevision, ...dates}).unwrap()}
         finally {saving.current = false}
@@ -404,14 +407,14 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
             <section className="workshop-page-heading workshop-todo-heading compact connection-node-anchor" ref={headingRef}>
                 <div className="workshop-todo-heading-main">
                     {selectedId &&
-                        <Button type="button" variant="ghost" size="icon" aria-label="Back to TODOs" data-tooltip="Back to TODOs"
+                        <Button type="button" variant="ghost" size="icon" aria-label="Back to To-Do" data-tooltip="Back to To-Do"
                                 onClick={() => openTodo(null)}><ArrowLeft aria-hidden="true"/></Button>}
                     <div className="workshop-todo-heading-details">
                         <div className="workshop-todo-title-row">
                             <h2 className="flex items-center gap-1.5">
-                                <span className="connection-node-title">{selected?.name ?? (selectedId ? "TODO board" : "TODOs")}</span>
+                                <span className="connection-node-title">{selected?.name ?? (selectedId ? "To-Do board" : "To-Do")}</span>
                                 {selected && <ConnectionLightning node={{kind: "todo-board", id: selected.id, label: selected.name}}/>}
-                                {!selectedId && <ConnectionLightning node={{kind: "todo", label: "TODOs"}}/>}
+                                {!selectedId && <ConnectionLightning node={{kind: "todo", label: "To-Do"}}/>}
                             </h2>
                             {selected?.targetDate && <TodoTargetDate todo={selected} prefix="Target: "/>}
                         </div>
@@ -421,26 +424,40 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                         </div>}
                     </div>
                 </div>
-                {canManage && !isError && (!selectedId || selected) &&
-                    <div className="workshop-todo-actions">{selected && <Button variant="outline" disabled={busy} onClick={() => setDating(selected)}><CalendarDays/>Edit dates</Button>}{selected && <Button variant="outline" disabled={busy}
-                                                                                onClick={() => setCustomizing(true)}><Settings2/> Customize
-                        board</Button>}<Button className="workshop-page-action" disabled={busy} onClick={() => {
+                {(!selectedId || canManage && !isError && selected) &&
+                    <div className="workshop-todo-actions">
+                        {!selectedId && <div className="workshop-todo-layout-switch" role="group" aria-label="To-Do layout">
+                            <button type="button" aria-pressed={!queueLayout} onClick={() => switchLayout("cards")}>Cards</button>
+                            <button type="button" aria-pressed={queueLayout} onClick={() => switchLayout("queue")}>Queue</button>
+                        </div>}
+                        {selected && <Button variant="outline" disabled={busy} aria-label="Edit dates" data-tooltip="Edit dates"
+                            onClick={() => setDating(selected)}><CalendarDays/><span className="workshop-todo-action-label">Edit dates</span></Button>}
+                        {selected && <Button variant="outline" disabled={busy} aria-label="Customize board" data-tooltip="Customize board"
+                            onClick={() => setCustomizing(true)}><Settings2/><span className="workshop-todo-action-label">Customize board</span></Button>}
+                        {canManage && (queueLayout || !isError) && <Button className="workshop-page-action" disabled={busy} onClick={() => {
                         setError("");
                         if (selected) {
                             setDraftAssignees([]);
                             setAddingTo(columns[0].id)
                         } else setCreating(true)
-                    }}><Plus/>{selected ? "Add task" : "Create TODO"}</Button></div>}
+                    }}><Plus/>{selected ? "Add task" : "Create To-Do"}</Button>}</div>}
             </section>
             {boardProgress && <TodoBoardProgress progress={boardProgress} busy={boardWriteBusy || isFetching}/>}
             {error && !creating && !addingTo && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}
-            {isError && (selectedId ? !selected : !todos.length) ?
-                <WorkshopEmptyState icon={CheckCircle2} title="Could not load TODOs" description="Please try again to retrieve your saved work." action={<Button onClick={() => void refetch()}>Retry</Button>}/>
-                : initialLoading ? <WorkshopSkeleton layout={selectedId ? "board" : "cards"} label={selectedId ? "Loading task board…" : "Loading TODOs…"}/>
+            {queueLayout ? (
+                queue.currentData && queueTodos.currentData ? <TodoQueueLayout todos={queueTodos.currentData} queue={queue.currentData}
+                    canManage={canManage} busy={movingTodo} onOpen={openTodo} onMove={moveQueuedTodo}/>
+                    : queue.isError || queueTodos.isError ? <WorkshopEmptyState icon={CheckCircle2} title="Could not load the queue"
+                        description="Please try again to retrieve your saved work."
+                        action={<Button onClick={() => {void queue.refetch(); void queueTodos.refetch()}}>Retry</Button>}/>
+                        : <WorkshopSkeleton layout="cards" label="Loading To-Do queue…"/>
+            ) : isError && (selectedId ? !selected : !todos.length) ?
+                <WorkshopEmptyState icon={CheckCircle2} title="Could not load To-Dos" description="Please try again to retrieve your saved work." action={<Button onClick={() => void refetch()}>Retry</Button>}/>
+                : initialLoading ? <WorkshopSkeleton layout={selectedId ? "board" : "cards"} label={selectedId ? "Loading task board…" : "Loading To-Dos…"}/>
                     : !selectedId && columnCount === null ? null
                     : selectedId && !selected ? <WorkshopEmptyState icon={CheckCircle2}
-                            title="TODO not found"
-                            description="This TODO is no longer available in this project."/>
+                            title="To-Do not found"
+                            description="This To-Do is no longer available in this project."/>
                         : selected ? (
                             <div className="workshop-board workshop-todo-board"
                                  {...boardDrag}
@@ -466,42 +483,32 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                                             {!tasks.length && <p className="workshop-todo-empty-column">No tasks yet</p>}
                                         </div>
                                         {canManage &&
-                                            <Button className="workshop-add-task" disabled={busy} variant="ghost"
+                                            <Button className="workshop-add-task" disabled={busy} variant="ghost" aria-label={`Add a task to ${name}`}
+                                                    data-tooltip="Add a task"
                                                     onClick={() => {
                                                         setError("");
                                                         setDraftAssignees([]);
                                                         setAddingTo(id)
-                                                    }}><Plus/> Add a task</Button>}
+                                                    }}><Plus/><span>Add a task</span></Button>}
                                     </section>
                                 })}
                             </div>
                         ) : todos.length ? (
                             <div className="workshop-todo-grid" aria-busy={isFetching}>
-                                {todos.map(todo => {
-                                    const completed = todo.tasks.filter(task => task.status === (todo.columns ?? defaultTodoColumns).at(-1)?.id).length
-                                    return <div className="workshop-todo-card-node connection-node-anchor" key={todo.id}>
-                                        <button className="workshop-todo-card" type="button" onClick={() => openTodo(todo.id)}>
-                                            <span className="workshop-todo-card-heading"><CheckCircle2/><strong>{todo.name}</strong><ArrowRight/></span>
-                                            {todo.description && <p>{todo.description}</p>}
-                                            <TodoTargetDate todo={todo}/>
-                                            <progress aria-label={`${todo.name} progress`} max={Math.max(todo.tasks.length, 1)} value={completed}/>
-                                            <span className="workshop-todo-progress">{completed} of {todo.tasks.length} tasks done</span>
-                                        </button>
-                                        <ConnectionLightning className="workshop-todo-card-connections"
-                                            node={{kind: "todo-board", id: todo.id, label: todo.name}}/>
-                                    </div>
-                                })}
+                                {todos.map(todo => <div className="workshop-todo-card-node connection-node-anchor" key={todo.id}>
+                                    <TodoListCard todo={todo} open={openTodo}/>
+                                </div>)}
                             </div>
-                        ) : <WorkshopEmptyState icon={CheckCircle2} title="No TODOs yet"
-                            description={canManage ? "Create a TODO, then add tasks to its board." : "TODOs created by your team will appear here."}/>}
+                        ) : <WorkshopEmptyState icon={CheckCircle2} title="No To-Dos yet"
+                            description={canManage ? "Create a To-Do, then add tasks to its board." : "To-Dos created by your team will appear here."}/>}
 
-            {!selectedId && todos.length > 0 && (isError || hasNextPage) &&
+            {!selectedId && !queueLayout && todos.length > 0 && (isError || hasNextPage) &&
                 <div className="workshop-todo-pagination" ref={loadMoreRef}>
-                    {isFetchingNextPage ? <TodoLoading label="Loading more TODOs…"/>
-                        : isError ? <WorkshopToast variant="error">Could not load TODOs. Your loaded items are still available.
+                    {isFetchingNextPage ? <TodoLoading label="Loading more To-Dos…"/>
+                        : isError ? <WorkshopToast variant="error">Could not load To-Dos. Your loaded items are still available.
                                 <Button variant="outline" onClick={() => void refetch()}>Retry</Button></WorkshopToast>
                             : hasNextPage ?
-                                <Button variant="ghost" disabled={isFetching} onClick={() => void fetchNextPage()}>Load more TODOs</Button>
+                                <Button variant="ghost" disabled={isFetching} onClick={() => void fetchNextPage()}>Load more To-Dos</Button>
                                 : null}
                 </div>}
 
@@ -521,14 +528,14 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                     <DialogHeader className="task-edit-header">
                         {creating && <span className="task-edit-icon" aria-hidden="true"><ClipboardList/></span>}
                         <div>
-                            <DialogTitle>{creating ? "Create a TODO" : "Add a task"}</DialogTitle>
-                            {creating && <DialogDescription>Give this TODO a name. You can add individual tasks on the next screen.</DialogDescription>}
+                            <DialogTitle>{creating ? "Create a To-Do" : "Add a task"}</DialogTitle>
+                            {creating && <DialogDescription>Give this To-Do a name. You can add individual tasks on the next screen.</DialogDescription>}
                         </div>
                     </DialogHeader>
                     <form className="task-edit-form" onSubmit={creating ? submitTodo : submitTask}>
                         <fieldset className="task-edit-fields" disabled={busy}>
                             <div className="task-edit-field">
-                                <Label htmlFor={`${creationFormId}-title`}>{creating ? "TODO name" : "Task title"}</Label>
+                                <Label htmlFor={`${creationFormId}-title`}>{creating ? "To-Do name" : "Task title"}</Label>
                                 <Input id={`${creationFormId}-title`} key={creating ? "todo" : "task"} autoFocus required maxLength={150}
                                        name={creating ? "name" : "title"}
                                        placeholder={creating ? "e.g. Launch the new website" : "What needs to happen?"}/>
@@ -554,7 +561,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                             <Button variant="outline" type="button" disabled={busy} onClick={closeCreationDialog}>Cancel</Button>
                             <Button type="submit" disabled={boardWriteBusy}>
                                 {busy && <LoaderCircle className="animate-spin"/>}
-                                {busy ? "Saving…" : creating ? "Create TODO & open board" : "Add task"}
+                                {busy ? "Saving…" : creating ? "Create To-Do & open board" : "Add task"}
                             </Button>
                         </footer>
                     </form>

@@ -42,6 +42,9 @@ export function placeTodoTask(board: Todo, task: TodoTask, status: string, posit
 }
 
 type Scope = { organizationId: string; projectId: string }
+export type TodoQueueSection = "queued" | "unqueued" | "finished"
+export type TodoQueueDrop = {section: TodoQueueSection; beforeId?: string}
+export type TodoQueue = {revision: number; order: {queuedIds: string[]; finishedIds: string[]}}
 export type TodoDates = {startDate: string | null; targetDate: string | null}
 export type TodoTaskDetails = {title: string; description: string; status: string; assigneeIds: string[]} & TodoDates
 const path = ({organizationId, projectId}: Scope) => `/organizations/${organizationId}/projects/${projectId}/todos`
@@ -58,6 +61,25 @@ async function readTodos(scope: Scope, read: (url: string) => TodoPageResult | P
 }
 export const todoApi = api.enhanceEndpoints({addTagTypes: ["Todos"]}).injectEndpoints({
     endpoints: (builder) => ({
+        getTodoQueue: builder.query<TodoQueue, Scope>({
+            query: scope => `${path(scope)}/queue`,
+            merge(queue, incoming) {
+                if (incoming.revision >= queue.revision) return incoming
+            },
+            providesTags: (_data, _error, scope) => [{type: "Todos", id: path(scope)}],
+        }),
+        moveTodoInQueue: builder.mutation<TodoQueue, Scope & TodoQueueDrop & {todoId: string; revision: number}>({
+            query: ({todoId, section, beforeId, revision, ...scope}) => ({
+                url: `${path(scope)}/queue/${todoId}`, method: "PATCH", body: {section, beforeId, revision},
+            }),
+            async onQueryStarted({organizationId, projectId}, {dispatch, queryFulfilled}) {
+                const {data: next} = await queryFulfilled.catch(() => ({data: undefined}))
+                if (!next) return
+                dispatch(todoApi.util.updateQueryData("getTodoQueue", {organizationId, projectId}, queue => {
+                    if (next.revision >= queue.revision) return next
+                }))
+            },
+        }),
         updateTodoDates: builder.mutation<Todo, Scope & TodoDates & {todoId: string; boardRevision: number}>({
             query: ({todoId, startDate, targetDate, boardRevision, ...scope}) => ({url: `${path(scope)}/${todoId}/dates`, method: "PATCH", body: {startDate, targetDate, boardRevision}}),
             invalidatesTags: (_data, _error, scope) => [{type: "Todos", id: path(scope)}],
@@ -193,6 +215,8 @@ export const todoApi = api.enhanceEndpoints({addTagTypes: ["Todos"]}).injectEndp
     }),
 })
 export const {
+    useGetTodoQueueQuery,
+    useMoveTodoInQueueMutation,
     useUpdateTodoDatesMutation,
     useUpdateTodoTaskMutation,
     useDeleteTodoTaskMutation,

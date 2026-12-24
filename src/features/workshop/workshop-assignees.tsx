@@ -5,29 +5,6 @@ import {Avatar, AvatarFallback, AvatarImage} from "@/components/ui/avatar"
 import {Input} from "@/components/ui/input"
 import type {WorkshopMember} from "./workshop-types"
 
-function fitAssigneePill(chip: HTMLSpanElement) {
-    const row = chip.parentElement
-    if (!row) return
-
-    // Measure the avatar in its original slot before allowing its name to expand.
-    chip.removeAttribute("data-assignee-fit")
-    const rowBounds = row.getBoundingClientRect()
-    const chipBounds = chip.getBoundingClientRect()
-    const {columnGap, direction} = getComputedStyle(row)
-    const minimumPillWidth = 60
-    let available = Math.floor(direction === "rtl" ? chipBounds.right - rowBounds.left : rowBounds.right - chipBounds.left)
-    const next = chip.nextElementSibling
-    if (next?.matches(".workshop-task-assignee-add")) {
-        const addBounds = next.getBoundingClientRect()
-        const availableWithAdd = available - Math.ceil(addBounds.width + parseFloat(columnGap))
-        if (Math.abs(addBounds.top - chipBounds.top) < 1 && availableWithAdd >= minimumPillWidth) available = availableWithAdd
-    }
-
-    chip.style.setProperty("--assignee-max-width", `${available}px`)
-    chip.toggleAttribute("data-assignee-tight", available < minimumPillWidth)
-    chip.setAttribute("data-assignee-fit", "")
-}
-
 export function WorkshopAssignees({ids, members, editable, disabled, subject, showNames = false, addDisabled = false, addLabel, onAdd, onRemove}: {
     ids: string[]
     members: WorkshopMember[]
@@ -46,7 +23,7 @@ export function WorkshopAssignees({ids, members, editable, disabled, subject, sh
     const available = members.filter(member => !ids.includes(member.id) && `${showNames ? member.nickname ?? "" : ""} ${member.name} ${member.username}`.toLowerCase().includes(search.toLowerCase()))
     return <div className={`workshop-task-assignees${showNames ? " workshop-assignees-named" : ""}`} role="group" aria-label={`Assignees for ${subject}`}
                 onPointerOut={hoveredAssignees.length ? event => {
-                    // The picker is rendered in a portal outside the assignee row.
+                    // An expanding chip can wrap beneath the pointer. Keep it open until the pointer leaves the group.
                     if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
                         setHoveredAssignees([])
                     }
@@ -62,10 +39,8 @@ export function WorkshopAssignees({ids, members, editable, disabled, subject, sh
                 data-assignee-hovered={hovered || undefined}
                 onPointerEnter={event => {
                     if (event.pointerType === "touch" || hovered) return
-                    fitAssigneePill(event.currentTarget)
-                    setHoveredAssignees(current => [...current, id])
-                }}
-                onFocus={event => {if (!event.currentTarget.contains(event.relatedTarget)) fitAssigneePill(event.currentTarget)}}>
+                    setHoveredAssignees(current => current.includes(id) ? current : [...current, id])
+                }}>
                 <span className="workshop-assignee-pill">
                     <span className="workshop-assignee-avatar" aria-hidden="true" onPointerUp={event => {
                         if (event.pointerType !== "touch") return
