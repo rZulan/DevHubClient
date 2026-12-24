@@ -43,7 +43,8 @@ test('Shift+Enter and IME composition do not prematurely commit a label',()=>{
 function layer({canEdit=true,canInteract=true,locked=false,editingLabelId}={}){
  const exports={},edits=[],link={...item(),locked,text:'Label'},bendCalls=[]
  const imports = {react: {useId: () => ':test:', useMemo: render => render(), memo: component => component},
-    '../uml-connections': connections, '../canvas-view': canvasView, '../canvas-visibility': visibility}
+    '../uml-connections': connections, '../canvas-view': canvasView, '../canvas-visibility': visibility,
+    '../uml-connection-types': require('../src/features/workshop/uml-connection-types.ts'), '../uml-line-path': require('../src/features/workshop/uml-line-path.ts')}
  vm.runInNewContext(layerSource,{exports,require:name=>imports[name] ?? require(name)})
  const tree=exports.UmlConnectionsLayer({items:[link],selectedIds:[link.id],canEdit,canInteract,editingLabelId:editingLabelId?link.id:undefined,zoom:1,onSelect(){},onEditLabel:id=>edits.push(id),onEndpoint(){},onBend:(...args)=>bendCalls.push(args)})
  return{tree,edits,link,bendCalls,group:all(tree).find(n=>n.props['data-canvas-item-id']===link.id)}
@@ -51,8 +52,8 @@ function layer({canEdit=true,canInteract=true,locked=false,editingLabelId}={}){
 
 test('the arrow and its label respond to double-click; the waypoint handle leaves the center available',()=>{
  const l=layer(),route=connections.umlConnectionRoute([l.link],l.link);l.group.props.onDoubleClick({stopPropagation(){}});assert.deepEqual(l.edits,[l.link.id])
- const handle=all(l.tree).find(n=>n.props['aria-label']==='Drag to add waypoint');assert.equal(handle.props.cx,100);assert.equal(route.label.x,200);assert.notEqual(handle.props.cx,route.label.x)
- const editing=layer({editingLabelId:true});assert.equal(all(editing.tree).some(n=>n.props.className==='uml-connection-label-background'),false);assert.equal(all(editing.tree).some(n=>n.props.className==='uml-bend-handle'),false)
+ const handle=all(l.tree).find(n=>n.props['aria-label']==='Drag to add joint');assert.equal(handle.props.cx,100);assert.equal(route.label.x,200);assert.notEqual(handle.props.cx,route.label.x)
+ const editing=layer({editingLabelId:true});assert.equal(all(editing.tree).some(n=>n.props.className==='uml-connection-label-background'),false);assert.equal(all(editing.tree).some(n=>n.props.className==='uml-joint-insert'),false)
 })
 
 test('locked, read-only and hand-mode connections cannot start label editing by mouse or keyboard',()=>{

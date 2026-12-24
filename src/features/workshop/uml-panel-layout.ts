@@ -1,4 +1,5 @@
 export const umlPanelMinimums = {library: 220, inspector: 248}
+export const umlToolbarWidth = 44
 export const umlPanelMaximum = 480
 const canvasMinimum = 320
 export type UmlPanelWidths = typeof umlPanelMinimums

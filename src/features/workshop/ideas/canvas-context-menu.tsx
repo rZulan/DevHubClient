@@ -8,6 +8,7 @@ import {
     Layers,
     Maximize2,
     Plus,
+    RotateCcw,
     SendToBack,
     Trash2,
     Ungroup
@@ -20,6 +21,7 @@ type CanvasContextMenuProps = {
     hasGroupedItems: boolean
     selectionCount: number
     target: "canvas" | "selection"
+    line?: {joint?: number; hasJoints: boolean}
     x: number
     y: number
     onAction: (action: CanvasContextAction) => void
@@ -38,6 +40,8 @@ export type CanvasContextAction =
     | "front"
     | "group"
     | "paste"
+    | "remove-joint"
+    | "reset-line"
     | "select-all"
     | "ungroup"
 
@@ -47,11 +51,12 @@ export function CanvasContextMenu({
                                       hasGroupedItems,
                                       selectionCount,
                                       target,
+                                      line,
                                       x,
                                       y,
                                       onAction
                                   }: CanvasContextMenuProps) {
-    return <div aria-label={target === "selection" ? "Shape actions" : "Canvas actions"}
+    return <div aria-label={line ? "Line actions" : target === "selection" ? "Shape actions" : "Canvas actions"}
                 className="workshop-canvas-context-menu" role="menu" style={{left: x, top: y}}
                 onContextMenu={(event) => event.preventDefault()} onPointerDown={(event) => event.stopPropagation()}>
         {target === "canvas" ? <>
@@ -65,8 +70,14 @@ export function CanvasContextMenu({
         </> : <>
             <MenuButton icon={<Copy/>} label="Copy" shortcut="Ctrl+C" onClick={() => onAction("copy")}/>
             {canEdit && <>
+                {line?.hasJoints && <>
+                    {line.joint !== undefined && <MenuButton icon={<Trash2/>} label="Remove joint" onClick={() => onAction("remove-joint")}/>}
+                    <MenuButton icon={<RotateCcw/>} label="Reset line" onClick={() => onAction("reset-line")}/>
+                    <MenuSeparator/>
+                </>}
                 <MenuButton icon={<Clipboard/>} label="Cut" shortcut="Ctrl+X" onClick={() => onAction("cut")}/>
                 <MenuButton icon={<Copy/>} label="Duplicate" shortcut="Ctrl+D" onClick={() => onAction("duplicate")}/>
+                {(!line || selectionCount > 1) && <>
                 <MenuSeparator/>
                 <MenuButton icon={<FlipHorizontal2/>} label="Flip horizontally"
                             onClick={() => onAction("flip-horizontal")}/>
@@ -80,6 +91,7 @@ export function CanvasContextMenu({
                 <MenuSeparator/>
                 <MenuButton icon={<SendToBack/>} label="Send to back" onClick={() => onAction("back")}/>
                 <MenuButton icon={<Layers/>} label="Bring to front" onClick={() => onAction("front")}/>
+                </>}
                 <MenuSeparator/>
                 <MenuButton destructive icon={<Trash2/>} label="Delete" shortcut="Delete"
                             onClick={() => onAction("delete")}/>

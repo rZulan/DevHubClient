@@ -9,13 +9,14 @@ import ts from 'typescript'
 import {umlPresets} from '../src/features/workshop/uml-catalog.ts'
 
 const require = createRequire(import.meta.url)
-function harness(umlType = 'state-machine') {
+function harness(umlType = 'state-machine', storage = new Map()) {
     const hooks = [], added = [], cache = new Map()
     let cursor = 0, closed = 0
+    const localStorage = {getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value)}
     const react = {
         useState(initial) {
             const index = cursor++
-            if (!(index in hooks)) hooks[index] = initial
+            if (!(index in hooks)) hooks[index] = typeof initial === 'function' ? initial() : initial
             return [hooks[index], value => {hooks[index] = value}]
         },
         useRef(initial) {return hooks[cursor++] ??= {current: initial}},
@@ -28,8 +29,9 @@ function harness(umlType = 'state-machine') {
         const source = ts.transpileModule(readFileSync(path, 'utf8'), {compilerOptions: {
             module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
         }}).outputText
-        vm.runInNewContext(source, {exports, require(name) {
+        vm.runInNewContext(source, {exports, localStorage, require(name) {
             if (name === 'react') return react
+            if (name === '../workshop-select') return {WorkshopSelect: 'WorkshopSelect'}
             if (name.endsWith('.css')) return {}
             if (name.startsWith('.')) {
                 const base = resolve(dirname(path), name)
@@ -53,14 +55,15 @@ function harness(umlType = 'state-machine') {
     function render() {cursor = 0; return ShapeSelector({umlType: umlType === 'ideas' ? undefined : umlType, onAdd: preset => added.push(preset), onClose: () => {closed++}})}
     const all = () => walk(render())
     const find = predicate => all().find(predicate)
+    const categorySelect = () => find(node => node.props['aria-label'] === 'Shape category')
     return {
-        all, find, added, render,
+        all, find, added, render, categorySelect,
         get closed() {return closed},
         search(value) {find(node => node.props['aria-label'] === 'Search shapes').props.onChange({target: {value}})},
-        category(value) {find(node => node.type === 'select').props.onChange({target: {value}})},
+        category(value) {categorySelect().props.onValueChange(value)},
         card(label) {return find(node => node.props['aria-label'] === `Add ${label.toLowerCase()}`)},
         descendants: walk,
-        escape() {render().props.onKeyDown({key: 'Escape', stopPropagation() {}})},
+        escape(inside = true) {render().props.onKeyDown({key: 'Escape', currentTarget: {contains: () => inside}, stopPropagation() {}})},
     }
 }
 
@@ -85,6 +88,10 @@ test('terminate is a square X and every UML thumbnail retains its catalog propor
 
 test('categories focus the library and search finds shapes across diagram types', () => {
     const h = harness()
+    const controls = h.find(node => node.props.className === 'shape-library-search').props.children
+    assert.equal(controls.at(-1).props['aria-label'], 'Shape category')
+    assert.ok(h.categorySelect().props.triggerIcon)
+    assert.equal(h.categorySelect().props.title, undefined)
     assert.ok(h.card('Terminate'))
     assert.equal(h.card('Activation'), undefined)
     h.search('activation')
@@ -97,6 +104,22 @@ test('categories focus the library and search finds shapes across diagram types'
     assert.equal(h.card('Class'), undefined)
 })
 
+test('the UML library restores the last selected category after reopening', () => {
+    const storage = new Map()
+    const h = harness('state-machine', storage)
+    h.category('Sequence')
+    h.search('terminate')
+    assert.ok(h.card('Terminate'))
+
+    const reopened = harness('state-machine', storage)
+    assert.equal(reopened.categorySelect().props.value, 'Sequence')
+    assert.ok(reopened.card('Activation'))
+    assert.equal(reopened.card('Terminate'), undefined)
+
+    reopened.category('all')
+    assert.equal(harness('state-machine', storage).categorySelect().props.value, 'all')
+})
+
 test('adding and dragging preserve the real preset and Escape clears search before closing', () => {
     const h = harness(), terminate = h.card('Terminate'), data = new Map()
     terminate.props.onClick()
@@ -107,6 +130,7 @@ test('adding and dragging preserve the real preset and Escape clears search befo
     assert.equal(data.get('application/x-zevont-uml-preset'), h.added[0].id)
     assert.equal(transfer.effectAllowed, 'copy')
     h.search('not-a-shape')
+    h.escape(false)
     assert.ok(h.find(node => node.props.className === 'shape-library-empty'))
     h.escape()
     assert.ok(h.card('Terminate'))

@@ -27,7 +27,7 @@ test('formatting and alignment survive copy and duplication together', () => {
     underline: true,
     strikethrough: true,
     textColor: '#ff0000',
-    textAlign: 'left',
+    textAlign: 'justify',
     verticalAlign: 'top',
     letterSpacing: 2.5,
     lineHeight: 1.8,
@@ -70,7 +70,7 @@ test('note header and body keep independent text styles', () => {
     noteHeader: 'Heading',
     noteBody: 'Details',
     noteHeaderStyle: { ...shape.noteHeaderStyle, fontFamily: 'Montserrat', fontSize: 28, bold: true, textColor: '#ff0000', textAlign: 'center' },
-    noteBodyStyle: { ...shape.noteBodyStyle, fontFamily: 'Roboto Mono', fontSize: 13, italic: true, lineHeight: 1.8, textColor: '#0000ff', textAlign: 'right' },
+    noteBodyStyle: { ...shape.noteBodyStyle, fontFamily: 'Roboto Mono', fontSize: 13, italic: true, lineHeight: 1.8, textColor: '#0000ff', textAlign: 'justify' },
   }
   assert.deepEqual(decodeShapes(encodeShapes([note])), [note])
 })

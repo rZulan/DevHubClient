@@ -1,25 +1,30 @@
-import {Maximize2} from "lucide-react"
+import {Crosshair} from "lucide-react"
 import {type PointerEvent as ReactPointerEvent, useLayoutEffect, useMemo, useRef, useState} from "react"
 
 import {type Bounds, combinedBounds} from "../canvas-view"
 import type {CanvasItem} from "../shape-clipboard"
+import {ShapeGeometry} from "./shape-geometry"
+
+const nonShapeKinds = new Set<CanvasItem["kind"]>(["line", "arrow", "double-arrow", "elbow-arrow", "text"])
 
 function mapped(rect: Bounds, scale: number, x: number, y: number) {
     return {x: x + rect.x * scale, y: y + rect.y * scale,
         width: Math.max(.5, rect.width * scale), height: Math.max(.5, rect.height * scale)}
 }
 
-export function CanvasMinimap({items, viewport, navigating = false, observeViewport, onNavigate, onNavigateEnd}: {
+export function CanvasMinimap({items, viewport, navigating = false, observeViewport, onNavigate, onNavigateEnd, onFit}: {
     items: CanvasItem[];
     viewport: Bounds;
     navigating?: boolean;
     observeViewport?: (onViewport: (viewport: Bounds) => void) => () => void;
     onNavigate: (x: number, y: number) => void
     onNavigateEnd?: () => void
+    onFit: () => void
 }) {
     const [dragBounds, setDragBounds] = useState<Bounds>()
     const pointer = useRef<number | null>(null)
-    const itemBounds = useMemo(() => items.length ? combinedBounds(items) : null, [items])
+    const shapes = useMemo(() => items.filter(item => !item.hidden && !item.connection && item.umlSymbol !== "constraint" && !nonShapeKinds.has(item.kind)), [items])
+    const itemBounds = useMemo(() => shapes.length ? combinedBounds(shapes) : null, [shapes])
     const currentBounds = itemBounds ? combinedBounds([itemBounds, viewport]) : viewport
     const restingBounds = useRef(currentBounds)
     const bounds = dragBounds ?? (navigating ? restingBounds.current : currentBounds)
@@ -40,16 +45,13 @@ export function CanvasMinimap({items, viewport, navigating = false, observeViewp
             rect.setAttribute("transform", `translate(${x} ${y}) scale(${width} ${height})`)
         })
     }, [observeViewport, scale, mapX, mapY])
-    const shapePreviews = useMemo(() => items.map(item => {
-        const {x, y, width, height, cornerRadius} = item
-        const centerX = x + width / 2
-        const centerY = y + height / 2
-        return <rect key={item.id} x={x} y={y} width={width} height={height} rx={cornerRadius}
-            transform={`rotate(${item.rotation} ${centerX} ${centerY})`}
-            fill={item.appearance === "fill" ? item.fillColor : "none"}
-            stroke={item.outlineStyle === "none" ? "none" : item.outlineColor}
-            strokeWidth={1} vectorEffect="non-scaling-stroke"/>
-    }), [items])
+    const shapePreviews = useMemo(() => shapes.map(item => {
+        const {x, y, width, height, rotation, flipHorizontal, flipVertical} = item
+        const transform = `translate(${x + width / 2} ${y + height / 2}) rotate(${rotation}) scale(${flipHorizontal ? -1 : 1} ${flipVertical ? -1 : 1})`
+        return <g key={item.id} transform={transform}>
+            <svg x={-width / 2} y={-height / 2} width={width} height={height} overflow="visible"><ShapeGeometry item={item}/></svg>
+        </g>
+    }), [shapes])
 
     function navigate(event: ReactPointerEvent<SVGSVGElement>) {
         const rect = event.currentTarget.getBoundingClientRect()
@@ -79,12 +81,13 @@ export function CanvasMinimap({items, viewport, navigating = false, observeViewp
                  }} onPointerMove={(event) => {
                 if (pointer.current === event.pointerId) navigate(event)
             }} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
-                <g transform={`translate(${mapX} ${mapY}) scale(${scale})`} pointerEvents="none">{shapePreviews}</g>
-                {observeViewport ? <rect ref={marker} width={1} height={1} fill="#818cf81a" stroke="#818cf8" strokeWidth={1}
-                    vectorEffect="non-scaling-stroke" pointerEvents="none"/>
-                    : <rect {...mapped(viewport, scale, mapX, mapY)} fill="#818cf81a" stroke="#818cf8" strokeWidth={1}/>}
+                <g className="uml-minimap-shapes" transform={`translate(${mapX} ${mapY}) scale(${scale})`} pointerEvents="none">{shapePreviews}</g>
+                {observeViewport ? <rect className="uml-minimap-viewport" ref={marker} width={1} height={1}/>
+                    : <rect className="uml-minimap-viewport" {...mapped(viewport, scale, mapX, mapY)}/>}
             </svg>
-            <span><Maximize2/> Drag to navigate</span>
+            <button type="button" className="workshop-minimap-center" aria-label="Fit diagram to view" data-tooltip="Fit diagram to view" onClick={onFit}>
+                <Crosshair aria-hidden="true"/>
+            </button>
         </div>
     )
 }

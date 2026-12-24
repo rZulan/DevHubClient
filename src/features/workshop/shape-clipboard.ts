@@ -5,6 +5,9 @@ import {validUmlThemeColors, type UmlThemeColors} from "./uml-colors.ts"
 import {validUmlConnection, validUmlDetails, type UmlConnection, type UmlDetails} from "./uml-connection-types.ts"
 
 export {shapeFonts} from "./shape-fonts.ts"
+const textAlignments = ["left", "center", "right", "justify"] as const
+export type CanvasTextAlignment = (typeof textAlignments)[number]
+
 export const defaultTextStyle = {
     fontFamily: "Geist",
     fontSize: 16,
@@ -29,7 +32,7 @@ export type NoteTextStyle = {
     letterSpacing: number
     lineHeight: number
     textIndent: number
-    textAlign: "left" | "center" | "right"
+    textAlign: CanvasTextAlignment
 }
 
 export type RichTextRun = {
@@ -68,7 +71,7 @@ export type CanvasItem = {
     outlineWidth: number
     outlineStyle: "solid" | "dashed" | "dotted" | "double" | "none"
     text: string
-    textAlign: "left" | "center" | "right"
+    textAlign: CanvasTextAlignment
     verticalAlign: "top" | "center" | "bottom"
     fontFamily: ShapeFont
     fontSize: number
@@ -108,7 +111,7 @@ export function decodeShapes(text: string): CanvasItem[] {
             && ["fill", "outlined"].includes(item.appearance) && ["solid", "dashed", "dotted", "double", "none"].includes(item.outlineStyle)
             && typeof item.text === "string" && typeof item.noteHeader === "string" && typeof item.noteBody === "string"
             && item.text.length <= 100000 && item.noteHeader.length <= 10000 && item.noteBody.length <= 100000
-            && ["left", "center", "right"].includes(item.textAlign) && ["top", "center", "bottom"].includes(item.verticalAlign)
+            && textAlignments.includes(item.textAlign) && ["top", "center", "bottom"].includes(item.verticalAlign)
             && isShapeFont(item.fontFamily) && Number.isFinite(item.fontSize) && item.fontSize >= 1 && item.fontSize <= 1000
             && Number.isFinite(item.letterSpacing) && item.letterSpacing >= -20 && item.letterSpacing <= 100
             && Number.isFinite(item.lineHeight) && item.lineHeight >= 0.5 && item.lineHeight <= 5
@@ -187,7 +190,7 @@ function validNoteTextStyle(style: NoteTextStyle) {
         && Number.isFinite(style.lineHeight) && style.lineHeight >= 0.5 && style.lineHeight <= 5
         && Number.isFinite(style.textIndent) && style.textIndent >= -500 && style.textIndent <= 500
         && [style.bold, style.italic, style.underline, style.strikethrough].every(value => typeof value === "boolean")
-        && (style.textColor === "auto" || color.test(style.textColor)) && ["left", "center", "right"].includes(style.textAlign)
+        && (style.textColor === "auto" || color.test(style.textColor)) && textAlignments.includes(style.textAlign)
 }
 
 export function cloneShapes(items: CanvasItem[], offset: number, createId: () => string): CanvasItem[] {

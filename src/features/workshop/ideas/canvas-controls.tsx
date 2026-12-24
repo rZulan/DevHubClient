@@ -1,24 +1,25 @@
 import {type ReactNode} from "react"
-import {ArrowLeft, Focus, Hand, Minus, MousePointer2, Plus} from "lucide-react"
+import {Focus, Hand, Minus, MousePointer2, Plus} from "lucide-react"
 
 import {Button} from "@/components/ui/button"
+import {umlToolbarWidth} from "../uml-panel-layout"
 
 export {ShapeSelector} from "./shape-selector"
 
 type CanvasToolbarProps = {
     children?: ReactNode
-    nameInput: ReactNode
+    backButton?: ReactNode
+    diagramTitle?: ReactNode
     tool: "select" | "hand"
-    onBack: () => void
     onSelectTool: () => void
     onHandTool: () => void
 }
 
-export function CanvasToolbar({children, nameInput, tool, onBack, onSelectTool, onHandTool}: CanvasToolbarProps) {
-    return <div className="uml-editor-toolbar" role="group" aria-label="Canvas tools">
+export function CanvasToolbar({children, backButton, diagramTitle, tool, onSelectTool, onHandTool}: CanvasToolbarProps) {
+    return <div className="uml-editor-toolbar" role="group" aria-label="Canvas tools" style={{width: umlToolbarWidth}}>
         <div className="uml-toolbar-group">
-            <Button type="button" size="icon-sm" variant="ghost" aria-label="Back to UML diagrams" data-tooltip="Back to UML diagrams" onClick={onBack}><ArrowLeft/></Button>
-            {nameInput}
+            {backButton}
+            {diagramTitle}
             <Button aria-label="Select tool" data-tooltip="Select tool" aria-pressed={tool === "select"}
                     onClick={onSelectTool} size="icon-sm" type="button" variant="ghost"><MousePointer2/></Button>
             <Button aria-label="Hand tool" data-tooltip="Hand tool" aria-pressed={tool === "hand"} onClick={onHandTool} size="icon-sm"

@@ -3,7 +3,7 @@ import {presetItems, type ShapePreset} from "./shape-catalog.ts"
 import {defaultTextStyle, normalizeCanvasItem, type CanvasItem} from "./shape-clipboard.ts"
 import {umlPresets} from "./uml-catalog.ts"
 import {defaultUmlShapeColors} from "./uml-colors.ts"
-import {canConnectUmlShape, isUmlConnector, syncUmlConnections, translateUmlItems, umlEndpointPoint, umlLocalPoint} from "./uml-connections.ts"
+import {canConnectUmlShape, isCircularUmlShape, isUmlConnector, syncUmlConnections, translateUmlItems, umlEndpointPoint, umlLocalPoint} from "./uml-connections.ts"
 import type {UmlEndpoint, UmlPoint} from "./uml-connection-types.ts"
 
 export type UmlConnectionSuggestion = {connectionId:string; end:"start"|"end"; point:UmlPoint}
@@ -18,7 +18,9 @@ export function createUmlPresetItems(preset:ShapePreset,origin:UmlPoint,createId
 }
 
 export function umlFacingEndpoint(item:CanvasItem,toward:UmlPoint):UmlEndpoint {
-    const point=umlLocalPoint(item,toward),dx=(point.x-item.width/2)/item.width,dy=(point.y-item.height/2)/item.height
+    const point = umlLocalPoint(item, toward), circular = isCircularUmlShape(item)
+    const dx = (point.x - item.width / 2) / (circular ? 1 : item.width)
+    const dy = (point.y - item.height / 2) / (circular ? 1 : item.height)
     return {shapeId:item.id,side:Math.abs(dx)>=Math.abs(dy) ? dx>=0 ? "right" : "left" : dy>=0 ? "bottom" : "top",offset:.5}
 }
 

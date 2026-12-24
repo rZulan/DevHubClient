@@ -1,12 +1,12 @@
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {useRef, useState} from "react"
-import {AlignLeft, ChevronDown, Download, LayoutTemplate} from "lucide-react"
+import {AlignLeft, Download, FileUp, LayoutGrid} from "lucide-react"
 import {Button} from "@/components/ui/button"
 import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@/components/ui/dropdown-menu"
 import {validUmlLibrary, type UmlDiagram} from "../uml-library"
 import type {CanvasItem} from "../shape-clipboard"
 import type {UmlColorMode} from "../uml-colors"
-import {arrangeUmlItems, autoLayoutUml, type UmlArrangement} from "../uml-layout"
+import {autoLayoutUml, type UmlArrangement} from "../uml-layout"
 import {downloadUmlFile} from "./uml-download"
 import {exportManager} from "@/features/exports/export-manager"
 import {useExporting} from "@/features/exports/use-export-jobs"
@@ -17,10 +17,22 @@ const arrangements: [UmlArrangement,string][] = [
     ["distribute-x","Distribute horizontally"], ["distribute-y","Distribute vertically"],
 ]
 
-export function UmlCanvasActions({diagram, theme, selectedIds, canEdit, onItems}: {
+export function UmlShapeArrangement({shapeCount, onArrange}: {
+    shapeCount: number
+    onArrange: (mode: UmlArrangement) => void
+}) {
+    return <DropdownMenu>
+        <DropdownMenuTrigger asChild><Button type="button" size="icon-sm" variant="ghost" aria-label="Align shapes" data-tooltip="Align shapes"><AlignLeft/></Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-max min-w-44">
+            {arrangements.map(([mode, label]) => <DropdownMenuItem key={mode} disabled={mode.startsWith("distribute") && shapeCount < 3}
+                onSelect={() => onArrange(mode)}>{label}</DropdownMenuItem>)}
+        </DropdownMenuContent>
+    </DropdownMenu>
+}
+
+export function UmlCanvasActions({diagram, theme, canEdit, onItems}: {
     diagram: UmlDiagram
     theme: UmlColorMode
-    selectedIds: string[]
     canEdit: boolean
     onItems: (items: CanvasItem[]) => void
 }) {
@@ -54,28 +66,18 @@ export function UmlCanvasActions({diagram, theme, selectedIds, canEdit, onItems}
 
     return <>
         <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button type="button" size="sm" variant="ghost"><Download/>Export<ChevronDown/></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-max min-w-44">
+            <DropdownMenuTrigger asChild><Button type="button" size="icon-sm" variant="ghost" aria-label="Export" data-tooltip="Export"><Download/></Button></DropdownMenuTrigger>
+            <DropdownMenuContent side="right" className="w-max min-w-44">
                 <DropdownMenuItem onSelect={() => void runAction(() => exportImage("svg"))}>Export SVG</DropdownMenuItem>
                 <DropdownMenuItem disabled={exporting} onSelect={() => void runAction(() => exportImage("png"))}>Export PNG</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => void runAction(() => downloadUmlFile(`${base}.json`, new Blob([JSON.stringify({version:1, diagram}, null, 2)], {type:"application/json"})))}>Export canvas JSON</DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
         {canEdit && <>
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild><Button type="button" size="sm" variant="ghost"><LayoutTemplate/>Canvas<ChevronDown/></Button></DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-max min-w-44">
-                    <DropdownMenuItem onSelect={() => file.current?.click()}>Import canvas JSON…</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => void runAction(() => onItems(autoLayoutUml(diagram.items, diagram.type === "sequence" || diagram.type === "timing")))}>Auto arrange</DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild><Button type="button" size="sm" variant="ghost"><AlignLeft/>Align<ChevronDown/></Button></DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-max min-w-44">
-                    {arrangements.map(([mode, label]) => <DropdownMenuItem key={mode} disabled={selectedIds.length < (mode.startsWith("distribute") ? 3 : 2)}
-                        onSelect={() => void runAction(() => onItems(arrangeUmlItems(diagram.items, selectedIds, mode)))}>{label}</DropdownMenuItem>)}
-                </DropdownMenuContent>
-            </DropdownMenu>
+            <Button type="button" size="icon-sm" variant="ghost" aria-label="Import canvas JSON" data-tooltip="Import canvas JSON"
+                onClick={() => file.current?.click()}><FileUp/></Button>
+            <Button type="button" size="icon-sm" variant="ghost" aria-label="Auto arrange" data-tooltip="Auto arrange"
+                onClick={() => void runAction(() => onItems(autoLayoutUml(diagram.items, diagram.type === "sequence" || diagram.type === "timing")))}><LayoutGrid/></Button>
         </>}
         {error && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}
         <input hidden type="file" ref={file} accept=".json,application/json" onChange={async event=>{

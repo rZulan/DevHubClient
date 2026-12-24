@@ -1,7 +1,8 @@
 import {UmlElementContent, UmlShapeTextPreview, UmlStateText} from "./uml-element-content"
 import {ShapeGeometry} from "./shape-geometry"
 import {shapeLabel} from "../shape-catalog"
-import {Bold, Italic, RotateCcw, Strikethrough, Underline} from "lucide-react"
+import {canvasItemTransform} from "../canvas-view"
+import {AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Italic, RotateCcw, Strikethrough, Underline} from "lucide-react"
 import {
     type CSSProperties,
     type ReactNode,
@@ -18,7 +19,7 @@ import {
 } from "react"
 
 import {type ResizeDirection, resizeRectangle} from "../resize-rectangle"
-import {normalizeRotation, type CanvasItem} from "../shape-clipboard"
+import {normalizeRotation, type CanvasItem, type CanvasTextAlignment} from "../shape-clipboard"
 import {ensureGoogleFont, shapeFontStack} from "../shape-fonts"
 import {RichTextContent} from "./rich-text-content"
 import {
@@ -59,6 +60,13 @@ type CanvasCardProps = {
 export type TextSelection = { itemId: string; part: TextPart; start: number; end: number }
 export type TextStyleCommand = TextSelection & { id: number; changes: CharacterStyleChanges }
 
+const textAlignmentButtons = [
+    {value: "left", label: "Align left", icon: AlignLeft},
+    {value: "center", label: "Align center", icon: AlignCenter},
+    {value: "right", label: "Align right", icon: AlignRight},
+    {value: "justify", label: "Justify", icon: AlignJustify},
+] as const
+
 export function CanvasCard({
                                children,
                                selectionBox = false,
@@ -96,6 +104,7 @@ export function CanvasCard({
         rotation: number;
     } | null>(null)
     const editRef = useRef<HTMLElement | null>(null)
+    const textToolbar = useRef<HTMLDivElement>(null)
     const editingInitialRuns = useRef(runsFor(item, "text"))
     const savedSelection = useRef<TextSelection | undefined>(undefined)
     const appliedTextStyleCommand = useRef(0)
@@ -325,6 +334,22 @@ export function CanvasCard({
         requestAnimationFrame(() => restoreTextSelection(editor, start, end))
     }
 
+    const editingNoteStyle = editingPart === "noteHeader" ? "noteHeaderStyle" : editingPart === "noteBody" ? "noteBodyStyle" : undefined
+    const currentTextAlignment = editingNoteStyle ? item[editingNoteStyle].textAlign : item.textAlign
+
+    function alignEditingText(textAlign: CanvasTextAlignment) {
+        if (!editingPart || textAlign === currentTextAlignment) return
+        onChange(editingNoteStyle ? {...item, [editingNoteStyle]: {...item[editingNoteStyle], textAlign}} : {...item, textAlign})
+    }
+
+    function onEditingBlur(event: FocusEvent<HTMLElement>) {
+        const next = event.relatedTarget
+        if (next instanceof Element && (editRef.current?.contains(next) || textToolbar.current?.contains(next) || next.closest("[data-shape-properties]"))) return
+        setEditingPart(undefined)
+        savedSelection.current = undefined
+        onTextSelectionChange?.(undefined)
+    }
+
     function editorProps(part: TextPart, maxLength: number) {
         const active = editingPart === part
         return {
@@ -335,12 +360,7 @@ export function CanvasCard({
             contentEditable: active,
             suppressContentEditableWarning: true,
             "data-editing": active,
-            onBlur: (event: FocusEvent<HTMLElement>) => {
-                if (!active || event.relatedTarget instanceof Element && event.relatedTarget.closest("[data-shape-properties]")) return
-                setEditingPart(undefined)
-                savedSelection.current = undefined
-                onTextSelectionChange?.(undefined)
-            },
+            onBlur: active ? onEditingBlur : undefined,
             onPointerDown: (event: PointerEvent<HTMLElement>) => {
                 if (active) event.stopPropagation()
             },
@@ -403,7 +423,7 @@ export function CanvasCard({
         background: (selectionBox || !item.umlSymbol && ["rectangle", "note", "entity", "text"].includes(item.kind)) && item.appearance === "fill" ? item.fillColor : "transparent",
         boxShadow: "none",
         zIndex: layer,
-        transform: `rotate(${item.rotation}deg) scaleX(${item.flipHorizontal ? -1 : 1}) scaleY(${item.flipVertical ? -1 : 1})`,
+        transform: canvasItemTransform(item),
         transformOrigin: "center",
     } as CSSProperties
 
@@ -418,7 +438,8 @@ export function CanvasCard({
                      if (dragStart.current) event.stopPropagation()
                  }}>
             {editingPart &&
-                <div aria-label="Selected text formatting" className="workshop-inline-text-toolbar" role="toolbar"
+                <div ref={textToolbar} aria-label="Selected text formatting" className="workshop-inline-text-toolbar" role="toolbar"
+                     onBlur={onEditingBlur} onDoubleClick={event => event.stopPropagation()}
                      style={{"--canvas-ui-scale": screenScale} as CSSProperties} onPointerDown={(event) => {
                     event.preventDefault();
                     event.stopPropagation()
@@ -445,6 +466,11 @@ export function CanvasCard({
                         data-tooltip={`${label} selected text`}
                         type="button"
                     ><Icon/></button>)}
+                    <div className="workshop-inline-text-alignment" role="group" aria-label="Text alignment">
+                        {textAlignmentButtons.map(({value, label, icon: Icon}) => <button
+                            key={value} type="button" aria-label={label} data-tooltip={label}
+                            aria-pressed={currentTextAlignment === value} onClick={() => alignEditingText(value)}><Icon/></button>)}
+                    </div>
                 </div>}
             {children}
             {geometry}

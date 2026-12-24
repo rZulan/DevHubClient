@@ -9,7 +9,8 @@ import {canvasStorage} from './fixtures/canvas-storage.mjs'
 import {canvasViewKey} from '../src/features/workshop/canvas-view-storage.ts'
 import {normalizeCanvasItem} from '../src/features/workshop/shape-clipboard.ts'
 import {umlPresets} from '../src/features/workshop/uml-catalog.ts'
-import {umlAnchorPoint,umlEndpointPoint,umlConnectionRoute} from '../src/features/workshop/uml-connections.ts'
+import {umlToolbarWidth} from '../src/features/workshop/uml-panel-layout.ts'
+import {newUmlConnection,umlAnchorPoint,umlEndpointPoint,umlConnectionRoute} from '../src/features/workshop/uml-connections.ts'
 const require=createRequire(import.meta.url),source=ts.transpileModule(readFileSync(new URL('../src/pages/workshop/workshop-ideation-page.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText
 const navigationSource = ts.transpileModule(readFileSync(new URL('../src/features/workshop/use-uml-canvas-navigation.ts', import.meta.url), 'utf8'), {
  compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022},
@@ -41,6 +42,7 @@ function harness(canEdit=true,items=[shape('a',0,0),shape('b',450,300)],viewStor
  }
  const root={clientWidth:1200,clientHeight:800,focus(){},contains:target=>!target.portaled,getBoundingClientRect:()=>({left:220,top:80}),setPointerCapture(){},hasPointerCapture:()=>true,releasePointerCapture(){}}
  const react={useState(initial){const i=cursor++;if(!(i in hooks))hooks[i]=typeof initial==='function'?initial():initial;return[hooks[i],next=>{const value=typeof next==='function'?next(hooks[i]):next;if(!Object.is(value,hooks[i])){hooks[i]=value;dirty=true}}]},useRef(initial){return hooks[cursor++]??={current:initial}},useMemo(fn){return fn()},useEffect(fn,deps){const i=cursor++,old=hooks[i];if(!old||deps.some((d,j)=>!Object.is(d,old[j]))){hooks[i]=deps;effects.push(fn)}}};react.useLayoutEffect=react.useEffect
+ react.useId = () => `test-${cursor++}`
  react.useCallback = (callback, deps) => {
     const index = cursor++
     const old = hooks[index]
@@ -52,7 +54,7 @@ function harness(canEdit=true,items=[shape('a',0,0),shape('b',450,300)],viewStor
     ...animation, exports: navigation, window: {matchMedia: () => ({matches: false})},
     require: name => name === 'react' ? react : require(`../src/features/workshop/${name.slice(2)}.ts`),
  })
- const pure=new Set(['canvas-view','canvas-visibility','canvas-view-storage','shape-catalog','shape-clipboard','uml-catalog','uml-colors','uml-connections','uml-connection-drop','uml-connection-types','uml-panel-layout','resize-selection','rotate-selection','snap-shape','shape-groups'])
+ const pure=new Set(['canvas-view','canvas-visibility','canvas-view-storage','shape-catalog','shape-clipboard','uml-catalog','uml-colors','uml-connections','uml-connection-drop','uml-connection-types','uml-line-path','uml-panel-layout','resize-selection','rotate-selection','snap-shape','shape-groups'])
  vm.runInNewContext(source,{exports,...timer,Element:class{},HTMLElement:class{},window:{addEventListener:(name,fn)=>listeners.set(name,[...(listeners.get(name)??[]),fn]),removeEventListener(){},confirm:()=>true},ResizeObserver:class{constructor(fn){this.fn=fn;observers.push(fn)}observe(){this.fn()}disconnect(){}},require:name=>{
    if(name==='react')return react
    if(name==='react-router-dom')return {useOutletContext:()=>({project:{id:'project',name:'Project'}})}
@@ -60,6 +62,7 @@ function harness(canEdit=true,items=[shape('a',0,0),shape('b',450,300)],viewStor
    if(name.endsWith('/use-compact-workshop'))return {useCompactWorkshopContent:()=>compact}
    if(name.endsWith('/use-canvas-touch'))return {useCanvasTouch:(_root,_view,move,start,end)=>{Object.assign(touch,{move,start,end});return {}}}
    if(name.endsWith('/use-uml-canvas-navigation'))return navigation
+   if(name.endsWith('/workshop-toast-store'))return {workshopToast:{info(){}}}
    if(name.endsWith('/create-client-id'))return require('../src/lib/create-client-id.ts')
    if(name.startsWith('@/features/workshop/')&&pure.has(name.split('/').at(-1)))return require(fileURLToPath(new URL(`../src/features/workshop/${name.split('/').at(-1)}.ts`,import.meta.url)))
    if(name.startsWith('@'))return components
@@ -69,8 +72,9 @@ function harness(canEdit=true,items=[shape('a',0,0),shape('b',450,300)],viewStor
  function render(){let tree,loops=0;do{dirty=false;cursor=0;tree=exports.PlaygroundCanvas({diagram,viewStorageKey,adapter:{canEdit,status:'saved',error:'',setItems(next){diagram={...diagram,items:next};writes.push(next);dirty=true},setName(name){diagram={...diagram,name};dirty=true},save(){saves.push(diagram.name)},reload(){},retry(){}},onBack(){}});viewport(tree).props.ref.current=root;const nodes=all(tree);nodes.find(n=>n.props.className==='uml-editor-body').props.ref.current=editor;nodes.find(n=>n.props.className==='workshop-canvas-world').props.ref.current=world;nodes.find(n=>n.props.className==='uml-canvas-grid').props.ref.current=grid;effects.splice(0).forEach(fn=>fn());assert.ok(loops++<12,'render settles')}while(dirty);return tree}
  const canvas=()=>viewport(render())
  const find=fn=>all(render()).find(fn),card=id=>find(n=>n.type==='CanvasCard'&&n.props.item.id===id)
+ function handle(id,side){const group=find(n=>n.props.className==='uml-port-group'&&n.props['data-canvas-item-id']===id);return all(group).find(n=>n.props.className==='uml-edge-handle'&&n.props['data-side']===side)}
  function event(x,y,extra={}){return{pointerId:1,isPrimary:true,pointerType:'mouse',button:0,clientX:220+60+x*.85,clientY:80+30+y*.85,currentTarget:root,target:{closest:()=>null},preventDefault(){},stopPropagation(){},...extra}}
- return{render,canvas,find,card,writes,saves,listeners,event,touch,flushFrame,world,frames,settleNavigation(){flushFrame();flushFrame(200);const callback=previewTimeout;previewTimeout=undefined;callback?.()},get items(){return diagram.items},resizeEditor(width){editor.clientWidth=width;observers.forEach(fn=>fn());render()},setCompact(value){compact=value;render()},handle(id,side){return all(card(id)).find(n=>n.props.className==='uml-edge-handle'&&n.props['data-side']===side)},move(x,y){canvas().props.onPointerMove(event(x,y));render()},up(x,y){canvas().props.onPointerUp(event(x,y));render()},drop(preset,x,y){const e=event(x,y,{dataTransfer:{getData:()=>preset.id}});canvas().props.onDrop(e);render()},key(key,extra={}){canvas().props.onKeyDown({key,target:{closest:()=>null},preventDefault(){},...extra});render()}}
+ return{render,canvas,find,card,handle,writes,saves,listeners,event,touch,flushFrame,world,frames,settleNavigation(){flushFrame();flushFrame(200);const callback=previewTimeout;previewTimeout=undefined;callback?.()},get items(){return diagram.items},resizeEditor(width){editor.clientWidth=width;observers.forEach(fn=>fn());render()},setCompact(value){compact=value;render()},move(x,y){canvas().props.onPointerMove(event(x,y));render()},up(x,y){canvas().props.onPointerUp(event(x,y));render()},drop(preset,x,y){const e=event(x,y,{dataTransfer:{getData:()=>preset.id}});canvas().props.onDrop(e);render()},key(key,extra={}){canvas().props.onKeyDown({key,target:{closest:()=>null},preventDefault(){},...extra});render()}}
 }
 
 test('UML previews shape text and connection labels only while navigating', () => {
@@ -222,17 +226,24 @@ test('the minimap reuses its shape layer and changes only the marker during navi
  vm.runInNewContext(minimapSource, {exports, require: name => {
     if (name === 'react') return react
     if (name === '../canvas-view') return require('../src/features/workshop/canvas-view.ts')
+    if (name === './shape-geometry') return {ShapeGeometry: 'ShapeGeometry'}
     return require(name)
  }})
- const items = [shape('diagram-node', 0, 0)]
+ const node = {...shape('diagram-node', 0, 0), umlSymbol: 'use-case', rotation: 45, flipHorizontal: true, text: 'Sample label'}
+ const items = [node, {...shape('caption', -4000, 0), kind: 'text'}, newUmlConnection([node], {x: 2400, y: 3000}, {x: 3000, y: 3000})]
  function render(viewport, navigating) {
     cursor = 0
-    const nodes = all(exports.CanvasMinimap({items, viewport, navigating, onNavigate() {}}))
-    return {group: nodes.find(node => node.type === 'g'), marker: nodes.find(node => node.props.fill === '#818cf81a')}
+    const nodes = all(exports.CanvasMinimap({items, viewport, navigating, onNavigate() {}, onFit() {}}))
+    return {group: nodes.find(node => node.props.className === 'uml-minimap-shapes'), marker: nodes.find(node => node.props.className === 'uml-minimap-viewport')}
  }
  const initial = {x: 0, y: 0, width: 300, height: 240}
  const next = {x: 60, y: 30, width: 450, height: 360}
  const before = render(initial, false)
+ assert.equal(before.group.props.children.length, 1)
+ const preview = before.group.props.children[0]
+ assert.match(preview.props.transform, /rotate\(45\) scale\(-1 1\)/)
+ assert.equal(all(preview).find(node => node.type === 'ShapeGeometry').props.item, node)
+ assert.ok(before.marker.props.width > 60, 'far-away connectors and text do not shrink the minimap')
  const moving = render(next, true)
  assert.equal(before.group.props.children, moving.group.props.children)
  assert.equal(before.group.props.transform, moving.group.props.transform)
@@ -243,56 +254,171 @@ test('the minimap reuses its shape layer and changes only the marker during navi
  assert.notEqual(settled.group.props.transform, before.group.props.transform)
 })
 
-test('UML panel widths survive toggles, adapt to the editor, and leave mobile drawers unchanged',()=>{
+test('the minimap fits the visible diagram from both near and far zoom levels', () => {
+ const h = harness(true, [shape('a', 0, 0), shape('b', 450, 300), {...shape('hidden', 4000, 6000), hidden: true}])
+ const minimap = () => h.find(node => node.type === 'CanvasMinimap').props
+ const zoomControls = () => h.find(node => node.type === 'ZoomControls').props
+ minimap().onNavigate(1500, 1800)
+ minimap().onNavigateEnd()
+ assert.equal(zoomControls().zoom, .85, 'navigating the map preserves zoom')
+ minimap().onFit()
+ const centered = minimap().viewport
+ assert.ok(zoomControls().zoom > .85, 'fit zooms in when the diagram is small')
+ assert.ok(Math.abs(centered.x + centered.width / 2 - 325) < 1e-8)
+ assert.ok(Math.abs(centered.y + centered.height / 2 - 230) < 1e-8)
+ assert.ok(centered.x < 0 && centered.y < 0 && centered.x + centered.width > 650 && centered.y + centered.height > 460)
+ zoomControls().onZoom(4)
+ assert.equal(zoomControls().zoom, 4)
+ minimap().onFit()
+ assert.ok(zoomControls().zoom < 4, 'fit zooms out when the diagram is clipped')
+ assert.deepEqual(minimap().viewport, centered)
+ assert.equal(h.writes.length, 0)
+})
+
+test('UML panels collapse to narrow rails and restore their widths',()=>{
  const h=harness(),panel=className=>h.find(n=>n.props.className===className),resizer=side=>h.find(n=>n.type==='WorkshopPanelResizer'&&n.props.side===side)
+ const shapes=()=>h.find(n=>n.type==='ShapeSelector'),layers=()=>h.find(n=>n.type==='UmlLayersPanel')
+ const layersToggle=()=>h.find(n=>n.props['aria-label']==='Layers')
+ const shapesToggle=()=>shapes().props.headerAction.props
+ const inspectorToggle=()=>h.find(n=>n.props.label==='Properties'&&n.props.controls).props
+ assert.equal(h.find(n=>n.props['aria-label']==='Shapes and text'),undefined)
+ assert.ok(shapes())
+ assert.equal(shapes().props.headerLeading.props['aria-label'],'Back to UML diagrams')
+ assert.equal(h.find(n=>n.type==='CanvasToolbar').props.backButton,undefined)
+ assert.equal(shapes().props.onClose,undefined)
  assert.equal(panel('uml-editor-rail').props.style.width,220)
+ assert.equal(panel('uml-editor-inspector'),undefined)
+ assert.equal(h.find(n=>n.props['aria-label']==='Inspector'),undefined)
+ h.card('a').props.onSelect(false,false)
+ h.card('a').props.onDragEnd()
  assert.equal(panel('uml-editor-inspector').props.style.width,248)
+ assert.equal(panel('uml-editor-inspector').props['aria-label'],'Properties')
  resizer('left').props.onResize(340);resizer('right').props.onResize(400)
  assert.equal(panel('uml-editor-rail').props.style.width,340)
  assert.equal(panel('uml-editor-inspector').props.style.width,400)
- h.find(n=>n.type==='ShapeSelector').props.onClose()
- assert.equal(panel('uml-editor-rail'),undefined)
- h.find(n=>n.props['aria-label']==='Layers').props.onClick()
+ layersToggle().props.onClick()
+ assert.ok(shapes())
+ assert.ok(layers())
  assert.equal(panel('uml-editor-rail').props.style.width,340)
- for(let i=0;i<2;i++)h.find(n=>n.props['aria-label']==='Inspector').props.onClick()
+ layers().props.onClose()
+ assert.equal(layers(),undefined)
+ assert.ok(shapes())
+ shapesToggle().onToggle()
+ assert.equal(shapesToggle().expanded,false)
+ assert.equal(panel('uml-editor-rail').props.style.width,40)
+ assert.equal(resizer('left'),undefined)
+ layersToggle().props.onClick()
+ assert.equal(shapesToggle().expanded,true)
+ assert.equal(panel('uml-editor-rail').props.style.width,340)
+ layers().props.onClose()
+ inspectorToggle().onToggle()
+ assert.equal(panel('uml-editor-inspector').props.style.width,40)
+ assert.equal(resizer('right'),undefined)
+ h.key('Escape')
+ assert.equal(panel('uml-editor-inspector'),undefined)
+ h.card('b').props.onSelect(false,false)
+ h.card('b').props.onDragEnd()
+ assert.equal(panel('uml-editor-inspector').props.style.width,40)
+ inspectorToggle().onToggle()
  assert.equal(panel('uml-editor-inspector').props.style.width,400)
- h.resizeEditor(821)
+ h.resizeEditor(821 + umlToolbarWidth)
  assert.ok(Math.abs(821-panel('uml-editor-rail').props.style.width-panel('uml-editor-inspector').props.style.width-320)<.001)
  h.resizeEditor(1400)
  assert.equal(panel('uml-editor-rail').props.style.width,340)
  assert.equal(panel('uml-editor-inspector').props.style.width,400)
  h.setCompact(true)
- h.find(n=>n.props['aria-label']==='Layers').props.onClick()
+ assert.equal(panel('uml-editor-inspector').props['data-compact'],true)
+ assert.equal(h.find(n=>n.type==='ShapePropertiesPanel').props.selectedItem.id,'b')
+ inspectorToggle().onToggle()
+ assert.equal(panel('uml-editor-inspector').props['data-collapsed'],true)
+ inspectorToggle().onToggle()
+ h.canvas().props.onPointerDown(h.event(700,500,{pointerType:'touch'}))
+ h.canvas().props.onPointerUp(h.event(700,500,{pointerType:'touch'}))
+ assert.equal(panel('uml-editor-inspector'),undefined)
+ assert.ok(shapes())
+ assert.equal(shapes().props.allowDrag,false)
+ assert.equal(panel('uml-editor-rail').props['data-compact'],true)
+ shapesToggle().onToggle()
+ assert.equal(panel('uml-editor-rail').props.style.width,40)
+ shapesToggle().onToggle()
+ layersToggle().props.onClick()
+ assert.ok(layers())
+ assert.ok(shapes())
+ assert.equal(h.find(n=>n.type==='ResponsiveWorkshopPanel'&&n.props.title==='Layers').props.open,true)
  assert.equal(panel('uml-editor-rail').props.style,undefined)
  assert.equal(resizer('left'),undefined)
  assert.equal(resizer('right'),undefined)
  assert.equal(h.writes.length,0,'resizing panels never changes the diagram document')
 })
 
-test('the toolbar commits a valid name before saving and undoes names and canvas edits in order',()=>{
+test('the toolbar can disable shape snapping without a selection', () => {
+ const h = harness()
+ const snap = () => all(h.find(n => n.type === 'CanvasToolbar')).find(n => n.props['aria-label'] === 'Snap to shapes')
+ assert.equal(snap().props['aria-pressed'], true)
+ snap().props.onClick()
+ assert.equal(snap().props['aria-pressed'], false)
+
+ function dragNearShape() {
+    h.card('a').props.onSelect(false, false)
+    h.card('a').props.onDragChange({...h.items[0], x: 247}, undefined, false)
+    h.card('a').props.onDragEnd()
+ }
+ dragNearShape()
+ assert.equal(h.items[0].x, 247)
+ snap().props.onClick()
+ dragNearShape()
+ assert.equal(h.items[0].x, 250)
+})
+
+test('selecting an arrow opens its inspector and clicking the canvas hides it', () => {
+ const shapes = [shape('a', 0, 0), shape('b', 450, 300)]
+ const link = newUmlConnection(shapes, {x: 200, y: 80}, {x: 450, y: 380}, 'directed')
+ const h = harness(true, [...shapes, link])
+ h.find(node => node.type === 'UmlConnectionsLayer').props.onSelect(link.id, false)
+ assert.equal(h.find(node => node.type === 'UmlConnectorPanel').props.item.id, link.id)
+ h.canvas().props.onPointerDown(h.event(700, 500))
+ h.up(700, 500)
+ assert.equal(h.find(node => node.props.className === 'uml-editor-inspector'), undefined)
+})
+
+test('the diagram title enters input mode, commits before saving, and supports undo and redo',()=>{
  const h=harness()
- const name=()=>h.find(n=>n.type==='CanvasToolbar').props.nameInput
- const input=value=>{name().props.onChange({target:{value}});h.render()}
+ const toolbar=()=>h.find(n=>n.type==='CanvasToolbar')
+ const name=()=>h.find(n=>n.type==='ShapeSelector').props.headerTitle
+ const edit=value=>{name().props.onClick();assert.equal(name().type,'input');name().props.onChange({target:{value}})}
  const toolbarButton=label=>h.find(n=>n.props['aria-label']===label)
 
- input('   ');name().props.onBlur();assert.equal(name().props.value,'Model')
+ assert.equal(toolbar().props.diagramTitle,undefined)
+ assert.equal(name().type,'button')
+ assert.equal(name().props.children,'Model')
+ edit('   ');name().props.onBlur();assert.equal(name().props.children,'Model')
+ edit('Discard this');name().props.onKeyDown({key:'Escape',nativeEvent:{},preventDefault(){}})
+ assert.equal(name().props.children,'Model')
  h.find(n=>n.type==='ShapeSelector').props.onAdd(umlPresets.find(p=>p.changes.umlSymbol==='state'))
- input('  Checkout  ')
+ edit('  Checkout  ');h.render()
  h.listeners.get('keydown').forEach(fn=>fn({key:'s',ctrlKey:true,preventDefault(){}}))
  assert.deepEqual(h.saves,['Checkout'])
- assert.equal(name().props.value,'Checkout')
+ assert.equal(name().props.children,'Checkout')
  assert.equal(h.items.length,3)
 
  toolbarButton('Undo diagram change').props.onClick()
- assert.equal(name().props.value,'Model')
+ assert.equal(name().props.children,'Model')
  assert.equal(h.items.length,3)
  toolbarButton('Undo diagram change').props.onClick()
  assert.equal(h.items.length,2)
  toolbarButton('Redo diagram change').props.onClick()
  toolbarButton('Redo diagram change').props.onClick()
- assert.equal(name().props.value,'Checkout')
+ assert.equal(name().props.children,'Checkout')
  assert.equal(h.items.length,3)
- assert.equal(harness(false).find(n=>n.type==='CanvasToolbar').props.nameInput.props.readOnly,true)
+ h.find(n=>n.type==='ShapeSelector').props.headerAction.props.onToggle()
+ assert.equal(name(),undefined)
+ toolbar().props.diagramTitle.props.onClick()
+ assert.equal(name().type,'input')
+ assert.equal(name().props.value,'Checkout')
+ const readOnlyTitle=harness(false).find(n=>n.type==='CanvasToolbar').props.diagramTitle
+ assert.equal(readOnlyTitle.type,'span')
+ assert.equal(readOnlyTitle.props['data-tooltip'],'Model')
+ assert.equal(harness(false).find(n=>n.type==='CanvasToolbar').props.backButton.props['aria-label'],'Back to UML diagrams')
 })
 
 test('UML keeps the zoom and position of each diagram when reopened', t => {
@@ -316,6 +442,46 @@ test('dragging an edge creates one attached connection at world coordinates and 
  h.key('z',{ctrlKey:true});assert.equal(h.items.length,2);h.key('z',{ctrlKey:true,shiftKey:true});assert.equal(h.items.length,3)
  const a=h.card('a');a.props.onChange({...a.props.item,x:120,width:300,rotation:90});h.render();assert.deepEqual(umlEndpointPoint(h.items,h.items[2].connection.start),umlAnchorPoint(h.items[0],'right'))
 })
+
+test('connection points sit above the line layer and an existing line can share a use case port', () => {
+ const useCase = {...shape('use-case',0,0),umlSymbol:'use-case'}
+ const target = shape('target',450,300)
+ const items = [useCase,target]
+ const bottom = {shapeId:useCase.id,side:'bottom',offset:.5}
+ const existing = newUmlConnection(items,bottom,{x:100,y:420})
+ const h = harness(true,[...items,existing])
+ const overlay = h.find(n=>n.props.className==='uml-port-layer')
+ assert.ok(overlay.props.style.zIndex > h.items.length+3)
+
+ h.handle(useCase.id,'bottom').props.onPointerDown(h.event(100,184))
+ h.up(450,380)
+ assert.equal(h.items.length,4)
+ assert.equal(h.items[2].id,existing.id)
+ assert.deepEqual({...h.items[3].connection.start},bottom)
+ assert.equal(h.items[3].connection.end.shapeId,target.id)
+})
+test('occupied circle sides block new drops and reconnections without changing existing arrows', () => {
+ const source = shape('a', 0, 0)
+ const circle = {...shape('circle', 450, 300), umlSymbol: 'flow-final'}
+ const start = {shapeId: source.id, side: 'right', offset: .5}
+ const end = {shapeId: circle.id, side: 'left', offset: .5}
+ const link = newUmlConnection([source, circle], start, end)
+ const free = newUmlConnection([source, circle], start, {x: 350, y: 540})
+ const h = harness(true, [source, circle, link, free])
+ assert.equal(h.handle(circle.id, 'left'), undefined)
+ assert.ok(h.handle(circle.id, 'top'))
+ const rim = umlAnchorPoint(circle, 'left')
+ h.handle(source.id, 'right').props.onPointerDown(h.event(200, 80))
+ h.up(rim.x, rim.y)
+ assert.equal(h.writes.length, 0)
+ h.find(node => node.type === 'UmlConnectionsLayer').props.onEndpoint(h.event(350, 540), free.id, 'end')
+ h.up(rim.x, rim.y)
+ assert.equal(h.writes.length, 0)
+ h.handle(circle.id, 'top').props.onClick({detail: 0})
+ assert.equal(h.items.at(-1).connection.start.side, 'top')
+ assert.deepEqual(umlConnectionRoute(h.items, h.items.at(-1)).start, umlAnchorPoint(circle, 'top'))
+ assert.equal(h.handle(circle.id, 'top'), undefined)
+})
 test('connections reconnect, accept a waypoint, edit their labels and delete with their endpoint',()=>{
  const h=harness();h.handle('a','right').props.onPointerDown(h.event(200,80));h.up(450,380);let layer=h.find(n=>n.type==='UmlConnectionsLayer'),id=h.items[2].id
  layer.props.onEndpoint(h.event(450,380),id,'end');h.up(850,250);assert.deepEqual({...h.items[2].connection.end},{x:850,y:250})
@@ -323,12 +489,40 @@ test('connections reconnect, accept a waypoint, edit their labels and delete wit
  layer=h.find(n=>n.type==='UmlConnectionsLayer');layer.props.onEditLabel(id);assert.ok(h.find(n=>n.type==='UmlConnectionLabelEditor'));const panel=h.find(n=>n.type==='UmlConnectorPanel');panel.props.onChange({...panel.props.item,text:'save()',connection:{...panel.props.item.connection,guard:'valid',targetMultiplicity:'0..*'}});h.render();assert.equal(h.items[2].text,'save()')
  const a=h.card('a');a.props.onSelect(false,false);a.props.onDragEnd();h.key('Delete');assert.equal(h.items.some(n=>n.connection),false);assert.deepEqual(Array.from(h.items,n=>n.id),['b'])
 })
+
+test('elbow segment dragging saves once and holding a manual segment resets its route', () => {
+ const a=shape('a',0,0), b=shape('b',450,300), nodes=[a,b]
+ const original=newUmlConnection(nodes,{shapeId:'a',side:'right',offset:.5},{shapeId:'b',side:'left',offset:.5})
+ const h=harness(true,[...nodes,original])
+ const layer=()=>h.find(node=>node.type==='UmlConnectionsLayer').props
+ const route=()=>umlConnectionRoute(h.items,h.items[2])
+ const points=route().points
+ layer().onSegment(h.event(325,230),original.id,1,false,points)
+ h.move(385,260)
+ assert.equal(h.writes.length,0)
+ h.up(385,260)
+ assert.equal(h.writes.length,1)
+ assert.equal(h.items[2].connection.orthogonalBends,true)
+ assert.deepEqual(h.items[2].connection.bends.map(p=>p.x),[385,385])
+ layer().onSegment(h.event(385,230),original.id,1,false,route().points)
+ h.settleNavigation()
+ h.up(385,230)
+ assert.equal(h.writes.length,2)
+ assert.equal(h.items[2].connection.bends.length,0)
+ h.key('z',{ctrlKey:true})
+ assert.equal(h.items[2].connection.bends.length,2)
+})
 test('cancelled, tiny, escaped and blurred drags never commit a connection',()=>{
  for(const method of ['cancel','escape','blur','tiny']){const h=harness();h.handle('a','right').props.onPointerDown(h.event(200,80));if(method!=='tiny')h.move(400,200);if(method==='cancel')h.canvas().props.onPointerCancel();if(method==='escape')h.key('Escape');if(method==='blur')h.listeners.get('blur').forEach(fn=>fn());h.up(method==='tiny'?201:450,method==='tiny'?80:380);assert.equal(h.writes.length,0,method)}
 })
 test('palette stays open, relationship choice changes the connector tool, and read-only/locked nodes cannot be dragged',()=>{
  const h=harness(),preset=umlPresets.find(p=>p.changes.umlSymbol==='state');h.find(n=>n.type==='ShapeSelector').props.onAdd(preset);assert.ok(h.find(n=>n.type==='ShapeSelector'));assert.equal(h.items.length,3)
- h.find(n=>n.type==='ShapeSelector').props.onAdd(umlPresets.find(p=>p.changes.umlSymbol==='composition'));assert.equal(h.items.length,3,'a relationship selects a tool, not a standalone arrow glyph');assert.equal(h.find(n=>n.props['aria-label']==='Connection type').props.value,'composition')
+ const removedControls = ['Connect shapes','Connection type','Default connection routing']
+ assert.equal(h.find(n=>removedControls.includes(n.props['aria-label'])),undefined)
+ h.find(n=>n.type==='ShapeSelector').props.onAdd(umlPresets.find(p=>p.changes.umlSymbol==='composition'))
+ assert.equal(h.items.length,3,'a relationship preset selects a tool')
+ h.handle('a','right').props.onPointerDown(h.event(200,80));h.up(450,380)
+ assert.equal(h.items[3].umlSymbol,'composition')
  const readonly=harness(false);assert.equal(readonly.handle('a','right'),undefined);assert.equal(readonly.card('a').props.canDrag,false);assert.equal(readonly.find(n=>n.type==='ShapeSelector'),undefined)
  const locked=harness(true,[{...shape('a',0,0),locked:true}]);assert.equal(locked.handle('a','right'),undefined);assert.equal(locked.card('a').props.canDrag,false);locked.card('a').props.onSelect(false,false);locked.card('a').props.onDragEnd();locked.key('Delete');assert.equal(locked.items.length,1)
 })

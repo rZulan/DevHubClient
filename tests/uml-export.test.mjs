@@ -43,6 +43,20 @@ test('SVG exports the current theme’s shape and connection colors', () => {
     assert.doesNotMatch(dark, /stroke="#ffff00"/)
 })
 
+test('SVG exports rounded elbows, custom markers and stroke opacity without editing handles', () => {
+    const diagram = fixture(), edge = diagram.items[2]
+    Object.assign(edge, {cornerRadius: 25, connection: {...edge.connection, routing: 'orthogonal',
+        start: {x: 0, y: 0}, end: {x: 125, y: 100}, bends: [{x: 65, y: 0}, {x: 65, y: 100}],
+        orthogonalBends: true, startMarker: 'none', endMarker: 'circle', markerScale: 1.5, opacity: .65}})
+    const svg = umlSvg(diagram)
+    assert.match(svg, /class="uml-connection-line" d="[^"]* Q/)
+    assert.match(svg, /marker-end="url\(#/)
+    assert.doesNotMatch(svg, /marker-start="url\(#/)
+    assert.match(svg, /markerWidth="21"/)
+    assert.match(svg, /opacity="0\.65"/)
+    assert.doesNotMatch(svg, /class="uml-segment-handle"/)
+})
+
 test('hidden nodes and their incident edges do not leak into an export or break rendering',()=>{
  const diagram=fixture();diagram.items[1].hidden=true;const svg=umlSvg(diagram);assert.equal(svg.includes('Related'),false);assert.equal(svg.includes('owns'),false);assert.equal(svg.includes('marker-start='),false)
  const empty=umlSvg({...diagram,items:[]});assert.match(empty,/<svg/);assert.equal(empty.includes('NaN'),false)
