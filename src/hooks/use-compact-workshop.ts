@@ -3,7 +3,14 @@ import {createContext, useCallback, useContext, useSyncExternalStore} from "reac
 export const WorkshopContentWidthContext = createContext<number | null>(null)
 
 export function useCompactWorkshop(maxWidth = 1100) {
-    const query = `(max-width: ${maxWidth}px)`
+    return useMediaQuery(`(max-width: ${maxWidth}px)`)
+}
+
+export function useWorkshopTouchLandscape() {
+    return useMediaQuery("(orientation: landscape) and (pointer: coarse) and (max-width: 1366px)")
+}
+
+function useMediaQuery(query: string) {
     const subscribe = useCallback((listener: () => void) => {
         const media = window.matchMedia(query)
         media.addEventListener("change", listener)

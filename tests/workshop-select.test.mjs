@@ -1,18 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {createRequire} from 'node:module'
-import vm from 'node:vm'
-import ts from 'typescript'
 import {createElement as h, Fragment} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
+import {WorkshopSelect} from './fixtures/workshop-select.mjs'
 
-const require = createRequire(import.meta.url), exports = {}
-const source = ts.transpileModule(readFileSync(new URL('../src/features/workshop/workshop-select.tsx', import.meta.url), 'utf8'), {
-    compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX},
-}).outputText
-vm.runInNewContext(source, {exports, require})
-const render = (props, children) => renderToStaticMarkup(h(exports.WorkshopSelect, props, children))
+const render = (props, children) => renderToStaticMarkup(h(WorkshopSelect, props, children))
 
 test('empty-value options remain real choices and retain their form value', () => {
     const html = render({name:'category', value:'', 'aria-label':'Category'}, [h('option',{key:'empty',value:''},'Uncategorized'),h('option',{key:'api',value:'api'},'API')])

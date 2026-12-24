@@ -4,7 +4,7 @@ import {Tooltip as TooltipPrimitive} from "radix-ui"
 type TooltipPosition = Pick<ComponentProps<typeof TooltipPrimitive.Content>, "side" | "align" | "onEscapeKeyDown">
 
 export const tooltipDelay = 350
-export const tooltipClassName = "z-[60] flex max-w-[min(16rem,calc(100vw-1rem))] items-center gap-2 rounded-lg border border-border bg-popover px-2.5 py-1.5 text-xs font-medium text-popover-foreground shadow-lg motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:duration-150"
+export const tooltipClassName = "pointer-events-none z-[60] flex max-w-[min(16rem,calc(100vw-1rem))] select-none items-center gap-2 rounded-lg border border-border bg-popover px-2.5 py-1.5 text-xs font-medium text-popover-foreground shadow-lg motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:duration-150"
 
 export function Tooltip({children, label, shortcut, side = "bottom", align, onEscapeKeyDown}: TooltipPosition & {
     children: ReactElement
@@ -12,7 +12,7 @@ export function Tooltip({children, label, shortcut, side = "bottom", align, onEs
     shortcut?: string
 }) {
     return (
-        <TooltipPrimitive.Provider delayDuration={tooltipDelay}>
+        <TooltipPrimitive.Provider delayDuration={tooltipDelay} disableHoverableContent>
             <TooltipPrimitive.Root>
                 <TooltipPrimitive.Trigger asChild onFocus={event => {
                     if (!event.currentTarget.matches(":focus-visible")) event.preventDefault()

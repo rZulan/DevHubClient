@@ -1,37 +1,97 @@
-.workshop-member-overview {
-    position: relative;
-    z-index: 50;
-    display: grid;
-    gap: .75rem;
+.workshop-member-panel {
     width: 15.5rem;
-    max-width: var(--radix-popover-content-available-width);
-    max-height: min(22rem, var(--radix-popover-content-available-height));
-    overflow: auto;
+    min-width: 0;
+    overflow-y: auto;
     overscroll-behavior: contain;
     padding: .75rem;
     border: 1px solid color-mix(in oklab, var(--border) 85%, var(--primary));
     border-radius: .5rem;
     background: var(--popover);
     color: var(--popover-foreground);
+    font-size: .75rem;
     box-shadow: 0 .75rem 2rem rgb(0 0 0 / .22), 0 .125rem .375rem rgb(0 0 0 / .12);
 }
 
-.workshop-member-overview > header {
+.workshop-member-panel-header {
     display: flex;
     align-items: center;
+    flex: none;
     gap: .5rem;
-    padding-bottom: .625rem;
+    padding: 0 0 .625rem;
     border-bottom: 1px solid var(--border);
 }
 
-.workshop-member-overview > header > div {
+.workshop-member-identity {
     flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
 }
 
-.workshop-member-overview h2 { font-size: .875rem; font-weight: 650; }
-.workshop-member-overview > header p { color: var(--muted-foreground); font-size: .75rem; }
+.workshop-member-name {
+    display: block;
+    color: var(--popover-foreground);
+    font-size: .875rem;
+    line-height: 1.25rem;
+    font-weight: 650;
+}
+
+.workshop-member-handle { color: var(--muted-foreground); font-size: .75rem; line-height: 1rem; font-weight: 400; }
+
+.workshop-member-menu {
+    --member-menu-highlight: color-mix(in oklab, var(--primary) 10%, var(--muted));
+    display: flex;
+    flex-direction: column;
+    direction: ltr;
+    gap: .125rem;
+    max-width: min(calc(100vw - 1rem), var(--radix-context-menu-content-available-width, 100vw));
+    max-height: min(22rem, var(--radix-context-menu-content-available-height, 100dvh));
+}
+
+.workshop-member-menu > .workshop-member-panel-header { margin-bottom: .375rem; }
+
+.workshop-member-menu :is([data-slot="context-menu-item"], [data-slot="context-menu-sub-trigger"], [data-slot="context-menu-checkbox-item"]) {
+    min-height: 2rem;
+    flex: none;
+    gap: .5rem;
+    border-radius: .375rem;
+    font-size: .75rem;
+    font-weight: 550;
+}
+
+.workshop-member-menu :is([data-slot="context-menu-item"], [data-slot="context-menu-sub-trigger"]) {
+    display: grid;
+    grid-template-columns: .875rem minmax(0, 1fr);
+    padding: .3125rem .5rem;
+}
+
+.workshop-member-menu :is([data-slot="context-menu-item"], [data-slot="context-menu-sub-trigger"]) > span { grid-column: 2; }
+
+.workshop-member-menu :is([role="menuitem"], [role="menuitemcheckbox"]):is([data-highlighted], [aria-expanded="true"]) {
+    background: var(--member-menu-highlight);
+    color: var(--popover-foreground);
+}
+
+.workshop-member-menu .context-menu-submenu-arrow { grid-column: 1; color: var(--muted-foreground); transition: none; }
+.workshop-member-menu-divider { flex: none; margin: .25rem .5rem; }
+.workshop-member-menu [data-variant="destructive"] { color: var(--destructive); }
+.workshop-member-menu [data-variant="destructive"][data-highlighted] { background: color-mix(in oklab, var(--destructive) 12%, var(--popover)); color: var(--destructive); }
+
+.workshop-member-submenu-heading { flex: none; padding: .375rem .5rem; color: var(--muted-foreground); font-weight: 600; }
+.workshop-member-submenu [data-slot="context-menu-checkbox-item"] { padding-inline-end: .5rem; }
+.workshop-member-submenu [data-slot="context-menu-checkbox-item"][data-state="checked"] > span:first-child { color: var(--popover-foreground); }
+.workshop-member-menu-dot { width: .5rem; height: .5rem; flex: none; border-radius: 50%; }
+.workshop-member-menu-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workshop-member-menu-badge { margin-inline-start: auto; flex: none; border-radius: .25rem; padding: .125rem .375rem; background: var(--muted); color: var(--muted-foreground); font-size: .6875rem; }
+
+.workshop-member-overview {
+    position: relative;
+    z-index: 50;
+    display: grid;
+    gap: .75rem;
+    max-width: min(calc(100vw - 1rem), var(--radix-popover-content-available-width, 100vw));
+    max-height: min(22rem, var(--radix-popover-content-available-height, 100dvh));
+}
+
 .workshop-member-overview > header button { align-self: flex-start; color: var(--muted-foreground); }
 .workshop-member-overview h3 { margin-bottom: .375rem; font-size: .75rem; font-weight: 650; }
 .workshop-member-overview h3 span { margin-left: .25rem; color: var(--muted-foreground); font-weight: 400; }

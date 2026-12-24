@@ -201,7 +201,7 @@ export function WorkshopProjectDetailPage() {
                     <section className="project-detail-section" aria-labelledby="project-tasks-title">
                         <div className="project-detail-section-heading">
                             <h2 id="project-tasks-title">Tasks</h2>
-                            <Link to={`/workshop/${organization.id}/todo?project=${project.id}`} onClick={() => selectProject(project.id)}>View TODOs<ArrowUpRight/></Link>
+                            <Link to={`/workshop/${organization.id}/todo?project=${project.id}`} onClick={() => selectProject(project.id)}>View To-Do<ArrowUpRight/></Link>
                         </div>
                         {projectTasks.length > 0 ? <>
                             <div className="project-detail-task-progress">

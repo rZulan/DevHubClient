@@ -28,7 +28,6 @@ import {WorkshopNotifications} from "@/features/workshop/workshop-notifications"
 import {ConnectionLightning, ConnectionLightningProvider} from "@/features/workshop/connections/connection-lightning"
 import {WorkshopStorageNotice} from "@/features/workshop/workshop-limit-notices"
 import {ThemeToggle} from "@/components/theme-toggle"
-import {UnderConstructionIndicator} from "@/components/under-construction-indicator"
 import {UserAvatar} from "@/components/user-avatar"
 import {WorkspaceAvatar} from "@/features/workshop/workspace-avatar"
 import {Avatar, AvatarFallback, AvatarImage} from "@/components/ui/avatar"
@@ -86,8 +85,9 @@ import {ProjectToolsNavigation} from "@/features/workshop/project-tools-navigati
 import {WorkshopNavigationGroup} from "@/features/workshop/workshop-navigation-group"
 import {WorkshopHistoryButtons} from "@/features/workshop/workshop-history-buttons"
 import {organizationNavigation} from "@/features/workshop/workshop-navigation"
+import {calendarView} from "@/features/workshop/calendar-view"
 import {projectNavigationCategories, projectToolLabels} from "@/features/workshop/project-tools"
-import {useCompactWorkshop, WorkshopContentWidthContext} from "@/hooks/use-compact-workshop"
+import {useCompactWorkshop, useWorkshopTouchLandscape, WorkshopContentWidthContext} from "@/hooks/use-compact-workshop"
 import "@/features/workshop/workshop-responsive.css"
 import {ResponsiveWorkshopPanel} from "@/features/workshop/responsive-workshop-panel"
 import {
@@ -111,6 +111,7 @@ export type WorkshopOutletContext = {
     previewColorScheme: (scheme?: ColorScheme) => void
     setDashboardEditing?: (editing: boolean) => void
     dashboardPickerDock?: HTMLElement | null
+    pageFullscreen?: boolean
     presenceByUserId?: ReadonlyMap<string, WorkshopPresenceStatus>
 }
 
@@ -137,7 +138,6 @@ const connectableTools: Record<string, string> = {
     todo: "todo", calendar: "calendar", "bug-reports": "bug-reports", sdlc: "sdlc", erd: "erd",
     uml: "uml", "project-wiki": "wiki", notes: "notes",
 }
-const constructionPages = new Set(["dashboard", "sdlc", "projects", "project-detail", "bug-reports"])
 
 export function WorkshopLayout() {
     const {organizationId} = useParams()
@@ -160,7 +160,9 @@ export function WorkshopLayout() {
     const [dashboardPickerDock, setDashboardPickerDock] = useState<HTMLElement | null>(null)
     const mainColumn = useRef<HTMLElement>(null)
     const [contentWidth, setContentWidth] = useState<number | null>(null)
-    const compact = useCompactWorkshop()
+    const compactViewport = useCompactWorkshop()
+    const touchLandscape = useWorkshopTouchLandscape()
+    const compact = compactViewport || touchLandscape
     const compactMembers = useCompactWorkshop(1400)
     const stackMemberOverview = useCompactWorkshop(640)
     const [navigationOpen, setNavigationOpen] = useState(false)
@@ -336,12 +338,14 @@ export function WorkshopLayout() {
         : location.pathname.includes("/settings")
             ? "settings"
             : location.pathname.split("/").at(-1) ?? "dashboard"
+    const personalCalendar = activePath === "calendar" && calendarView(new URLSearchParams(location.search).get("view")) === "personal"
+    const pageTitle = personalCalendar ? "Personal Calendar" : pageTitles[activePath] ?? "Workshop"
+    const activeToolCategory = projectNavigationCategories.find(category => category.tools.some(path => path === activePath))
 
     useEffect(() => {
-        const category = projectNavigationCategories.find(group => group.tools.some(path => path === activePath))
-        if (category) setProjectGroupsOpen(current => ({...current, [category.id]: true}))
+        if (activeToolCategory) setProjectGroupsOpen(current => ({...current, [activeToolCategory.id]: true}))
         if (activePath === "project-detail") setProjectsOpen(true)
-    }, [activePath])
+    }, [activePath, activeToolCategory])
 
     const accessDenied = membershipError && "status" in membershipError &&
         (membershipError.status === 403 || membershipError.status === 404)
@@ -414,6 +418,7 @@ export function WorkshopLayout() {
         previewColorScheme,
         setDashboardEditing,
         dashboardPickerDock,
+        pageFullscreen,
     }
     const sidebarMembers = memberGroups.flatMap(group => group.members)
     const sidebarOrganization = {...organization, members: [
@@ -423,7 +428,8 @@ export function WorkshopLayout() {
 
     return <ConnectionLightningProvider organizationId={activeOrganizationId} projectId={isPersistedOrganization ? project?.id : undefined}
         todoCalendarEnabled={project?.todoCalendarEnabled !== false}>
-        <div className={cn("workshop-shell", (compactMembers || !membersOpen) && "members-collapsed")} data-page-fullscreen={pageFullscreen || undefined}>
+        <div className={cn("workshop-shell", (compactMembers || !membersOpen) && "members-collapsed")} data-page-fullscreen={pageFullscreen || undefined}
+             data-compact-navigation={compact || undefined}>
             <TooltipHost key={location.pathname}/>
             <ResponsiveWorkshopPanel compact={compact} open={navigationOpen} onOpenChange={setNavigationOpen} title="Zhimera" side="left">
             <aside className="workshop-sidebar">
@@ -464,10 +470,10 @@ export function WorkshopLayout() {
                 </div>
 
                 <nav aria-label="Workshop navigation" className="workshop-nav">
-                    <WorkshopNavigationGroup title="Organization" items={organizationNavigation} activePath={activePath} underConstruction dashboardEditing={dashboardEditing}/>
+                    <WorkshopNavigationGroup title="Organization" items={organizationNavigation} activePath={activePath} dashboardEditing={dashboardEditing}/>
                     {projectNavigationCategories.map(category => <ProjectToolsNavigation key={`${user?.id}:${activeOrganizationId}:${category.id}`} userId={user?.id ?? "current"}
                         organizationId={activeOrganizationId} projectId={project?.id} isPersistedOrganization={isPersistedOrganization}
-                        category={category} expanded={projectGroupsOpen[category.id] ?? true}
+                        category={category} active={category === activeToolCategory} expanded={projectGroupsOpen[category.id] ?? true}
                         onToggle={() => setProjectGroupsOpen(current => ({...current, [category.id]: !current[category.id]}))}/>)}
                     <div className={cn("workshop-nav-group workshop-projects-group", projectsOpen && "open")}>
                         <div className="workshop-projects-heading">
@@ -478,7 +484,7 @@ export function WorkshopLayout() {
                                 )}
                                 end to="projects"
                             >
-                                <span className="workshop-construction-label">Projects<UnderConstructionIndicator/></span>
+                                Projects
                             </NavLink>
                             <button
                                 aria-label={projectsOpen ? "Collapse projects" : "Expand projects"}
@@ -507,7 +513,7 @@ export function WorkshopLayout() {
                                                 data-tooltip={`${candidate.name}${isCurrent ? " — current project" : ""}`}
                                                 to={`projects/${candidate.id}`}
                                             >
-                                                <span className="workshop-construction-label"><span className="workshop-project-name">{candidate.name}</span><UnderConstructionIndicator/></span>
+                                                <span>{candidate.name}</span>
                                                 {isCurrent && <i aria-hidden="true" className="workshop-current-project-dot"/>}
                                             </NavLink>
                                         </ContextMenuTrigger>
@@ -547,8 +553,8 @@ export function WorkshopLayout() {
                     <Link onClick={clearWorkshopResumePath} to="/"><ArrowLeft aria-hidden="true"/><span>Back to Zhimera</span></Link>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button className={`workshop-sidebar-user status-${currentStatus} h-auto`} type="button"
-                                    variant="ghost">
+                            <Button className="workshop-sidebar-user h-auto" type="button" variant="ghost"
+                                    data-presence-status={currentStatus}>
                 <span className="workshop-sidebar-user-avatar">
                   {user ? <UserAvatar className="size-8" user={user}/> :
                       <span className="workshop-user-fallback">YO</span>}
@@ -564,7 +570,7 @@ export function WorkshopLayout() {
                                 value={currentStatus}
                             >
                                 {(Object.entries(statusLabels) as [Exclude<WorkshopPresenceStatus, "offline">, string][]).map(([value, label]) => (
-                                    <DropdownMenuRadioItem key={value} value={value}>
+                                    <DropdownMenuRadioItem key={value} value={value} data-presence-status={value}>
                                         <i className={`workshop-status-dot presence-${value}`}/>
                                         <span><strong>{label}</strong>{value === "invisible" &&
                                             <small>Appear offline</small>}</span>
@@ -595,9 +601,10 @@ export function WorkshopLayout() {
                     <div className="workshop-topbar-title connection-node-anchor">
                         <div className="workshop-topbar-heading">
                             <WorkshopHistoryButtons/>
-                            <h1 className="workshop-construction-label" data-tooltip={pageTitles[activePath] ?? "Workshop"}><span>{pageTitles[activePath] ?? "Workshop"}</span>{constructionPages.has(activePath) && <UnderConstructionIndicator/>}
-                                {connectableTools[activePath] && <ConnectionLightning key={`${project?.id}:${activePath}`}
-                                    node={{kind: connectableTools[activePath], label: pageTitles[activePath]}}
+                            <h1 data-tooltip={pageTitle}>
+                                <span>{pageTitle}</span>
+                                {!personalCalendar && connectableTools[activePath] && <ConnectionLightning key={`${project?.id}:${activePath}`}
+                                    node={{kind: connectableTools[activePath], label: pageTitle}}
                                     scope={{organizationId: activeOrganizationId, projectId: project?.id, isPersistedOrganization}}/>}
                             </h1>
                         </div>
@@ -618,7 +625,7 @@ export function WorkshopLayout() {
                                     <SelectValue placeholder="No project yet"/>
                                 </SelectTrigger>
                                 <SelectContent position="popper" align="start"
-                                               className="workshop-project-select-menu w-(--radix-select-trigger-width) min-w-0">
+                                               className="w-(--radix-select-trigger-width) min-w-0">
                                     <SelectGroup className="grid grid-cols-1 gap-0.5">
                                         {visibleProjects.map((candidate) => (
                                             <SelectItem className="py-2 [&>span:last-child]:min-w-0" key={candidate.id}

@@ -3,7 +3,7 @@ export const projectToolIds = ["todo", "notes", "erd", "sdlc", "calendar", "bug-
 export type ProjectToolId = typeof projectToolIds[number]
 export type ToolPreferences = { order: ProjectToolId[]; hidden: ProjectToolId[] }
 export const projectToolLabels: Record<ProjectToolId, string> = {
-    todo: "To-do",
+    todo: "To-Do",
     notes: "Notes",
     erd: "ERD",
     sdlc: "SDLC Roadmap",

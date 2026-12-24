@@ -1,3 +1,10 @@
+/* Radix wraps the viewport in a region. Keep it out of the dialog's grid or flex flow. */
+.workshop-toast-host {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
 .workshop-toast-viewport {
     --toast-gutter: 16px;
     --toast-right: calc(var(--toast-members-offset, 0px) + max(var(--toast-gutter), env(safe-area-inset-right)));

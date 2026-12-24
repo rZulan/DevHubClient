@@ -105,7 +105,7 @@ export function Fixture() {
             <label style={{display: "block", fontSize: 10, padding: 10}}>Preview theme<select aria-label="Preview theme" value={theme} onChange={event => setTheme(event.target.value)} style={{display: "block", padding: 5, width: "100%"}}><option value="light">Light</option><option value="dark-neutral">Dark</option><option value="dark">Dark green</option></select></label>
             <label style={{display: "block", fontSize: 10, padding: 10}}>Sidebar preview user<select aria-label="Sidebar preview user" value={sidebarUser} onChange={event => setSidebarUser(event.target.value)} style={{display: "block", marginTop: 6, border: "1px solid var(--border)", padding: 5, width: "100%"}}><option value="current">Current user</option><option value="teammate">Teammate</option></select></label>
             <nav className="workshop-nav" aria-label="Workshop navigation">
-            <WorkshopNavigationGroup title="Organization" items={organizationNavigation} activePath={location.pathname.slice(1)} underConstruction/>
+            <WorkshopNavigationGroup title="Organization" items={organizationNavigation} activePath={location.pathname.slice(1)}/>
 
             {projectNavigationCategories.map(category => <ProjectToolsNavigation key={`${sidebarUser}:${category.id}`} userId={sidebarUser} organizationId="tools-preview" category={category} expanded={expanded[category.id]} onToggle={() => setExpanded(current => ({...current, [category.id]: !current[category.id]}))}/>)}
             </nav>

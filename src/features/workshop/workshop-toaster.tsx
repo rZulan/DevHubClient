@@ -28,6 +28,11 @@ export function WorkshopToaster() {
                 <Toast.Close className="workshop-toast-close" aria-label={`Dismiss ${item.title.toLowerCase()}`}><X aria-hidden="true"/></Toast.Close>
             </Toast.Root>
         })}
-        {createPortal(<Toast.Viewport ref={viewport} popover="manual" aria-live="off" className="workshop-toast-viewport" label="Workshop messages ({hotkey})"/>, typeof HTMLElement.prototype.showPopover === "function" ? announcer ?? document.body : document.body)}
+        {createPortal(
+            <div className="workshop-toast-host">
+                <Toast.Viewport ref={viewport} popover="manual" aria-live="off" className="workshop-toast-viewport" label="Workshop messages ({hotkey})"/>
+            </div>,
+            typeof HTMLElement.prototype.showPopover === "function" ? announcer ?? document.body : document.body,
+        )}
     </Toast.Provider>
 }

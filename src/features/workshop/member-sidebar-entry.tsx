@@ -1,6 +1,6 @@
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {type FormEvent, type ReactNode, useId, useState} from "react"
-import {Pencil, ShieldCheck, UserMinus, Users, X} from "lucide-react"
+import {UserMinus, X} from "lucide-react"
 import {Popover} from "radix-ui"
 import {useAppSelector} from "@/app/hooks"
 import {Button} from "@/components/ui/button"
@@ -66,7 +66,10 @@ export function MemberSidebarEntry({organization, member, teamsStatus, overviewS
     const canChangeNickname = hasWorkshopPermission(organization, currentUserId, "Change nicknames")
     const roles = organization.roles.filter(role => !role.isOwnerRole && !role.isDefaultRole && canManageWorkshopRole(organization, currentUserId, role))
     const teams = organization.teams
-    const hasActions = canManageMember || canChangeRoles || canChangeTeams || canChangeNickname
+    const showRoles = canChangeRoles && roles.length > 0
+    const showTeams = canChangeTeams && teams.length > 0
+    const hasMemberActions = showRoles || showTeams || canChangeNickname
+    const hasActions = hasMemberActions || canManageMember
     const busy = roleState.isLoading || addTeamState.isLoading || removeTeamState.isLoading || nicknameState.isLoading || kickState.isLoading
 
     async function toggleRole(roleId: string, assigned: boolean) {
@@ -116,13 +119,19 @@ export function MemberSidebarEntry({organization, member, teamsStatus, overviewS
     }
 
     const trigger = <Popover.Trigger asChild>{children}</Popover.Trigger>
-    const memberMenu = hasActions ? <ContextMenu onOpenChange={open => {if (open) setOverviewOpen(false)}}><ContextMenuTrigger asChild>{trigger}</ContextMenuTrigger><ContextMenuContent className="workshop-member-menu" collisionPadding={8}>
-            <ContextMenuLabel className="workshop-member-menu-heading"><strong>{member.name}</strong><small>@{member.username}</small></ContextMenuLabel>
-            <ContextMenuSeparator/>
-            {canChangeRoles && roles.length > 0 && <ContextMenuSub>
-                <ContextMenuSubTrigger><ShieldCheck/> Assign/remove role</ContextMenuSubTrigger>
-                <ContextMenuSubContent className="workshop-member-menu workshop-member-submenu">
-                    <ContextMenuLabel>Roles</ContextMenuLabel><ContextMenuSeparator/>
+    // Radix uses the menu direction for submenu placement and horizontal arrow keys.
+    const memberMenu = hasActions ? <ContextMenu dir="rtl" onOpenChange={open => {if (open) setOverviewOpen(false)}}><ContextMenuTrigger asChild>{trigger}</ContextMenuTrigger><ContextMenuContent className="workshop-member-panel workshop-member-menu" collisionPadding={8}>
+            <ContextMenuLabel className="workshop-member-panel-header">
+                <DirectoryAvatar member={member}/>
+                <div className="workshop-member-identity">
+                    <strong className="workshop-member-name">{member.name}</strong>
+                    <p className="workshop-member-handle">@{member.username}</p>
+                </div>
+            </ContextMenuLabel>
+            {showRoles && <ContextMenuSub>
+                <ContextMenuSubTrigger chevronSide="left"><span>Manage roles</span></ContextMenuSubTrigger>
+                <ContextMenuSubContent className="workshop-member-panel workshop-member-menu workshop-member-submenu">
+                    <ContextMenuLabel className="workshop-member-submenu-heading">Roles</ContextMenuLabel>
                     {roles.map(role => <ContextMenuCheckboxItem
                         checked={(member.roleIds ?? [member.roleId]).includes(role.id)} disabled={busy} key={role.id}
                         onCheckedChange={checked => void toggleRole(role.id, checked === true)}
@@ -131,10 +140,10 @@ export function MemberSidebarEntry({organization, member, teamsStatus, overviewS
                     </ContextMenuCheckboxItem>)}
                 </ContextMenuSubContent>
             </ContextMenuSub>}
-            {canChangeTeams && teams.length > 0 && <ContextMenuSub>
-                <ContextMenuSubTrigger><Users/> Assign/remove team</ContextMenuSubTrigger>
-                <ContextMenuSubContent className="workshop-member-menu workshop-member-submenu">
-                    <ContextMenuLabel>Teams</ContextMenuLabel><ContextMenuSeparator/>
+            {showTeams && <ContextMenuSub>
+                <ContextMenuSubTrigger chevronSide="left"><span>Manage teams</span></ContextMenuSubTrigger>
+                <ContextMenuSubContent className="workshop-member-panel workshop-member-menu workshop-member-submenu">
+                    <ContextMenuLabel className="workshop-member-submenu-heading">Teams</ContextMenuLabel>
                     {teams.map(team => {
                         const assigned = team.memberIds.includes(member.id)
                         const isLeader = team.leaderId === member.id
@@ -147,27 +156,27 @@ export function MemberSidebarEntry({organization, member, teamsStatus, overviewS
                     })}
                 </ContextMenuSubContent>
             </ContextMenuSub>}
-            {canChangeNickname && <><ContextMenuSeparator/><ContextMenuItem onSelect={() => {
+            {canChangeNickname && <ContextMenuItem onSelect={() => {
                 setError("");
                 setNicknameOpen(true)
-            }}><Pencil/> Change nickname</ContextMenuItem></>}
-            {canManageMember && <><ContextMenuSeparator/><ContextMenuItem variant="destructive" onSelect={() => {
+            }}><span>Change nickname</span></ContextMenuItem>}
+            {canManageMember && <>{hasMemberActions && <ContextMenuSeparator className="workshop-member-menu-divider"/>}<ContextMenuItem variant="destructive" onSelect={() => {
                 setError("");
                 setKickOpen(true)
-            }}><UserMinus/> Kick member</ContextMenuItem></>}
+            }}><span>Kick member</span></ContextMenuItem></>}
     </ContextMenuContent></ContextMenu> : trigger
 
     return <>
         <Popover.Root open={overviewOpen} onOpenChange={setOverviewOpen}>
             {memberMenu}
             <Popover.Portal>
-                <Popover.Content className="workshop-member-overview directory-profile" aria-labelledby={overviewHeadingId}
+                <Popover.Content className="workshop-member-panel workshop-member-overview directory-profile" aria-labelledby={overviewHeadingId}
                                  side={overviewSide} align={overviewSide === "left" ? "start" : "end"} sideOffset={8} collisionPadding={8}>
-                    <header>
+                    <header className="workshop-member-panel-header">
                         <DirectoryAvatar member={member}/>
-                        <div>
-                            <h2 id={overviewHeadingId}>{member.name}</h2>
-                            <p>@{member.username}</p>
+                        <div className="workshop-member-identity">
+                            <h2 id={overviewHeadingId} className="workshop-member-name">{member.name}</h2>
+                            <p className="workshop-member-handle">@{member.username}</p>
                         </div>
                         <Popover.Close asChild>
                             <Button aria-label="Close member overview" size="icon-xs" type="button" variant="ghost"><X/></Button>

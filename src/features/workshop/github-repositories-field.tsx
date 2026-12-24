@@ -11,6 +11,7 @@ import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} fro
 import {getApiErrorMessage} from "@/features/auth/api-error"
 import {useAuthorizeGitHubMutation, useDisconnectGitHubMutation, useGithubInstallationsQuery, useGithubRepositoriesQuery, useGithubStatusQuery, type GitHubRepository} from "./github-api"
 import "./github-repositories.css"
+import {WorkshopSelect} from "./workshop-select"
 
 export function GitHubRepositoriesField({initial = [], disabled = false}: {initial?: GitHubRepository[]; disabled?: boolean}) {
     const [selected, setSelected] = useState(initial)
@@ -100,7 +101,12 @@ function GitHubPicker({selected, onAdd, disabled}: {selected: GitHubRepository[]
                     {workshopQueryPending(installations) && <WorkshopSkeleton layout="widget" label="Loading GitHub accounts…"/>}
                     {installations.currentData?.length === 0 && <p>Install the GitHub app on your GitHub account or organization using “Manage repository access,” then choose the repositories it can access.</p>}
                     {!!installations.currentData?.length && <>
-                        <label className="github-account-select">GitHub account<select aria-label="GitHub repository owner" value={installationId} disabled={busy} onChange={e => {setChosen(Number(e.target.value)); setPage(1); setTerm("")}}>{installations.currentData.map(item => <option key={item.id} value={item.id}>{item.account}</option>)}</select></label>
+                        <label className="github-account-select">GitHub account
+                            <WorkshopSelect aria-label="GitHub repository owner" value={installationId} disabled={busy}
+                                onValueChange={value => {setChosen(Number(value)); setPage(1); setTerm("")}}>
+                                {installations.currentData.map(item => <option key={item.id} value={item.id}>{item.account}</option>)}
+                            </WorkshopSelect>
+                        </label>
                         <Input aria-label="Filter repositories on this page" placeholder="Filter repositories on this page…" value={term} onChange={e => setTerm(e.target.value)}/>
                         <div className="github-picker-list" aria-busy={repos.isFetching}>
                             {workshopQueryPending(repos) ? <WorkshopSkeleton label="Loading repositories…"/> : repos.currentData?.repositories.filter(repo => repo.fullName.toLowerCase().includes(term.toLowerCase())).map(repo => {

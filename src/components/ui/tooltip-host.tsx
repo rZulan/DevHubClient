@@ -39,11 +39,9 @@ export function TooltipHost({ownerDocument = document}: {ownerDocument?: Documen
         const options = {capture: true, signal: controller.signal}
         let anchor: Element | null = null
         let showTimer = 0
-        let hideTimer = 0
 
         function dismiss() {
             view?.clearTimeout(showTimer)
-            view?.clearTimeout(hideTimer)
             anchor = null
             setActive(null)
         }
@@ -65,20 +63,11 @@ export function TooltipHost({ownerDocument = document}: {ownerDocument?: Documen
         ownerDocument.addEventListener("pointerover", event => {
             if (event.pointerType === "touch") return
             const trigger = findTrigger(event.target)
-            if (containsTarget(wrapper.current, event.target) || trigger === anchor) {
-                view.clearTimeout(hideTimer)
-                return
-            }
-            show(trigger, tooltipDelay)
+            if (trigger !== anchor) show(trigger, tooltipDelay)
         }, options)
         ownerDocument.addEventListener("pointerout", event => {
-            if (!anchor || anchor.matches(":focus-visible")) return
-            const leftTooltip = containsTarget(anchor, event.target) || containsTarget(wrapper.current, event.target)
-            const enteredTooltip = containsTarget(anchor, event.relatedTarget) || containsTarget(wrapper.current, event.relatedTarget)
-            if (leftTooltip && !enteredTooltip) {
-                if (wrapper.current) hideTimer = view.setTimeout(dismiss, 85)
-                else dismiss()
-            }
+            if (event.pointerType === "touch" || !anchor || anchor.matches(":focus-visible")) return
+            if (containsTarget(anchor, event.target) && !containsTarget(anchor, event.relatedTarget)) dismiss()
         }, options)
         ownerDocument.addEventListener("focusin", event => {
             const trigger = findTrigger(event.target)
@@ -99,7 +88,6 @@ export function TooltipHost({ownerDocument = document}: {ownerDocument?: Documen
         return () => {
             controller.abort()
             view.clearTimeout(showTimer)
-            view.clearTimeout(hideTimer)
         }
     }, [ownerDocument])
 
@@ -109,19 +97,17 @@ export function TooltipHost({ownerDocument = document}: {ownerDocument?: Documen
         const {anchor} = active
         const trigger = anchor.getBoundingClientRect()
         const width = element.offsetWidth
-        const height = (element.firstElementChild as HTMLElement).offsetHeight
+        const height = element.offsetHeight
         const gutter = 8
         const gap = 7
         const viewport = ownerDocument.documentElement
         const left = Math.max(gutter, Math.min(trigger.left + (trigger.width - width) / 2, viewport.clientWidth - gutter - width))
         const above = trigger.bottom + gap + height > viewport.clientHeight - gutter && trigger.top > viewport.clientHeight - trigger.bottom
-        const top = above ? trigger.top - height - gap : trigger.bottom
+        const top = above ? trigger.top - height - gap : trigger.bottom + gap
 
         Object.assign(element.style, {
             left: `${left}px`,
             top: `${Math.max(gutter, top)}px`,
-            paddingTop: above ? "0px" : `${gap}px`,
-            paddingBottom: above ? `${gap}px` : "0px",
         })
 
         const describedBy = anchor.getAttribute("aria-describedby")?.split(/\s+/).filter(Boolean) ?? []
@@ -134,7 +120,7 @@ export function TooltipHost({ownerDocument = document}: {ownerDocument?: Documen
     }, [active, id, ownerDocument])
 
     return active && createPortal(
-        <div className={active.trail ? "fixed z-[70]" : "fixed z-[60]"} key={active.label} ref={wrapper}>
+        <div className={`pointer-events-none fixed select-none ${active.trail ? "z-[70]" : "z-[60]"}`} key={active.label} ref={wrapper}>
             {active.trail ? <div className="tooltip-breadcrumb-content" data-slot="tooltip-content" data-caption={active.label ? "" : undefined} id={id} role="tooltip">
                 <BreadcrumbTrail segments={active.trail}/>{active.label && <span>{active.label}</span>}
             </div> : <div className={`${tooltipClassName} wrap-anywhere`} data-slot="tooltip-content" id={id} role="tooltip">{active.label}</div>}

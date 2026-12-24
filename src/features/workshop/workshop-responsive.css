@@ -20,6 +20,9 @@
 
 .workshop-topbar-heading > h1 {
     display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
     max-width: 100%;
     line-height: 1.5;
 }
@@ -48,7 +51,7 @@
     scroll-padding-block: 20px;
 }
 
-.workshop-shell[data-page-fullscreen] { grid-template-columns: minmax(0, 1fr); }
+.workshop-shell:is([data-page-fullscreen], [data-compact-navigation]) { grid-template-columns: minmax(0, 1fr); }
 .workshop-shell[data-page-fullscreen] > :is(.workshop-sidebar, .workshop-members, .workshop-messages-button),
 .workshop-shell[data-page-fullscreen] .workshop-main-column > .workshop-topbar { display: none; }
 .workshop-shell[data-page-fullscreen] .workshop-main-column {
@@ -74,17 +77,18 @@
     transition-property: color, background-color, border-color, box-shadow;
 }
 .workshop-fullscreen-exit:hover { background: var(--muted); }
-.workshop-shell[data-page-fullscreen] .workshop-content :is(.uml-editor-toolbar, .project-tool-header),
 .workshop-shell[data-page-fullscreen] .wiki-sidebar-collapsed .wiki-toolbar,
 .workshop-shell[data-page-fullscreen] .connections-page-map > .connection-graph .connection-graph-header,
+.workshop-shell[data-page-fullscreen] .uml-editor-inspector:not([data-collapsed="true"]) > .uml-properties-heading,
 .workshop-shell[data-page-fullscreen] .sdlc-layout > .sdlc-inspector-panel:not(.is-collapsed) > .sdlc-inspector-heading,
 .workshop-shell[data-page-fullscreen] .sdlc-layout:not(:has(> .sdlc-inspector-panel:not(.is-collapsed))) .sdlc-canvas-toolbar {
     padding-inline-end: var(--fullscreen-exit-clearance);
 }
-.workshop-shell[data-page-fullscreen] .sdlc-layout > .sdlc-inspector-panel.is-collapsed > .sdlc-inspector-heading {
+.workshop-shell[data-page-fullscreen] .sdlc-layout > .sdlc-inspector-panel.is-collapsed > .sdlc-inspector-heading,
+.workshop-shell[data-page-fullscreen] .uml-editor-inspector[data-collapsed="true"] > .uml-properties-heading {
     padding-block-start: calc(var(--fullscreen-exit-size) + 12px);
 }
-.workshop-shell[data-page-fullscreen] .erd-workspace:has(.project-tool-header-shell[data-collapsed="true"]) .tool-panel-launcher-right {
+.workshop-shell[data-page-fullscreen] .erd-workspace .tool-panel-launcher-right {
     inset-inline-end: var(--fullscreen-exit-clearance);
 }
 .workshop-shell[data-page-fullscreen] .workshop-content :is(.workshop-page-heading.compact, .workshop-dashboard-heading, .calendar-toolbar) {
@@ -99,11 +103,11 @@
 
 .workshop-dashboard-picker-slot:empty { display: none; }
 .workshop-dashboard-picker-slot {
+    position: relative;
     display: grid;
     grid-template-rows: minmax(0, 1fr);
     min-width: 0;
     min-height: 0;
-    border-inline-start: 1px solid var(--border);
     background: var(--workshop-gradient-sidebar, none) var(--sidebar);
     color: var(--sidebar-foreground);
 }
@@ -116,7 +120,7 @@
     right: calc(var(--dashboard-picker-width) + 1.25rem);
 }
 @media (width > 1100px) {
-    .workshop-shell:not([data-page-fullscreen]):has(> .workshop-dashboard-picker-slot:not(:empty)) {
+    .workshop-shell:not([data-page-fullscreen], [data-compact-navigation]):has(> .workshop-dashboard-picker-slot:not(:empty)) {
         grid-template-columns: 17rem minmax(0, 1fr) var(--dashboard-picker-width);
     }
 }
@@ -126,7 +130,7 @@
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: minmax(0, 1fr) var(--dashboard-picker-height);
     }
-    .workshop-dashboard-picker-slot { border-inline-start: 0; border-block-start: 1px solid var(--border); }
+    .workshop-dashboard-picker-slot { border-block-start: 1px solid var(--border); }
     .workshop-shell:has(> .workshop-dashboard-picker-slot:not(:empty)) .workshop-messages-button {
         right: 1.25rem;
         bottom: calc(var(--dashboard-picker-height) + 1.25rem);
@@ -168,10 +172,6 @@
         padding: 0;
     }
     .workshop-topbar .workshop-project-select > span { display: none; }
-    .workshop-shell .project-tool-header { flex-wrap: wrap; gap: 12px; }
-    .workshop-shell .project-tool-header-actions { flex-wrap: wrap; min-width: 0; }
-    .workshop-shell .project-tool-header > div:first-child { min-width: 0; }
-    .workshop-shell .project-tool-header small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .workshop-shell .sdlc-workspace .sdlc-layout { flex-direction: row; overflow: hidden; }
     .workshop-shell .sdlc-workspace .sdlc-universe { flex: 1; height: auto; min-height: 0; }
     .workshop-shell .workshop-settings { grid-template-columns: minmax(0, 1fr); gap: 20px; }
@@ -210,10 +210,12 @@
     .workshop-shell .directory-chart-controls > .directory-search { order: 3; flex-basis: 100%; max-width: none; }
 }
 
-@media (max-width: 1100px) {
-    .workshop-shell .workshop-topbar { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; }
-    .workshop-topbar .workshop-navigation-toggle { width: 44px; height: 44px; }
-    .workshop-topbar .workshop-topbar-actions > button { flex: none; width: 40px; height: 40px; }
+.workshop-shell:where([data-compact-navigation]) .workshop-topbar { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; }
+.workshop-shell:where([data-compact-navigation]) .workshop-navigation-toggle { width: 44px; height: 44px; }
+:where(.workshop-shell[data-compact-navigation]) .workshop-topbar .workshop-topbar-actions > button { flex: none; width: 40px; height: 40px; }
+
+@media (orientation: landscape) and (pointer: coarse) and (1100px < width <= 1366px) {
+    .workshop-shell[data-compact-navigation] .workshop-topbar { height: auto; min-height: 60px; padding-block: 8px; }
 }
 
 @media (max-width: 640px) {
@@ -228,7 +230,6 @@
     .workshop-topbar .workshop-project-select [data-slot="select-trigger"] { min-height: 44px; }
     .workshop-topbar .workshop-topbar-actions > button { width: 44px; height: 44px; }
     .workshop-shell .tool-panel-launcher { min-height: 40px; }
-    .workshop-shell .project-tool-header-actions > button { min-height: 40px; }
     .workshop-shell .workshop-settings-link { min-height: 44px; }
     .workshop-shell .workshop-board { scroll-padding-inline: 0; }
     .workshop-shell .workshop-board-column { min-width: 0; }
@@ -248,10 +249,15 @@
     .workshop-topbar .workshop-topbar-actions { grid-column: auto; width: auto; }
     .workshop-topbar .workshop-project-select { flex: none; width: clamp(110px, 22vw, 180px); }
     .workshop-topbar .workshop-topbar-actions > button { width: 40px; height: 40px; }
-    .workshop-shell .project-tool-header { padding: 6px 12px; gap: 8px; }
-    .workshop-shell .project-tool-header > div:first-child { width: auto; }
-    .workshop-shell .project-tool-header-actions { flex: 0 1 auto; margin-left: auto; }
-    .workshop-shell .project-tool-header-actions .tool-save-status { display: none; }
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1100px) {
+    .workshop-drawer .workshop-drawer-title { padding-block: 12px; }
+    .workshop-drawer .workshop-org-header { min-height: 54px; }
+    .workshop-drawer .workshop-nav { padding-block: 6px; }
+    .workshop-drawer .workshop-sidebar-footer { display: flex; align-items: center; gap: 4px; padding: 6px; }
+    .workshop-drawer .workshop-sidebar-footer > a { flex-shrink: 0; padding-inline: 8px; font-size: 12px; }
+    .workshop-drawer .workshop-sidebar-user { min-width: 0; padding: 6px; }
 }
 
 @media (pointer: coarse) {
@@ -271,8 +277,9 @@
     color: color-mix(in oklab, var(--foreground) 82%, var(--background));
 }
 
-.workshop-shell .workshop-sidebar-user[class*="status-"] small {
-    color: var(--sidebar-foreground);
+.workshop-sidebar-user small,
+.workshop-presence-menu [data-presence-status] strong {
+    color: var(--presence-color);
 }
 
 .workshop-shell:has(.erd-workspace) > .workshop-messages-button {

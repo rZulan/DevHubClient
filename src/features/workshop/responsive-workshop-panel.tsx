@@ -20,8 +20,8 @@ export function ResponsiveWorkshopPanel({compact, open, onOpenChange, title, sid
                 opener.current.focus({preventScroll: true})
             }
         }} onEscapeKeyDown={event => {
-            // Let an expanded inline combobox consume Escape before dismissing the drawer.
-            if (event.target instanceof Element && event.target.closest('[role="combobox"][aria-expanded="true"]')) event.preventDefault()
+            // Let controls that handle Escape close before dismissing the drawer.
+            if (event.target instanceof Element && event.target.closest('[role="combobox"][aria-expanded="true"], [data-handles-escape]')) event.preventDefault()
         }}>
             <DialogTitle className="workshop-drawer-title">{title}</DialogTitle>
             {children}

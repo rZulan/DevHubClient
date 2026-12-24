@@ -5,14 +5,12 @@ import {ChevronRight, GripVertical, Settings2} from "lucide-react"
 import {Popover} from "radix-ui"
 import {moveTool, normalizeToolPreferences, projectToolLabels, reorderTool, type ProjectToolId, type ToolPreferences} from "./project-tools"
 import {cn} from "@/lib/utils"
-import {UnderConstructionIndicator} from "@/components/under-construction-indicator"
 import {ConnectionLightning} from "./connections/connection-lightning"
+import {WorkshopViewNavigationLink} from "./workshop-view-navigation-link"
 import "./project-tools-navigation.css"
 
-const constructionTools = new Set<ProjectToolId>(["sdlc", "bug-reports"])
-
-export function ProjectToolsNavigation({userId, organizationId, projectId, isPersistedOrganization, expanded, onToggle, category}: {
-    userId: string; organizationId: string; expanded: boolean; onToggle: () => void;
+export function ProjectToolsNavigation({userId, organizationId, projectId, isPersistedOrganization, active, expanded, onToggle, category}: {
+    userId: string; organizationId: string; active?: boolean; expanded: boolean; onToggle: () => void;
     projectId?: string; isPersistedOrganization?: boolean;
     category?: {id: string; title: string; tools: readonly ProjectToolId[]}
 }) {
@@ -118,7 +116,7 @@ export function ProjectToolsNavigation({userId, organizationId, projectId, isPer
         update({...preferences, hidden: preferences.hidden.includes(id)
             ? preferences.hidden.filter(candidate => candidate !== id) : [...preferences.hidden, id]})
     }
-    return <div className={cn("workshop-nav-group project-tools-group", expanded && "open")}
+    return <div className={cn("workshop-nav-group project-tools-group", expanded && "open")} data-active={active || undefined}
                 onContextMenu={event => {event.preventDefault(); setMenuOpen(true)}}>
         <div className="project-tools-heading">
             <button aria-expanded={expanded} className="workshop-nav-group-trigger" onClick={onToggle} type="button">
@@ -154,10 +152,10 @@ export function ProjectToolsNavigation({userId, organizationId, projectId, isPer
                                 }}><GripVertical/></button>
                             <label>
                                 <input type="checkbox" checked={!displayed.hidden.includes(id)} disabled={!!pointerDrag || !!keyboardDrag} onChange={() => toggle(id)}/>
-                                <span className="workshop-construction-label project-tool-drag-name"
+                                <span className="project-tool-drag-name"
                                     onPointerDown={event => startDrag(event, id, event.currentTarget)}
                                     onClick={event => {if (suppressNameClick.current) event.preventDefault()}}>
-                                    {label}{constructionTools.has(id) && <UnderConstructionIndicator/>}
+                                    {label}
                                 </span>
                             </label>
                         </div>
@@ -172,9 +170,12 @@ export function ProjectToolsNavigation({userId, organizationId, projectId, isPer
         <div className="workshop-nav-submenu">
             {preferences.order.filter(id => !preferences.hidden.includes(id)).map(id => {
                 const label = projectToolLabels[id]
+                if (id === "calendar") return <WorkshopViewNavigationLink key={id} page="calendar" label={label}
+                    organizationAction={connectionScope && <ConnectionLightning key={connectionScope.projectId} className="project-tool-nav-lightning"
+                        node={{kind: "calendar", label}} scope={connectionScope}/>}/>
                 return <div className={cn("project-tool-nav-row", connectionScope && "has-connection connection-node-anchor")} key={id}>
                     <NavLink className={({isActive}) => cn("workshop-nav-link", isActive && "active")} to={id}>
-                        <span className="workshop-construction-label">{label}{constructionTools.has(id) && <UnderConstructionIndicator/>}</span>
+                        <span>{label}</span>
                     </NavLink>
                     {connectionScope && <ConnectionLightning key={connectionScope.projectId} className="project-tool-nav-lightning"
                         node={{kind: id === "project-wiki" ? "wiki" : id, label}} scope={connectionScope}/>}

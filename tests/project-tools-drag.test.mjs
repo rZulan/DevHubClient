@@ -35,9 +35,9 @@ function navigation({tools = projectTools.projectToolIds.filter(id => !['calenda
         if (name === '@/features/workshop/workshop-toast') return {WorkshopToast: () => null}
         if (name === './project-tools') return projectTools
         if (name === './connections/connection-lightning') return {ConnectionLightning: () => null}
+        if (name === './workshop-view-navigation-link') return {WorkshopViewNavigationLink: 'WorkshopViewNavigationLink'}
         if (name === './project-tools-navigation.css') return {}
         if (name === '@/lib/utils') return {cn: (...parts) => parts.filter(Boolean).join(' ')}
-        if (name === '@/components/under-construction-indicator') return {UnderConstructionIndicator: () => null}
         return require(name)
     }, window:{matchMedia: () => ({matches:true})},
     localStorage:{getItem:key=>storage.get(key) ?? null,setItem:(key,value)=>storage.set(key,value)}})
@@ -67,7 +67,7 @@ function navigation({tools = projectTools.projectToolIds.filter(id => !['calenda
         lostCapture() {list().props.onLostPointerCapture(event(200))},
         target: () => render().find(node=>node.props['data-tool-id'] && node.props.className.split(' ').includes('drop-target')),
         visualOrder: () => {render(); return [...visualOrder]},
-        toolRows: () => render().filter(node=>node.props.className?.startsWith?.('project-tool-nav-row')),
+        toolRows: () => render().filter(node=>node.type === 'WorkshopViewNavigationLink' || node.props.className?.startsWith?.('project-tool-nav-row')),
         order: () => {render(); return [...order]}, storage,
     }
 }
@@ -127,13 +127,18 @@ test('project tool rows reveal separate connection controls for the selected pro
     const rows = navigation({tools, organizationId:'organization', projectId:'selected-project', isPersistedOrganization:true}).toolRows()
     assert.equal(rows.length, tools.length)
     for (const [index, row] of rows.entries()) {
-        const [link, bolt] = row.props.children
         const tool = tools[index]
-        assert.equal(link.props.to, tool)
+        const bolt = tool === 'calendar' ? row.props.organizationAction : row.props.children[1]
+        if (tool === 'calendar') {
+            assert.equal(row.type, 'WorkshopViewNavigationLink')
+            assert.equal(row.props.page, 'calendar')
+        } else {
+            assert.equal(row.props.children[0].props.to, tool)
+            assert.match(row.props.className, /\bconnection-node-anchor\b/)
+        }
         assert.equal(bolt.props.node.kind, tool === 'project-wiki' ? 'wiki' : tool)
-        assert.match(row.props.className, /\bconnection-node-anchor\b/)
         assert.match(bolt.props.className, /\bproject-tool-nav-lightning\b/)
         assert.deepEqual({...bolt.props.scope}, {organizationId:'organization', projectId:'selected-project', isPersistedOrganization:true})
     }
-    assert.ok(navigation().toolRows().every(row => !row.props.children[1]))
+    assert.ok(navigation({tools}).toolRows().every(row => !(row.props.organizationAction ?? row.props.children?.[1])))
 })

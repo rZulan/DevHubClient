@@ -21,7 +21,7 @@
 .directory-search > button { position: absolute; right: 4px; top: 4px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 5px; cursor: pointer; color: var(--muted-foreground); }
 .directory-search > button:hover { background: var(--muted); color: var(--foreground); }
 .directory-search > button svg { width: 14px; height: 14px; }
-.directory-toolbar > [data-slot="select-trigger"], .directory-chart-controls > [data-slot="select-trigger"] { height: 38px; max-width: 200px; font-size: 12px; background: var(--card); }
+.directory-toolbar > [data-slot="select-trigger"], .directory-chart-controls > [data-slot="select-trigger"] { height: 38px; max-width: 200px; font-size: 12px; }
 .directory-team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 285px), 1fr)); gap: 18px; margin-top: 18px; }
 .directory-team-card { display: flex; flex-direction: column; min-width: 0; border-radius: 12px; background: var(--workshop-gradient-container, none) var(--workshop-card-surface); overflow: hidden; transition: background .15s, box-shadow .15s; }
 .directory-team-card:hover { box-shadow: 0 5px 18px #00000005; background: color-mix(in oklab, var(--directory-color) 4%, var(--workshop-card-surface)); }

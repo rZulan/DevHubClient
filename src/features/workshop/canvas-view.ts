@@ -1,6 +1,10 @@
 export type Bounds = { x: number; y: number; width: number; height: number; rotation?: number }
 export type CanvasView = {zoom: number; pan: {x: number; y: number}}
 
+export function canvasItemTransform({rotation, flipHorizontal, flipVertical}: {rotation: number; flipHorizontal: boolean; flipVertical: boolean}) {
+    return `rotate(${rotation}deg) scaleX(${flipHorizontal ? -1 : 1}) scaleY(${flipVertical ? -1 : 1})`
+}
+
 /** Thin the world grid in powers of two before its dots get closer than 16 screen pixels. */
 export function canvasGridSpacing(zoom: number, baseSpacing = 24) {
     const scale = Number.isFinite(zoom) && zoom > 0 ? zoom : 1

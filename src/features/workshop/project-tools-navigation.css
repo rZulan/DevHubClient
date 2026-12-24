@@ -1,3 +1,24 @@
+.project-tools-settings {
+    --project-settings-size: 26px;
+    inline-size: var(--project-settings-size);
+    margin-inline-start: calc(-1 * var(--project-settings-size));
+    opacity: 0;
+    pointer-events: none;
+    transition: margin-inline-start 150ms ease, opacity 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.project-tools-heading:has(:focus-visible) > .project-tools-settings {
+    margin-inline-start: 2px;
+    opacity: .65;
+    pointer-events: auto;
+}
+
+.project-tools-heading > .project-tools-settings:is(:focus-visible, [data-state="open"]) {
+    margin-inline-start: 2px;
+    opacity: 1;
+    pointer-events: auto;
+}
+
 .project-tool-nav-row {
     position: relative;
 }
@@ -15,17 +36,31 @@
     pointer-events: none;
 }
 
+.workshop-nav-submenu .project-tool-nav-row.workshop-dashboard-nav-row.has-connection > .workshop-nav-link { padding-inline-end: 7rem; }
+.project-tool-nav-row.workshop-dashboard-nav-row > .project-tool-nav-lightning { inset-inline-end: 3.875rem; }
+
 .project-tool-nav-row:has(:focus-visible) > .project-tool-nav-lightning {
     pointer-events: auto;
 }
 
 @media (any-hover: hover) {
+    .project-tools-heading:hover > .project-tools-settings {
+        margin-inline-start: 2px;
+        opacity: .65;
+        pointer-events: auto;
+    }
+    .project-tools-heading:hover > .project-tools-settings:is(:hover, :focus-visible, [data-state="open"]) { opacity: 1; }
     .project-tool-nav-row:hover > .project-tool-nav-lightning {
         pointer-events: auto;
     }
 }
 
 @media (hover: none) and (pointer: coarse) {
+    :where(.project-tools-group[data-active]) > .project-tools-heading > .project-tools-settings {
+        margin-inline-start: 2px;
+        opacity: .72;
+        pointer-events: auto;
+    }
     .project-tool-nav-row:has(> .workshop-nav-link[aria-current="page"]) > .project-tool-nav-lightning {
         --connection-trigger-idle-opacity: .72;
         pointer-events: auto;
@@ -33,6 +68,8 @@
 }
 
 @media (pointer: coarse) {
+    .project-tools-settings { --project-settings-size: 2.75rem; block-size: 2.75rem; }
+
     .workshop-nav-submenu .project-tool-nav-row.has-connection > .workshop-nav-link {
         padding-inline-end: 3rem;
     }
@@ -42,4 +79,8 @@
         block-size: 2.75rem;
         inset-inline-end: 0;
     }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .project-tools-settings { transition: none; }
 }

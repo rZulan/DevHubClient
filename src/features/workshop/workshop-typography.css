@@ -41,7 +41,6 @@
 .workshop-page [data-slot="card-title"],
 .workshop-dashboard-section > header h3,
 .workshop-dashboard-activity > header strong,
-.project-tool-header strong,
 .erd-panel-heading strong,
 .tool-inspector > header strong,
 .tool-section-heading strong,
@@ -55,7 +54,6 @@
 }
 
 .workshop-topbar h1,
-.project-tool-header strong,
 .erd-panel-heading strong,
 .workshop-quick-action-copy > h3 {
     font-weight: 700;

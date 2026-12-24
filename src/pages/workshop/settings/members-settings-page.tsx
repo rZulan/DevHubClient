@@ -118,11 +118,11 @@ export function MembersSettingsPage() {
                     <Input aria-label="Search members" maxLength={100} onChange={event => {setQuery(event.target.value); setPage(0)}}
                            placeholder="Search by name or username" value={query}/>
                 </label>
-                <select aria-label="Filter by role" className="h-9 rounded-md border bg-background px-2 text-sm"
-                        value={roleFilter} onChange={event => {setRoleFilter(event.target.value); setPage(0)}}>
+                <WorkshopSelect aria-label="Filter by role" className="min-h-9"
+                        value={roleFilter} onValueChange={value => {setRoleFilter(value); setPage(0)}}>
                     <option value="">All roles</option>
                     {roles.map(role => <option value={role.id} key={role.id}>{role.name}</option>)}
-                </select>
+                </WorkshopSelect>
             </div>
 
             {error && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}
@@ -239,3 +239,4 @@ export function MembersSettingsPage() {
         </div>
     )
 }
+import {WorkshopSelect} from "@/features/workshop/workshop-select"

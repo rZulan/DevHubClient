@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useLayoutEffect, useRef, useState} from "react"
+import {type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState} from "react"
 import {WorkshopSelect} from "@/features/workshop/workshop-select"
 import {
     ArrowLeft,
@@ -13,13 +13,15 @@ import {
     ShieldCheck,
     UserPlus,
     Users,
+    X,
 } from "lucide-react"
 
 import {Avatar, AvatarFallback, AvatarImage} from "@/components/ui/avatar"
 import {Badge} from "@/components/ui/badge"
 import {Button} from "@/components/ui/button"
 import {Checkbox} from "@/components/ui/checkbox"
-import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,} from "@/components/ui/dialog"
+import {Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle} from "@/components/ui/dialog"
+import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@/components/ui/dropdown-menu"
 import {Input} from "@/components/ui/input"
 import {Textarea} from "@/components/ui/textarea"
 import type {ChatConversation, ChatKind, ChatMessage} from "@/features/chat/chat-types"
@@ -40,6 +42,8 @@ import {
 } from "@/services/api"
 import {cn} from "@/lib/utils"
 import {createClientId} from "@/lib/create-client-id"
+import {useCompactWorkshop} from "@/hooks/use-compact-workshop"
+import "./chat-dialog.css"
 
 type ComposeMode = "dm" | "group" | null
 
@@ -84,35 +88,96 @@ function formatTime(value?: string) {
         : date.toLocaleDateString([], {month: "short", day: "numeric"})
 }
 
+function messageDay(value: string) {
+    const date = new Date(value)
+    const today = new Date()
+    if (date.toDateString() === today.toDateString()) return "Today"
+    const year = today.getFullYear()
+    today.setDate(today.getDate() - 1)
+    if (date.toDateString() === today.toDateString()) return "Yesterday"
+    return date.toLocaleDateString([], {month: "long", day: "numeric", year: date.getFullYear() === year ? undefined : "numeric"})
+}
+
+function continuesMessageGroup(previous: ChatMessage | undefined, next: ChatMessage | undefined) {
+    if (!previous || !next || previous.senderUserId.toLowerCase() !== next.senderUserId.toLowerCase()) return false
+    const start = new Date(previous.sentAtUtc)
+    const end = new Date(next.sentAtUtc)
+    return end.getTime() - start.getTime() < 5 * 60_000 && start.toDateString() === end.toDateString()
+}
+
 function ConversationIcon({kind}: { kind: ChatKind }) {
     if (kind === "direct") return <MessageCircle/>
     if (kind === "organization") return <MessagesSquare/>
     return <Users/>
 }
 
+function ConversationAvatar({conversation, currentUserId}: {conversation: ChatConversation; currentUserId?: string}) {
+    const peer = conversation.kind === "direct" && conversation.members.find(member => member.userId.toLowerCase() !== currentUserId?.toLowerCase())
+    return peer ? (
+        <Avatar className="chat-conversation-icon" aria-hidden="true">
+            <AvatarImage src={peer.avatarUrl ?? undefined} alt=""/>
+            <AvatarFallback>{initials(peer.name)}</AvatarFallback>
+        </Avatar>
+    ) : (
+        <span className={`chat-conversation-icon kind-${conversation.kind}`} aria-hidden="true"><ConversationIcon kind={conversation.kind}/></span>
+    )
+}
+
+function CloseChatButton() {
+    return <DialogClose asChild>
+        <Button aria-label="Close messages" data-tooltip="Close messages" className="chat-header-button" size="icon" type="button" variant="ghost"><X/></Button>
+    </DialogClose>
+}
+
+function ChatRoomHeader({title, subtitle, icon, onBack, backLabel = "Back to conversations", onOpenSettings}: {
+    title?: string
+    subtitle?: string
+    icon?: ReactNode
+    onBack?: () => void
+    backLabel?: string
+    onOpenSettings?: () => void
+}) {
+    return <header className="chat-room-header">
+        {onBack && <Button aria-label={backLabel} data-tooltip={backLabel} className="chat-header-button" onClick={onBack} size="icon" type="button" variant="ghost"><ArrowLeft/></Button>}
+        {icon}
+        <div className="chat-room-heading">
+            {title && <h2>{title}</h2>}
+            {subtitle && <p>{subtitle}</p>}
+        </div>
+        <div className="chat-header-actions">
+            {onOpenSettings && <Button aria-label="Conversation settings" data-tooltip="Conversation settings" className="chat-header-button" onClick={onOpenSettings} size="icon" type="button" variant="ghost"><Settings/></Button>}
+            <CloseChatButton/>
+        </div>
+    </header>
+}
+
 export function ChatDialog({organizationId, currentUserId, members}: ChatDialogProps) {
     const launcherPosition = useChatLauncherPosition(currentUserId)
+    const compact = useCompactWorkshop(760)
     const [open, setOpen] = useState(false)
     const [selectedId, setSelectedId] = useState<string>()
+    const [showMobileThread, setShowMobileThread] = useState(false)
     const [composeMode, setComposeMode] = useState<ComposeMode>(null)
     const [settingsOpen, setSettingsOpen] = useState(false)
     const {currentData: roster} = useListOrganizationMembersQuery(organizationId, {skip: !open || !(composeMode || settingsOpen)})
     const chatMembers = roster?.map(member => mapWorkshopMember(member, [])) ?? members
     const [query, setQuery] = useState("")
-    const [draft, setDraft] = useState("")
-    const [formError, setFormError] = useState("")
-    const [sending, setSending] = useState(false)
+    const [drafts, setDrafts] = useState<Record<string, string>>({})
+    const [sendError, setSendError] = useState<{id: string; message: string}>()
+    const [sendingId, setSendingId] = useState<string>()
     const [liveMessages, setLiveMessages] = useState<LiveChatMessage[]>([])
     const {
         data: conversations = [],
         isError: conversationsFailed,
         isLoading: conversationsLoading,
+        isFetching: conversationsFetching,
         refetch,
     } = useListChatsQuery(organizationId, {
         refetchOnFocus: true,
         refetchOnReconnect: true,
     })
     const active = conversations.find((conversation) => conversation.id === selectedId)
+    const threadId = open && !composeMode && !settingsOpen && (!compact || showMobileThread) ? active?.id : undefined
     const totalUnread = conversations.reduce((sum, conversation) => sum + conversation.unreadCount, 0)
     const [markRead] = useMarkChatReadMutation()
 
@@ -121,32 +186,53 @@ export function ChatDialog({organizationId, currentUserId, members}: ChatDialogP
             ...current.slice(-49),
             {sequence: (current.at(-1)?.sequence ?? 0) + 1, message},
         ])
-        if (open && message.conversationId === selectedId) {
+        if (message.conversationId === threadId) {
             void markRead({organizationId, conversationId: message.conversationId})
         }
         void refetch()
-    }, [markRead, open, organizationId, refetch, selectedId])
+    }, [markRead, organizationId, refetch, threadId])
     const {connected, sendMessage} = useChatConnection(organizationId, true, handleLiveMessage)
 
     useEffect(() => {
-        if (open && !selectedId && conversations.length > 0) setSelectedId(conversations[0].id)
-        if (selectedId && !conversations.some((conversation) => conversation.id === selectedId)) {
-            setSelectedId(conversations[0]?.id)
-        }
-    }, [conversations, open, selectedId])
+        if (open && !compact && !active && !conversationsFetching && conversations.length > 0) setSelectedId(conversations[0].id)
+    }, [active, compact, conversations, conversationsFetching, open])
 
     useEffect(() => {
+        if (threadId) {
+            void markRead({organizationId, conversationId: threadId}).then(() => refetch())
+        }
+    }, [markRead, organizationId, refetch, threadId])
+
+    function openConversation(id: string) {
+        setSelectedId(id)
+        setShowMobileThread(true)
         setSettingsOpen(false)
         setComposeMode(null)
-        setFormError("")
-        if (open && selectedId) {
-            void markRead({organizationId, conversationId: selectedId}).then(() => refetch())
+    }
+
+    function changeDraft(id: string, value: string) {
+        setDrafts(current => ({...current, [id]: value}))
+    }
+
+    async function submitMessage(id: string) {
+        const body = drafts[id]?.trim()
+        if (!body || sendingId || !connected) return
+        setSendingId(id)
+        setSendError(undefined)
+        try {
+            await sendMessage(id, body, createClientId())
+            changeDraft(id, "")
+        } catch (error) {
+            setSendError({id, message: error instanceof Error ? error.message : "The message could not be sent."})
+        } finally {
+            setSendingId(undefined)
         }
-    }, [markRead, open, organizationId, refetch, selectedId])
+    }
 
     const visibleConversations = conversations.filter((conversation) =>
-        `${conversation.name} ${kindLabels[conversation.kind]}`.toLowerCase().includes(query.toLowerCase()),
+        `${conversation.name} ${kindLabels[conversation.kind]}`.toLowerCase().includes(query.trim().toLowerCase()),
     )
+    const showStage = !compact || !!composeMode || (!!active && showMobileThread)
 
     return (
         <>
@@ -167,49 +253,61 @@ export function ChatDialog({organizationId, currentUserId, members}: ChatDialogP
                     <Badge className="chat-unread-total">{totalUnread > 99 ? "99+" : totalUnread}</Badge>}
             </Button>
 
-            <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent className="chat-modal">
-                    <DialogHeader className="sr-only">
-                        <DialogTitle>Messages</DialogTitle>
-                        <DialogDescription>Organization, team, group, and direct conversations.</DialogDescription>
-                    </DialogHeader>
+            <Dialog open={open} onOpenChange={next => {
+                setOpen(next)
+                if (!next) {
+                    setShowMobileThread(false)
+                    setComposeMode(null)
+                    setSettingsOpen(false)
+                }
+            }}>
+                <DialogContent className="chat-modal" overlayClassName="chat-modal-overlay" showCloseButton={false}
+                               onCloseAutoFocus={event => {
+                                   event.preventDefault()
+                                   launcherPosition.ref.current?.focus()
+                               }}>
+                    <DialogTitle className="sr-only">Messages</DialogTitle>
+                    <DialogDescription className="sr-only">Organization, team, group, and direct conversations.</DialogDescription>
                     <div className="chat-shell">
-                        <aside className={cn("chat-conversations", (active || composeMode) && "chat-mobile-hidden")}>
+                        {(!compact || !showStage) && <aside className="chat-conversations" aria-label="Conversations">
                             <header className="chat-list-header">
-                                <div>
-                                    <span className="chat-title-icon"><MessageCircle/></span>
-                                    <div><h2>Messages</h2>
-                                        <small>{connected ? "Live and encrypted" : "Reconnecting…"}</small></div>
+                                <h2>Messages</h2>
+                                <div className="chat-header-actions">
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button className="chat-new-button" aria-label="New conversation" type="button" variant="secondary"><Plus/> New</Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end" className="w-44">
+                                            <DropdownMenuItem onSelect={() => setComposeMode("dm")}><MessageCircle/> Direct message</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => setComposeMode("group")}><Users/> Group chat</DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                    {compact && <CloseChatButton/>}
                                 </div>
-                                <Button aria-label="New group chat" onClick={() => setComposeMode("group")} size="icon"
-                                        type="button"><Plus/></Button>
                             </header>
-                            <div className="chat-create-actions">
-                                <Button onClick={() => setComposeMode("dm")} type="button"
-                                        variant="outline"><MessageCircle/> New DM</Button>
-                                <Button onClick={() => setComposeMode("group")} type="button"
-                                        variant="outline"><Users/> New group</Button>
-                            </div>
-                            <label className="chat-search"><Search/><Input aria-label="Search conversations"
-                                                                           onChange={(event) => setQuery(event.target.value)}
-                                                                           placeholder="Search chats"
-                                                                           value={query}/></label>
+                            <label className="chat-search">
+                                <Search aria-hidden="true"/>
+                                <input aria-label="Search conversations" onChange={event => setQuery(event.target.value)}
+                                       placeholder="Search conversations" type="search" value={query}/>
+                            </label>
                             <div className="chat-conversation-list">
                                 {visibleConversations.map((conversation) => (
                                     <button
-                                        className={cn("chat-conversation", selectedId === conversation.id && "active")}
+                                        aria-current={!composeMode && selectedId === conversation.id ? "true" : undefined}
+                                        className="chat-conversation"
                                         key={conversation.id}
-                                        onClick={() => setSelectedId(conversation.id)}
+                                        onClick={() => openConversation(conversation.id)}
                                         type="button"
                                     >
-                                        <span
-                                            className={`chat-conversation-icon kind-${conversation.kind}`}><ConversationIcon
-                                            kind={conversation.kind}/></span>
+                                        <ConversationAvatar conversation={conversation} currentUserId={currentUserId}/>
                                         <span className="chat-conversation-copy">
-                      <span><strong>{conversation.name}</strong><time>{formatTime(conversation.lastMessage?.sentAtUtc)}</time></span>
-                      <small>{conversation.lastMessage?.body ?? kindLabels[conversation.kind]}</small>
-                    </span>
-                                        {conversation.unreadCount > 0 && <Badge>{conversation.unreadCount}</Badge>}
+                                            <strong>{conversation.name}</strong>
+                                            <small>{conversation.lastMessage?.body ?? kindLabels[conversation.kind]}</small>
+                                        </span>
+                                        <span className="chat-conversation-meta">
+                                            {conversation.lastMessage && <time dateTime={conversation.lastMessage.sentAtUtc}>{formatTime(conversation.lastMessage.sentAtUtc)}</time>}
+                                            {conversation.unreadCount > 0 && <Badge aria-label={`${conversation.unreadCount} unread`}>{conversation.unreadCount > 99 ? "99+" : conversation.unreadCount}</Badge>}
+                                        </span>
                                     </button>
                                 ))}
                                 {conversationsLoading && <p className="chat-empty-list">Loading conversations…</p>}
@@ -221,22 +319,24 @@ export function ChatDialog({organizationId, currentUserId, members}: ChatDialogP
                                     </div>
                                 )}
                                 {!conversationsLoading && !conversationsFailed && visibleConversations.length === 0 &&
-                                    <p className="chat-empty-list">No conversations found.</p>}
+                                    <p className="chat-empty-list">{query.trim() ? "No matching conversations." : "No conversations yet."}</p>}
                             </div>
-                            <footer><LockKeyhole/> Messages are encrypted in transit and at rest.</footer>
-                        </aside>
+                            <footer className="chat-connection-status" role="status" data-connected={connected}>
+                                <span aria-hidden="true"/>{connected ? "Connected" : "Reconnecting…"}
+                            </footer>
+                        </aside>}
 
-                        <section className={cn("chat-stage", !active && !composeMode && "chat-mobile-hidden")}>
+                        {showStage && <section className="chat-stage" aria-label="Conversation">
                             {composeMode ? (
                                 <CreateConversation
+                                    key={composeMode}
                                     currentUserId={currentUserId}
                                     members={chatMembers}
                                     mode={composeMode}
                                     onBack={() => setComposeMode(null)}
-                                    onCreated={(conversation) => {
-                                        setComposeMode(null)
-                                        setSelectedId(conversation.id)
-                                        void refetch()
+                                    onCreated={async (conversation) => {
+                                        await refetch()
+                                        openConversation(conversation.id)
                                     }}
                                     organizationId={organizationId}
                                 />
@@ -251,39 +351,28 @@ export function ChatDialog({organizationId, currentUserId, members}: ChatDialogP
                                     />
                                 ) : (
                                     <ConversationView
+                                        key={active.id}
                                         connected={connected}
                                         conversation={active}
                                         currentUserId={currentUserId}
-                                        draft={draft}
-                                        error={formError}
-                                        onBack={() => setSelectedId(undefined)}
-                                        onDraftChange={setDraft}
+                                        draft={drafts[active.id] ?? ""}
+                                        error={sendError?.id === active.id ? sendError.message : ""}
+                                        onBack={compact ? () => setShowMobileThread(false) : undefined}
+                                        onDraftChange={value => changeDraft(active.id, value)}
                                         onOpenSettings={() => setSettingsOpen(true)}
-                                        onSend={async () => {
-                                            if (!draft.trim() || sending) return
-                                            setSending(true)
-                                            setFormError("")
-                                            const body = draft.trim()
-                                            setDraft("")
-                                            try {
-                                                await sendMessage(active.id, body, createClientId())
-                                            } catch (error) {
-                                                setDraft(body)
-                                                setFormError(error instanceof Error ? error.message : "The message could not be sent.")
-                                            } finally {
-                                                setSending(false)
-                                            }
-                                        }}
+                                        onSend={() => submitMessage(active.id)}
                                         organizationId={organizationId}
-                                        sending={sending}
+                                        sending={!!sendingId}
                                         liveMessages={liveMessages}
                                     />
                                 )
                             ) : (
-                                <div className="chat-welcome"><MessagesSquare/><h2>Your conversations</h2><p>Select a
-                                    chat or start a new one.</p></div>
+                                <>
+                                    <ChatRoomHeader/>
+                                    <div className="chat-empty-state"><MessagesSquare aria-hidden="true"/><h2>Select a conversation</h2><p>Open a chat or start a new one.</p></div>
+                                </>
                             )}
-                        </section>
+                        </section>}
                     </div>
                 </DialogContent>
             </Dialog>
@@ -310,7 +399,7 @@ function ConversationView({
     currentUserId?: string
     draft: string
     error: string
-    onBack: () => void
+    onBack?: () => void
     onDraftChange: (value: string) => void
     onOpenSettings: () => void
     onSend: () => Promise<void>
@@ -434,7 +523,7 @@ function ConversationView({
             setHasMore(page.length === messageBatchSize)
         } catch {
             if (requestGeneration === requestGenerationRef.current) {
-                setLoadError("Older messages could not be loaded. Scroll up to try again.")
+                setLoadError("Earlier messages could not be loaded.")
             }
         } finally {
             if (requestGeneration === requestGenerationRef.current) {
@@ -454,17 +543,9 @@ function ConversationView({
 
     return (
         <>
-            <header className="chat-room-header">
-                <Button aria-label="Back to conversations" className="chat-mobile-back" onClick={onBack} size="icon"
-                        type="button" variant="ghost"><ArrowLeft/></Button>
-                <span className={`chat-conversation-icon kind-${conversation.kind}`}><ConversationIcon
-                    kind={conversation.kind}/></span>
-                <div><h2>{conversation.name}</h2>
-                    <small>{kindLabels[conversation.kind]} · {conversation.members.length} member{conversation.members.length === 1 ? "" : "s"}</small>
-                </div>
-                <Button aria-label="Conversation settings" onClick={onOpenSettings} size="icon" type="button"
-                        variant="ghost"><Settings/></Button>
-            </header>
+            <ChatRoomHeader title={conversation.name} onBack={onBack} onOpenSettings={onOpenSettings}
+                            subtitle={conversation.kind === "direct" ? kindLabels.direct : `${kindLabels[conversation.kind]} · ${conversation.members.length} ${conversation.members.length === 1 ? "member" : "members"}`}
+                            icon={<ConversationAvatar conversation={conversation} currentUserId={currentUserId}/>}/>
             <div
                 className="chat-message-list"
                 onScroll={handleMessageScroll}
@@ -473,66 +554,81 @@ function ConversationView({
                 }}
                 ref={listRef}
             >
-                {loadingInitial && <p className="chat-status-message">Loading encrypted messages…</p>}
-                {loadingOlder && <p className="chat-status-message">Loading 10 older messages…</p>}
-                {loadError && (
-                    <div className="chat-status-message">
-                        <span>{loadError}</span>
-                        {messages.length === 0 &&
-                            <Button onClick={() => void loadNewestMessages()} size="sm" type="button" variant="outline">Try
-                                again</Button>}
-                    </div>
-                )}
-                {!loadingInitial && messages.length === 0 && !loadError &&
-                    <div className="chat-first-message"><MessageCircle/><strong>Start the conversation</strong><span>Messages here are private to the people in this chat.</span>
-                    </div>}
-                {messages.map((message) => {
-                    const mine = message.senderUserId.toLowerCase() === currentUserId?.toLowerCase()
-                    const sender = conversation.members.find(
-                        (member) => member.userId.toLowerCase() === message.senderUserId.toLowerCase(),
-                    )
-                    const senderName = sender?.name ?? (mine ? "You" : "Member")
-                    const senderAvatar = (
-                        <Avatar className="chat-message-avatar" data-tooltip={senderName}>
-                            {sender?.avatarUrl && <AvatarImage alt={senderName} src={sender.avatarUrl}/>}
-                            <AvatarFallback>{initials(senderName)}</AvatarFallback>
-                        </Avatar>
-                    )
-                    return (
-                        <article className={cn("chat-message", mine && "mine")} data-message-id={message.id}
-                                 key={message.id}>
-                            {!mine && senderAvatar}
-                            <div>
-                                {!mine && <strong>{senderName}</strong>}
-                                <p>{message.body}</p>
-                                <time>{formatTime(message.sentAtUtc)}</time>
-                            </div>
-                            {mine && senderAvatar}
-                        </article>
-                    )
-                })}
+                <div className="chat-thread">
+                    {loadingInitial && <p className="chat-status-message" role="status">Loading messages…</p>}
+                    {!loadingInitial && hasMore && messages.length > 0 && (
+                        <div className="chat-status-message">
+                            <Button size="sm" type="button" variant="ghost" disabled={loadingOlder} onClick={() => void loadOlderMessages()}>
+                                {loadingOlder ? "Loading earlier messages…" : "Load earlier messages"}
+                            </Button>
+                        </div>
+                    )}
+                    {loadError && (
+                        <div className="chat-status-message" role="status">
+                            <span>{loadError}</span>
+                            {messages.length === 0 &&
+                                <Button onClick={() => void loadNewestMessages()} size="sm" type="button" variant="outline">Try
+                                    again</Button>}
+                        </div>
+                    )}
+                    {!loadingInitial && messages.length === 0 && !loadError &&
+                        <div className="chat-empty-state"><MessageCircle aria-hidden="true"/><h3>No messages yet</h3><p>Send the first message to get started.</p></div>}
+                    {messages.map((message, index) => {
+                        const previous = messages[index - 1]
+                        const firstInDay = !previous || new Date(previous.sentAtUtc).toDateString() !== new Date(message.sentAtUtc).toDateString()
+                        const firstInGroup = !continuesMessageGroup(previous, message)
+                        const lastInGroup = !continuesMessageGroup(message, messages[index + 1])
+                        const mine = message.senderUserId.toLowerCase() === currentUserId?.toLowerCase()
+                        const sender = conversation.members.find(
+                            (member) => member.userId.toLowerCase() === message.senderUserId.toLowerCase(),
+                        )
+                        const senderName = sender?.name ?? (mine ? "You" : "Member")
+                        const timestamp = new Date(message.sentAtUtc).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})
+                        return (
+                            <article className={cn("chat-message", mine && "mine", firstInGroup && "group-start")} key={message.id}>
+                                {firstInDay && <div className="chat-day"><time dateTime={message.sentAtUtc}>{messageDay(message.sentAtUtc)}</time></div>}
+                                {!mine && firstInGroup && (
+                                    <Avatar className="chat-message-avatar" aria-hidden="true">
+                                        <AvatarImage alt="" src={sender?.avatarUrl ?? undefined}/>
+                                        <AvatarFallback>{initials(senderName)}</AvatarFallback>
+                                    </Avatar>
+                                )}
+                                <div className="chat-message-content" data-message-id={message.id}>
+                                    {firstInGroup && <strong className={mine ? "sr-only" : undefined}>{mine ? "You" : senderName}</strong>}
+                                    <p>{message.body}</p>
+                                    {lastInGroup && <time dateTime={message.sentAtUtc}>{timestamp}</time>}
+                                </div>
+                            </article>
+                        )
+                    })}
+                </div>
             </div>
-            <div className="chat-composer">
-                {error && <p>{error}</p>}
-                <div>
+            <form className="chat-composer" onSubmit={event => {
+                event.preventDefault()
+                void onSend()
+            }}>
+                {error && <p role="alert">{error}</p>}
+                <div className="chat-composer-field">
                     <Textarea
                         aria-label="Message"
-                        disabled={!connected || sending}
                         maxLength={4000}
+                        readOnly={sending}
+                        rows={1}
                         onChange={(event) => onDraftChange(event.target.value)}
                         onKeyDown={(event) => {
-                            if (event.key === "Enter" && !event.shiftKey) {
+                            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                                 event.preventDefault()
                                 void onSend()
                             }
                         }}
-                        placeholder={connected ? `Message ${conversation.name}` : "Reconnecting…"}
+                        placeholder="Write a message…"
                         value={draft}
                     />
-                    <Button aria-label="Send message" disabled={!connected || sending || !draft.trim()}
-                            onClick={() => void onSend()} size="icon" type="button"><Send/></Button>
+                    <Button aria-label="Send message" data-tooltip="Send message" disabled={!connected || sending || !draft.trim()}
+                            size="icon" type="submit"><Send/></Button>
                 </div>
-            </div>
+                {!connected && <p className="chat-composer-connection" role="status">Reconnecting…</p>}
+            </form>
         </>
     )
 }
@@ -573,21 +669,18 @@ function CreateConversation({
     }
 
     return (
-        <div className="chat-create-view">
-            <header className="chat-room-header">
-                <Button aria-label="Back" onClick={onBack} size="icon" type="button"
-                        variant="ghost"><ArrowLeft/></Button>
-                <span className="chat-title-icon">{mode === "dm" ? <MessageCircle/> : <Users/>}</span>
-                <div><h2>{mode === "dm" ? "New direct message" : "Create group chat"}</h2>
-                    <small>{mode === "dm" ? "Private between exactly two people" : "Choose the people to invite"}</small>
-                </div>
-            </header>
-            <div className="chat-create-form">
+        <form className="chat-create-view" onSubmit={event => {
+            event.preventDefault()
+            if (!busy && selected.length > 0 && (mode === "dm" || name.trim())) void submit()
+        }}>
+            <ChatRoomHeader title={mode === "dm" ? "New direct message" : "New group chat"} onBack={onBack}/>
+            <div className="chat-create-content">
                 {mode === "group" && <label><span>Group name</span><Input maxLength={150}
                                                                           onChange={(event) => setName(event.target.value)}
                                                                           placeholder="e.g. Launch crew" value={name}/></label>}
                 <div className="chat-member-picker">
                     <h3>{mode === "dm" ? "Choose a person" : "Select members"}</h3>
+                    {selectableMembers.length === 0 && <p className="chat-empty-list">No members available.</p>}
                     {selectableMembers.map((member) => {
                         const checked = selected.includes(member.id)
                         return (
@@ -600,19 +693,20 @@ function CreateConversation({
                                 />
                                 <Avatar className="size-9"><AvatarImage
                                     src={member.avatarUrl}/><AvatarFallback>{member.initials}</AvatarFallback></Avatar>
-                                <span><strong>{member.name}</strong><small>@{member.username}</small></span>
+                                <span className="chat-person"><strong>{member.name}</strong><small>@{member.username}</small></span>
                             </label>
                         )
                     })}
                 </div>
-                {error && <p className="chat-form-error">{error}</p>}
-                <Button disabled={busy || selected.length === 0 || (mode === "group" && !name.trim())}
-                        onClick={() => void submit()} type="button">
+            </div>
+            <footer className="chat-create-footer">
+                {error && <p role="alert">{error}</p>}
+                <Button disabled={busy || selected.length === 0 || (mode === "group" && !name.trim())} type="submit">
                     {mode === "dm" ? <MessageCircle/> :
                         <UserPlus/>}{busy ? "Creating…" : mode === "dm" ? "Open DM" : "Create group"}
                 </Button>
-            </div>
-        </div>
+            </footer>
+        </form>
     )
 }
 
@@ -646,12 +740,7 @@ function ConversationSettings({
 
     return (
         <div className="chat-settings-view">
-            <header className="chat-room-header">
-                <Button aria-label="Back to chat" onClick={onBack} size="icon" type="button"
-                        variant="ghost"><ArrowLeft/></Button>
-                <span className="chat-title-icon"><Settings/></span>
-                <div><h2>Conversation details</h2><small>{conversation.name}</small></div>
-            </header>
+            <ChatRoomHeader title="Conversation details" subtitle={conversation.name} onBack={onBack} backLabel="Back to chat"/>
             <div className="chat-settings-content">
                 {conversation.isSpecial && <div className="chat-locked-note"><LockKeyhole/><span><strong>Membership is automatic</strong><small>This chat mirrors {conversation.kind === "team" ? "the team" : "the organization"}. It cannot be changed here.</small></span>
                 </div>}
@@ -666,7 +755,7 @@ function ConversationSettings({
                             <div key={member.userId}>
                                 <Avatar className="size-9"><AvatarImage
                                     src={member.avatarUrl ?? undefined}/><AvatarFallback>{initials(member.name)}</AvatarFallback></Avatar>
-                                <span><strong>{member.name}</strong><small>@{member.username}</small></span>
+                                <span className="chat-person"><strong>{member.name}</strong><small>@{member.username}</small></span>
                                 {member.isCreator && <Badge><Crown/> Creator</Badge>}
                                 {!member.isCreator && member.role === "admin" &&
                                     <Badge variant="secondary"><ShieldCheck/> Admin</Badge>}

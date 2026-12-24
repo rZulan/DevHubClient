@@ -1,6 +1,6 @@
 import * as React from "react"
 import {ContextMenu as ContextMenuPrimitive} from "radix-ui"
-import {CheckIcon, ChevronRightIcon} from "lucide-react"
+import {CheckIcon, ChevronLeftIcon, ChevronRightIcon} from "lucide-react"
 import {cn} from "@/lib/utils"
 
 export const ContextMenu = ContextMenuPrimitive.Root
@@ -8,7 +8,7 @@ export const ContextMenuTrigger = ContextMenuPrimitive.Trigger
 
 export function ContextMenuContent({className, ...props}: React.ComponentProps<typeof ContextMenuPrimitive.Content>) {
     return <ContextMenuPrimitive.Portal><ContextMenuPrimitive.Content data-slot="context-menu-content"
-                                                                      className={cn("z-50 min-w-48 overflow-hidden rounded-lg border bg-popover p-1 text-popover-foreground shadow-xl", className)} {...props} /></ContextMenuPrimitive.Portal>
+                                                                      className={cn("z-50 min-w-48 overflow-hidden p-1", className)} {...props} /></ContextMenuPrimitive.Portal>
 }
 
 export function ContextMenuItem({
@@ -21,7 +21,7 @@ export function ContextMenuItem({
     variant?: "default" | "destructive"
 }) {
     return <ContextMenuPrimitive.Item data-slot="context-menu-item" data-inset={inset} data-variant={variant}
-                                      className={cn("relative flex select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-45 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10", className)} {...props} />
+                                      className={cn("relative flex select-none items-center gap-2 px-2 outline-hidden data-disabled:pointer-events-none data-disabled:opacity-45 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10", className)} {...props} />
 }
 
 export function ContextMenuCheckboxItem({
@@ -31,7 +31,7 @@ export function ContextMenuCheckboxItem({
                                             ...props
                                         }: React.ComponentProps<typeof ContextMenuPrimitive.CheckboxItem>) {
     return <ContextMenuPrimitive.CheckboxItem data-slot="context-menu-checkbox-item"
-                                              className={cn("relative flex select-none items-center gap-2 rounded-md py-1.5 pr-2 pl-8 text-sm outline-hidden focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-45", className)}
+                                              className={cn("relative flex select-none items-center gap-2 pr-2 pl-8 outline-hidden data-disabled:pointer-events-none data-disabled:opacity-45", className)}
                                               checked={checked} {...props}>
         <span
             className="absolute left-2 flex size-4 items-center justify-center"><ContextMenuPrimitive.ItemIndicator><CheckIcon
@@ -59,16 +59,13 @@ export function ContextMenuSub({children, ...props}: React.ComponentProps<typeof
     const value = React.useMemo(() => ({side, setSide}), [side])
     return <SubmenuSideContext value={value}><ContextMenuPrimitive.Sub {...props}>{children}</ContextMenuPrimitive.Sub></SubmenuSideContext>
 }
-export const ContextMenuSubTrigger = React.forwardRef<React.ElementRef<typeof ContextMenuPrimitive.SubTrigger>, React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.SubTrigger>>(({
-                                                                                                                                                                                             className,
-                                                                                                                                                                                             children,
-                                                                                                                                                                                             ...props
-                                                                                                                                                                                         }, ref) => {
-    const submenu = React.useContext(SubmenuSideContext), side = submenu?.side ?? "right", setSide = submenu?.setSide
+export const ContextMenuSubTrigger = React.forwardRef<React.ElementRef<typeof ContextMenuPrimitive.SubTrigger>,
+    React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.SubTrigger> & {chevronSide?: SubmenuSide}>(({className, children, chevronSide, ...props}, ref) => {
+    const submenu = React.useContext(SubmenuSideContext), side = chevronSide ?? submenu?.side ?? "right", setSide = submenu?.setSide
     const trigger = React.useRef<React.ElementRef<typeof ContextMenuPrimitive.SubTrigger>>(null)
     React.useImperativeHandle(ref, () => trigger.current!, [])
     React.useLayoutEffect(() => {
-        if (!setSide) return
+        if (!setSide || chevronSide) return
         // Predict the collapsed arrow from available space; the open content reports its exact side.
         const update = () => {
             const element = trigger.current
@@ -81,10 +78,14 @@ export const ContextMenuSubTrigger = React.forwardRef<React.ElementRef<typeof Co
         window.addEventListener("resize", update)
         window.addEventListener("scroll", update, true)
         return () => {cancelAnimationFrame(frame); window.removeEventListener("resize", update); window.removeEventListener("scroll", update, true)}
-    }, [setSide])
+    }, [chevronSide, setSide])
     return <ContextMenuPrimitive.SubTrigger ref={trigger} data-slot="context-menu-sub-trigger" data-submenu-side={side}
-                                     className={cn("flex select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden focus:bg-accent data-[state=open]:bg-accent data-disabled:pointer-events-none data-disabled:opacity-45", className)} {...props}>{children}<ChevronRightIcon
-        className="context-menu-submenu-arrow ml-auto size-3.5 shrink-0" aria-hidden="true" style={{transform: side === "left" ? "rotate(180deg)" : undefined}}/></ContextMenuPrimitive.SubTrigger>
+        className={cn("flex select-none items-center gap-2 px-2 outline-hidden data-[state=open]:bg-accent data-disabled:pointer-events-none data-disabled:opacity-45", className)} {...props}>
+        {chevronSide === "left" && <ChevronLeftIcon className="context-menu-submenu-arrow size-3.5 shrink-0" aria-hidden="true"/>}
+        {children}
+        {chevronSide !== "left" && <ChevronRightIcon className="context-menu-submenu-arrow ml-auto size-3.5 shrink-0" aria-hidden="true"
+            style={{transform: side === "left" ? "rotate(180deg)" : undefined}}/>}
+    </ContextMenuPrimitive.SubTrigger>
 })
 
 export function ContextMenuSubContent({
@@ -104,5 +105,5 @@ export function ContextMenuSubContent({
     }, [content, setSide])
     return <ContextMenuPrimitive.Portal><ContextMenuPrimitive.SubContent
         ref={setContent} data-slot="context-menu-sub-content" sideOffset={6} collisionPadding={8}
-        className={cn("z-50 min-w-48 overflow-hidden rounded-lg border bg-popover p-1 text-popover-foreground shadow-xl", className)} {...props} /></ContextMenuPrimitive.Portal>
+        className={cn("z-50 min-w-48 overflow-hidden p-1", className)} {...props} /></ContextMenuPrimitive.Portal>
 }
