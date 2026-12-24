@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent} from "react"
-import {boundRoadmap, elasticRoadmap, fitRoadmap, type RoadmapCamera, type RoadmapPoint} from "./sdlc-camera"
+import {boundRoadmap, elasticRoadmap, fitRoadmap, frameWaterfall, type RoadmapCamera, type RoadmapPoint} from "./sdlc-camera"
 
-export function useSdlcCamera(enabled = true) {
+export function useSdlcCamera(enabled: boolean, frameArtwork: boolean) {
     const viewport = useRef<HTMLDivElement>(null)
     const size = useRef({width: 1, height: 1})
     const [camera, setCamera] = useState<RoadmapCamera>({x: 0, y: 0, zoom: 1})
@@ -56,8 +56,8 @@ export function useSdlcCamera(enabled = true) {
             if (!size.current.width || !size.current.height) return
             stop()
             const resized = windowWidth !== window.innerWidth || windowHeight !== window.innerHeight
-            const next = initialized && !resized ? boundRoadmap(value.current, size.current) : fitRoadmap(size.current)
-            // Fit the entire lifecycle initially; zoom and phase details provide a closer view.
+            const initialFrame = frameArtwork ? frameWaterfall : fitRoadmap
+            const next = initialized && !resized ? boundRoadmap(value.current, size.current) : initialFrame(size.current)
             windowWidth = window.innerWidth; windowHeight = window.innerHeight
             initialized = true; raw.current = next; commit(next)
         })
@@ -70,7 +70,7 @@ export function useSdlcCamera(enabled = true) {
         }
         element.addEventListener("wheel", wheel, {passive: false})
         return () => {observer.disconnect(); element.removeEventListener("wheel", wheel); stop()}
-    }, [commit, enabled, stop, zoom])
+    }, [commit, enabled, frameArtwork, stop, zoom])
     function onPointerDown(event: PointerEvent<HTMLDivElement>) {
         if (event.button !== 0 || !event.isPrimary) return
         stop(); raw.current = value.current; suppressClick.current = false

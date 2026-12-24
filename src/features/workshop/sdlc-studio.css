@@ -43,6 +43,60 @@
 .sdlc-universe[data-view=map] .sdlc-canvas-body, .sdlc-scene-container { min-height: 260px; }
 .sdlc-scene-container[hidden] { display: none; }
 .sdlc-sky { position: absolute; inset: 0; overflow: clip; pointer-events: none; z-index: -1; }
+.sdlc-dust {
+    --sdlc-clearing: 50% 65%;
+    --sdlc-dust-opacity: .62;
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    background:
+        radial-gradient(ellipse 78% 57% at 14% 105%, color-mix(in oklab, var(--primary) 19%, transparent), transparent),
+        radial-gradient(ellipse 65% 49% at 101% 96%, color-mix(in oklab, var(--primary) 13%, transparent), transparent),
+        radial-gradient(ellipse 52% 46% at 99% -4%, color-mix(in oklab, var(--primary) 8%, transparent), transparent);
+    mask-image: radial-gradient(ellipse 40% 43% at var(--sdlc-clearing), #0002 10%, #0004 46%, #000 100%);
+    opacity: var(--sdlc-dust-opacity);
+}
+.dark .sdlc-dust { --sdlc-dust-opacity: .92; }
+.sdlc-dust::before {
+    content: "";
+    position: absolute;
+    inset: -9%;
+    background:
+        radial-gradient(ellipse 47% 12% at 13% 76%, color-mix(in oklab, var(--primary) 23%, transparent), transparent),
+        radial-gradient(ellipse 38% 11% at 48% 87%, color-mix(in oklab, var(--primary) 15%, transparent), transparent),
+        radial-gradient(ellipse 35% 14% at 91% 75%, color-mix(in oklab, var(--primary) 21%, transparent), transparent),
+        radial-gradient(ellipse 35% 12% at 92% 25%, color-mix(in oklab, var(--primary) 12%, transparent), transparent);
+    opacity: .4;
+    transform: rotate(-5deg);
+}
+.sdlc-dust-layer {
+    position: absolute;
+    inset: -4%;
+    inline-size: 108%;
+    block-size: 108%;
+    fill: color-mix(in oklab, var(--primary) 68%, var(--foreground));
+}
+.sdlc-dust-near { fill: color-mix(in oklab, var(--primary) 50%, var(--foreground)); }
+@container sdlc-map (min-width: 36rem) {
+    .sdlc-dust { --sdlc-clearing: 60% 54%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .sdlc-dust::before { animation: sdlc-mist-wave 52s -13s ease-in-out infinite alternate; }
+    .sdlc-dust-far { animation: sdlc-dust-drift 64s ease-in-out infinite alternate; }
+    .sdlc-dust-near { animation: sdlc-dust-drift 42s -16s ease-in-out infinite alternate-reverse; }
+}
+@keyframes sdlc-mist-wave {
+    0% { transform: translate3d(-5%, 2%, 0) rotate(-5deg); }
+    48% { transform: translate3d(0, -4%, 0) rotate(1deg) scaleY(1.12); }
+    100% { transform: translate3d(5%, 1%, 0) rotate(5deg); }
+}
+@keyframes sdlc-dust-drift {
+    from { transform: translate3d(-2%, 1%, 0); }
+    to { transform: translate3d(2%, -2%, 0); }
+}
+@media (forced-colors: active) {
+    .sdlc-dust { display: none; }
+}
 .sdlc-workspace .sdlc-universe { overflow-y: auto; }
 .sdlc-workspace .sdlc-universe:has(.sdlc-viewport) { overflow: clip; }
 /* Let the roadmap cross the inner viewport, with clipping only at the map's outer edge. */
@@ -99,10 +153,147 @@
     .sdlc-progress-card progress { appearance: auto; }
 }
 .sdlc-workspace .sdlc-navigation > p { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0; }
-.sdlc-constellation.compact-labels .sdlc-star-label-content > small, .sdlc-constellation.compact-labels .sdlc-star-label-content > em { display: none; }
-.sdlc-constellation.compact-labels .sdlc-star-label strong { font-size: 12px; }
 .sdlc-constellation.compact-labels .sdlc-link-label { display: none; }
 .sdlc-art-waterfall { stroke-width: calc(2 / var(--sdlc-artwork-scale)); }
+.sdlc-constellation .sdlc-star-core {
+    --sdlc-glow-low: .94;
+    --sdlc-glow-high: 1;
+    --sdlc-glow-strength: 42%;
+    width: 52px;
+    height: 52px;
+}
+.sdlc-constellation .sdlc-star-core svg {
+    filter: drop-shadow(0 0 3px color-mix(in oklab, var(--sdlc-star-aura) 68%, transparent));
+}
+.sdlc-constellation .sdlc-star-bloom { opacity: 1; }
+.sdlc-constellation .sdlc-star-center { filter: none; }
+.sdlc-universe { container: sdlc-map / inline-size; }
+.sdlc-workspace .sdlc-universe[data-view="map"] { overflow-y: auto; }
+.sdlc-universe[data-view="map"] .sdlc-canvas-body {
+    display: grid;
+    grid-template: "phases" auto "scene" minmax(260px, 1fr) / minmax(0, 1fr);
+    min-height: min-content;
+}
+.sdlc-universe[data-view="map"] :is(.sdlc-scene-container, .sdlc-canvas-controls) { grid-area: scene; }
+.sdlc-workspace .sdlc-universe[data-view="map"] .sdlc-viewport { overflow: clip; }
+.sdlc-phase-track {
+    grid-area: phases;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 4px 8px;
+    padding: 8px var(--sdlc-canvas-inset);
+    pointer-events: none;
+}
+.sdlc-phase-track button {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr);
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    min-height: 42px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    text-align: start;
+    cursor: pointer;
+    pointer-events: auto;
+}
+.sdlc-phase-track button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.sdlc-phase-track-marker {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 1px solid color-mix(in oklab, var(--sdlc-ink) 32%, transparent);
+    border-radius: 50%;
+    background: var(--background);
+    color: var(--muted-foreground);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+}
+.sdlc-phase-track button:is(:hover, :focus-visible, [aria-current="step"], [aria-pressed="true"]) .sdlc-phase-track-marker {
+    border-color: var(--sdlc-ink);
+    color: var(--foreground);
+    box-shadow: 0 0 8px color-mix(in oklab, var(--sdlc-ink) 30%, transparent);
+}
+.sdlc-phase-track-copy { display: grid; gap: 1px; overflow-wrap: anywhere; line-height: 1.3; }
+.sdlc-phase-track-copy strong { font-size: 12px; font-weight: 550; }
+.sdlc-phase-track-copy small { color: var(--muted-foreground); font-size: 10px; }
+.sdlc-phase-track-copy small::first-letter { text-transform: uppercase; }
+.sdlc-phase-track [data-status="blocked"] small { color: var(--destructive); }
+.sdlc-phase-track button:is(:hover, :focus-visible) .sdlc-phase-track-marker {
+    border-color: color-mix(in oklab, var(--sdlc-ink) 70%, var(--foreground));
+    box-shadow: 0 0 12px color-mix(in oklab, var(--sdlc-ink) 46%, transparent);
+}
+.sdlc-phase-track button:is(:hover, :focus-visible) .sdlc-phase-track-copy strong {
+    color: color-mix(in oklab, var(--foreground) 55%, var(--sdlc-ink));
+}
+@media (prefers-reduced-motion: no-preference) {
+    .sdlc-phase-track-marker {
+        transition: scale .18s ease-out, border-color .18s ease, box-shadow .18s ease, color .18s ease;
+    }
+    .sdlc-phase-track-copy { transition: translate .18s ease-out; }
+    .sdlc-phase-track-copy strong { transition: color .18s ease; }
+    .sdlc-phase-track button:is(:hover, :focus-visible) .sdlc-phase-track-marker { scale: 1.12; }
+    .sdlc-phase-track button:is(:hover, :focus-visible) .sdlc-phase-track-copy { translate: 0 -2px; }
+}
+@container sdlc-map (min-width: 36rem) {
+    .sdlc-universe[data-view="map"] .sdlc-canvas-body {
+        --sdlc-track-inset: calc(var(--sdlc-canvas-inset) + 12px);
+        --sdlc-track-width: clamp(12rem, 25cqi, 15rem);
+        --sdlc-track-min: max(calc(var(--sdlc-track-count) * 42px), min(360px, calc(var(--sdlc-track-count) * 60px)));
+        --sdlc-track-length: clamp(var(--sdlc-track-min), 57vh, calc(var(--sdlc-track-count) * 86px));
+        grid-template:
+            "controls ." auto
+            "phases scene" minmax(max(300px, var(--sdlc-track-length)), 1fr)
+            / calc(var(--sdlc-track-inset) + var(--sdlc-track-width) + 8px) minmax(0, 1fr);
+        padding-block-end: clamp(16px, 4vh, 36px);
+    }
+    .sdlc-universe[data-view="map"] .sdlc-canvas-controls {
+        grid-area: controls;
+        position: relative;
+        inset: auto;
+        justify-self: start;
+        margin-block: 8px 10px;
+        margin-inline-start: var(--sdlc-canvas-inset);
+    }
+    .sdlc-universe[data-view="map"] .sdlc-scene-container {
+        margin-inline-start: clamp(-7rem, (36rem - 100cqi) * .21, 0px);
+    }
+    .sdlc-universe[data-view="map"] .tornado-view {
+        flex: 1;
+        height: auto;
+    }
+    .sdlc-phase-track {
+        --sdlc-track-bend: min(clamp(42px, 8cqi, 72px), calc(var(--sdlc-track-length) * .2));
+        position: relative;
+        z-index: 1;
+        align-self: center;
+        margin-inline-start: var(--sdlc-track-inset);
+        width: var(--sdlc-track-width);
+        height: var(--sdlc-track-length);
+        grid-template-columns: minmax(0, 1fr);
+        grid-auto-rows: minmax(0, 1fr);
+        row-gap: 0;
+        padding: 0;
+    }
+    .sdlc-phase-track::before {
+        content: "";
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 23px;
+        width: var(--sdlc-track-bend);
+        border-inline-end: 1px solid color-mix(in oklab, var(--sdlc-ink) 48%, transparent);
+        border-start-end-radius: 100% 50%;
+        border-end-end-radius: 100% 50%;
+    }
+    .sdlc-phase-track > li {
+        padding-inline-start: calc(var(--sdlc-track-bend) * var(--sdlc-track-offset));
+    }
+    .sdlc-phase-track button { height: 100%; }
+}
 .sdlc-workspace .sdlc-canvas-toolbar { container: sdlc-toolbar / inline-size; padding-top: 18px; padding-inline: var(--sdlc-canvas-inset); }
 .sdlc-model-control {
     display: grid;
@@ -134,11 +325,6 @@
     --control-surface: color-mix(in oklab, var(--control-tint) 11%, var(--background));
     --control-border: color-mix(in oklab, var(--control-tint) 32%, var(--background));
 }
-.sdlc-model-control .sdlc-control-trigger[data-workshop-select]:is(:hover, [data-state=open]):not(:disabled) {
-    background: color-mix(in oklab, var(--control-tint) 7%, var(--control-surface));
-    border-color: color-mix(in oklab, var(--control-tint) 18%, var(--control-border));
-}
-.sdlc-model-control .sdlc-control-trigger:focus-visible { outline: 1px solid var(--primary); outline-offset: 1px; }
 .sdlc-model-control .sdlc-control-trigger:disabled { background: var(--background); border-color: var(--border); opacity: 1; }
 .sdlc-control-trigger > span:first-child { grid-area: value; }
 .sdlc-control-trigger > .workshop-select-caption {
@@ -312,7 +498,6 @@
 .sdlc-phase-actions .sdlc-iteration-decision { padding: 0; margin: 0; border: 0; background: none; }
 .sdlc-inspector-panel.is-collapsed > .sdlc-phase-actions { display: none; }
 .sdlc-phase-star.blocked .sdlc-star-core { color: var(--destructive); }
-.sdlc-phase-star.blocked em { color: var(--destructive); }
 .sdlc-review-dialog[data-slot=dialog-content] { max-width: min(440px, calc(100vw - 32px)); gap: 20px; padding: 22px; }
 .sdlc-review-dialog [data-slot=dialog-header] { gap: 12px; padding-right: 18px; }
 .sdlc-review-dialog [data-slot=dialog-title] { font-size: 16px; line-height: 1.4; }
@@ -357,6 +542,51 @@
     .sdlc-archive-notice { padding: 10px 12px; gap: 8px; font-size: 10px; }
     .sdlc-archive-notice button { max-width: 85px; white-space: normal; font-size: 9px; }
 }
+@media (orientation: landscape) and (pointer: coarse) and (max-width: 1366px) {
+    .sdlc-workspace .sdlc-universe { --sdlc-canvas-inset: 12px; height: auto; min-height: 0; }
+    .sdlc-workspace .sdlc-universe[data-view="map"] .sdlc-canvas-body {
+        grid-template:
+            "controls scene" auto
+            "phases scene" minmax(0, 1fr)
+            / clamp(9.5rem, 25%, 15rem) minmax(0, 1fr);
+        min-height: 0;
+        padding-block-end: 0;
+    }
+    .sdlc-workspace .sdlc-canvas-controls {
+        grid-area: controls;
+        position: relative;
+        inset: auto;
+        margin: 4px 0 6px var(--sdlc-canvas-inset);
+    }
+    .sdlc-canvas-controls, .sdlc-view-tabs { flex-direction: row; }
+    .sdlc-workspace .sdlc-phase-track {
+        width: auto;
+        height: auto;
+        align-self: stretch;
+        margin: 0;
+        padding: 2px 4px 2px var(--sdlc-canvas-inset);
+        grid-template-columns: minmax(0, 1fr);
+        grid-auto-rows: auto;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+        scrollbar-width: thin;
+        pointer-events: auto;
+    }
+    .sdlc-phase-track::before { content: none; }
+    .sdlc-phase-track > li { min-width: 0; padding-inline-start: 0; }
+    .sdlc-workspace .sdlc-universe .sdlc-scene-container { min-height: 0; margin-inline-start: 0; }
+    .sdlc-workspace .sdlc-universe :is(.sdlc-viewport, .tornado-view) { flex: 1; height: auto; min-height: 0; }
+    .sdlc-overview-container { margin-inline-start: 0; }
+    .sdlc-workspace .sdlc-canvas-toolbar { gap: 8px; padding-block: 6px; }
+    .sdlc-workspace .sdlc-control-trigger { min-height: 44px; }
+    .sdlc-workspace .sdlc-scope-tabs { margin: 0 var(--sdlc-canvas-inset) 4px; }
+    .sdlc-workspace .sdlc-scope-tabs button { min-height: 36px; }
+    .sdlc-workspace .sdlc-canvas-footer { gap: 8px; padding-block: 4px 6px; }
+    .workshop-shell:not([data-page-fullscreen]):has(> .workshop-messages-button)
+        .sdlc-layout:not(:has(> .sdlc-inspector-panel:not(.is-collapsed))) .sdlc-canvas-footer { padding-inline-end: 4.75rem; }
+    .sdlc-workspace .sdlc-zoom-controls button { min-width: 36px; min-height: 40px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .sdlc-canvas-control, .sdlc-canvas-control > span { transition: none; }
     .sdlc-overview-phase { transition: background .15s; }

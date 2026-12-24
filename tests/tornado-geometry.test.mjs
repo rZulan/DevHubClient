@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {boundTornadoCamera, createTornadoScene, defaultTornadoCamera, elasticTornadoCamera, tornadoHue, tornadoLabels, tornadoPoint, tornadoProjection} from '../src/features/workshop/tornado-geometry.ts'
+import {boundTornadoCamera, createTornadoScene, defaultTornadoCamera, elasticTornadoCamera, tornadoHue, tornadoPoint, tornadoProjection} from '../src/features/workshop/tornado-geometry.ts'
 import {advanceSdlc, setSdlcPhase, startSdlcCycle, validSdlcDocument} from '../src/features/workshop/sdlc-document.ts'
 
 test('each completed iteration adds a higher, wider layer without changing earlier stars or colors', () => {
@@ -67,13 +67,4 @@ test('camera limits preserve rotation and zoom while panning resists and springs
     assert.ok(elastic.panX>bound.panX && elastic.panX<=bound.panX+64)
     assert.ok(elastic.panY<bound.panY && elastic.panY>=bound.panY-64)
     assert.deepEqual(boundTornadoCamera(elastic,viewport),bound)
-})
-
-test('phase labels separate vertically without detaching from their projected star coordinates', () => {
-    const points=Array.from({length:6},()=>({x:180,y:100}))
-    const labels=tornadoLabels(points,{width:390,height:300}).sort((a,b)=>a.labelY-b.labelY)
-    assert.ok(labels[0].labelY>=40)
-    assert.ok(labels.at(-1).labelY<=258)
-    for(let index=1;index<labels.length;index++) assert.ok(labels[index].labelY-labels[index-1].labelY>=28)
-    assert.ok(labels.every(label=>label.x===180&&label.y===100))
 })

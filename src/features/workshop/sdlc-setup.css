@@ -43,7 +43,7 @@
     box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--model-ink) 68%, var(--border));
     background: color-mix(in oklab, var(--model-color) 14%, var(--background));
 }
-.sdlc-setup-model:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: -4px; }
+.sdlc-setup-model:has(input:focus-visible) { box-shadow: var(--workshop-focus-fill); }
 .sdlc-setup-model > strong { font-size: 14px; font-weight: 650; }
 .sdlc-setup-model > small { align-self: start; max-width: 27ch; color: var(--muted-foreground); font-size: 12px; line-height: 1.45; }
 .sdlc-setup-selection {

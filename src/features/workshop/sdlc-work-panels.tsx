@@ -1,4 +1,4 @@
-import {useId, useState} from "react"
+import {type CSSProperties, useId, useState} from "react"
 import {ArrowUpRight, CalendarDays, Check, Circle, ExternalLink, Flag, Plus, UserRound, X} from "lucide-react"
 import {Popover} from "radix-ui"
 import {Avatar, AvatarFallback, AvatarImage} from "@/components/ui/avatar"
@@ -127,6 +127,32 @@ export function SdlcPhasePlan({phase, work, members, canEdit, canManageDeliverab
             </form>}
         </section>
     </div>
+}
+
+export function SdlcPhaseTrack({label, phases, work, selected, current, completed, isDone, phaseNumber, onSelect}: {
+    label: string; phases: readonly SdlcPhase[]; work?: SdlcWork; selected: number; current: number; completed: boolean
+    isDone: (index: number) => boolean; phaseNumber: (index: number) => number; onSelect: (index: number) => void
+}) {
+    return <ol className="sdlc-phase-track" aria-label={label}>
+        {phases.map((phase, index) => {
+            const isCurrent = index === current && !completed
+            const status = sdlcPhaseState(phase, work?.[phase.id], isDone(index), isCurrent)
+            const marker = phase.optional ? "◇" : phase.ongoing ? "↻" : String(phaseNumber(index)).padStart(2, "0")
+            // Position the marker on the right edge of the ellipse at its row's midpoint.
+            const y = 2 * (index + .5) / phases.length - 1
+            const offset = Math.sqrt(1 - y * y)
+            return <li key={phase.id} style={{"--sdlc-track-offset": offset} as CSSProperties}>
+                <button type="button" aria-pressed={selected === index} aria-current={isCurrent ? "step" : undefined}
+                    data-status={status} onClick={() => onSelect(index)}>
+                    <span className="sdlc-phase-track-marker" aria-hidden="true">{marker}</span>
+                    <span className="sdlc-phase-track-copy">
+                        <strong>{phase.title}</strong>
+                        <small>{status === "current" ? "Current phase" : status}</small>
+                    </span>
+                </button>
+            </li>
+        })}
+    </ol>
 }
 
 export function SdlcOverview({phases, work, notes, selected, current, completed, isDone, members, onSelect}: {

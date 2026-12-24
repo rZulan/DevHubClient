@@ -81,17 +81,3 @@ export function tornadoProjection(scene: TornadoScene, camera: TornadoCamera, vi
             y: viewport.height / 2 + camera.panY + (projected.y - centerY) * scale}
     }
 }
-
-/** Labels stay readable as the camera rotates; leaders preserve their connection to the stars. */
-export function tornadoLabels(points: {x: number; y: number}[], viewport: TornadoViewport) {
-    const result = points.map((point, index) => ({index, x: point.x, y: point.y, side: point.x < viewport.width / 2 ? -1 : 1, labelY: point.y}))
-    for (const side of [-1, 1]) {
-        const column = result.filter(label => label.side === side).sort((a, b) => a.y - b.y)
-        for (let index = 0; index < column.length; index++) column[index].labelY = Math.max(50, column[index].y, index ? column[index - 1].labelY + 28 : 0)
-        if (column.length && column.at(-1)!.labelY > viewport.height - 42) {
-            column.at(-1)!.labelY = viewport.height - 42
-            for (let index = column.length - 2; index >= 0; index--) column[index].labelY = Math.min(column[index].labelY, column[index + 1].labelY - 28)
-        }
-    }
-    return result
-}

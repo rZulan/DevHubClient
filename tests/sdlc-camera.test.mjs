@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {boundRoadmap, elasticRoadmap, fitRoadmap, roadmapPositions, roadmapSize} from '../src/features/workshop/sdlc-camera.ts'
+import {boundRoadmap, elasticRoadmap, fitRoadmap, frameWaterfall, roadmapPositions, roadmapSize} from '../src/features/workshop/sdlc-camera.ts'
 
 test('fit includes all phases and an optional readable zoom remains available', () => {
     for (const viewport of [{width: 1080, height: 560}, {width: 350, height: 360}, {width: 800, height: 260}]) {
@@ -14,6 +14,21 @@ test('fit includes all phases and an optional readable zoom remains available', 
         }
     }
     assert.ok(fitRoadmap({width: 350, height: 360}, true).zoom >= .6)
+})
+
+test('Waterfall starts at 106% when there is room and fits every phase on smaller canvases', () => {
+    assert.equal(frameWaterfall({width: 850, height: 640}).zoom, 1.06)
+    for (const viewport of [{width: 800, height: 450}, {width: 350, height: 260}, {width: 280, height: 450}]) {
+        const camera = frameWaterfall(viewport)
+        assert.ok(camera.zoom > fitRoadmap(viewport).zoom && camera.zoom < 1.06)
+        for (const {x, y} of roadmapPositions) {
+            const radius = 30 * camera.zoom
+            const centerX = x * camera.zoom + camera.x
+            const centerY = y * camera.zoom + camera.y
+            assert.ok(centerX - radius >= 0 && centerX + radius <= viewport.width)
+            assert.ok(centerY - radius >= 0 && centerY + radius <= viewport.height)
+        }
+    }
 })
 
 test('large roadmap pans only between its edges; small roadmap stays centered', () => {

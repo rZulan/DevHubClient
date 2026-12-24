@@ -7,7 +7,7 @@ import {useOutletContext} from "react-router-dom"
 import {ArrowRight, Check, ChevronLeft, ChevronRight, Layers, ListChecks, LocateFixed, Map, Maximize, Minus, PanelRight, Plus, RotateCcw, Stars} from "lucide-react"
 import {useAppSelector} from "@/app/hooks"
 import {Button} from "@/components/ui/button"
-import {useCompactWorkshopContent} from "@/hooks/use-compact-workshop"
+import {useCompactWorkshopContent, useWorkshopTouchLandscape} from "@/hooks/use-compact-workshop"
 import {ResponsiveWorkshopPanel} from "@/features/workshop/responsive-workshop-panel"
 import {hasWorkshopPermission} from "@/features/workshop/workshop-access"
 import {useToolDocument} from "@/features/workshop/use-tool-document"
@@ -18,13 +18,13 @@ import {advanceSdlc, advanceSdlcRelease, maxSdlcHistory, nextSdlcPhase, sdlcPhas
 import {SdlcSetupDialog} from "@/features/workshop/sdlc-setup-dialog"
 import type {SdlcSetup} from "@/features/workshop/tool-documents-api"
 import {sdlcCompletion, sdlcPhaseState, sdlcReadiness} from "@/features/workshop/sdlc-work"
-import {SdlcArchiveNotice, SdlcCompletionDialog, SdlcOverview, SdlcPhasePlan} from "@/features/workshop/sdlc-work-panels"
+import {SdlcArchiveNotice, SdlcCompletionDialog, SdlcOverview, SdlcPhasePlan, SdlcPhaseTrack} from "@/features/workshop/sdlc-work-panels"
 import {roadmapSize} from "@/features/workshop/sdlc-camera"
 import {agileTailJunction, sdlcAdvanceLabel, sdlcLinks, sdlcRework} from "@/features/workshop/sdlc-flow"
 import {useSdlcCamera} from "@/features/workshop/use-sdlc-camera"
 import {SdlcConstellationIllustration} from "@/features/workshop/sdlc-constellation-illustration"
 import {SdlcEnergyStream, SdlcStarGlyph} from "@/features/workshop/sdlc-constellation-effects"
-import {SdlcStarfield} from "@/features/workshop/sdlc-starfield"
+import {SdlcDust, SdlcStarfield} from "@/features/workshop/sdlc-starfield"
 import {IterativeTornado, type TornadoControls} from "@/features/workshop/iterative-tornado"
 import {tornadoHue} from "@/features/workshop/tornado-geometry"
 import type {WorkshopOutletContext} from "@/layouts/workshop-layout"
@@ -66,10 +66,10 @@ function SdlcWorkspace({project, userId}: {project: NonNullable<WorkshopOutletCo
                 userId={userId} canWrite={canWrite} onReinitialize={openSetup}/>
             : editor.status === "load-error" ? <WorkshopEmptyPage icon={Stars} title="Roadmap could not be loaded"
                 description={editor.error} action={<Button type="button" variant="outline" onClick={editor.retry}>Retry</Button>}/>
-            : <WorkshopEmptyPage icon={Stars} title="Set up the SDLC roadmap"
+            : <WorkshopEmptyPage title="Set up the SDLC roadmap"
                 description={canWrite ? "Choose a model, set up phase deliverables, and optionally connect them to To-do."
                     : "A member with Manage roadmap permission can initialize the project’s roadmap."}
-                action={canWrite && <Button type="button" disabled={!editor.canEdit} onClick={openSetup}><Stars/>Initialize roadmap</Button>}/>}
+                action={canWrite && <Button type="button" disabled={!editor.canEdit} onClick={openSetup}>Initialize roadmap</Button>}/>}
         {setup && <SdlcSetupDialog projectName={project.name} replacing={setup.expected !== null} opener={setup.opener} connectionUnavailable={connectionUnavailable}
             defaultConnectToTodo={organization.connectionDefaults?.sdlcTodoEnabled ?? true}
             onClose={() => setSetup(null)} onInitialize={initialize}/>}
@@ -87,11 +87,13 @@ function SdlcRoadmap({editor, userId, canWrite, onReinitialize}: {
     const [overview, setOverview] = useState(false), [inspectorOpen, setInspectorOpen] = useState(false), [notice, setNotice] = useState("")
     const [completion, setCompletion] = useState<{document: SdlcDocument; release: boolean; phase: typeof sdlcModels.waterfall.phases[number]; work?: SdlcPhaseWork} | null>(null)
     const compact = useCompactWorkshopContent(), viewId = useId()
+    const touchLandscape = useWorkshopTouchLandscape()
     const inspectorId = useId()
     const inspectorBody = useRef<HTMLElement>(null)
     const isIterative = document.model === "iterative"
     const isAgile = document.model === "agile"
-    const navigation = useSdlcCamera(!isIterative && !overview)
+    const isWaterfall = document.model === "waterfall"
+    const navigation = useSdlcCamera(!isIterative && !overview, isWaterfall)
     const tornado = useRef<TornadoControls>(null)
     const [tornadoZoom, setTornadoZoom] = useState(1)
     const model = sdlcModels[document.model], phases = model.phases, positions = model.positions
@@ -108,7 +110,7 @@ function SdlcRoadmap({editor, userId, canWrite, onReinitialize}: {
     const phase = detailPhases[selected]
     const pairedPhase = detailPhases.findIndex(item => item.id === phase.pair)
     const {done: completedCount, total: requiredCount, percent: progress} = sdlcCompletion(document.model, releaseView ? activeRelease! : active, releaseView)
-    const phaseNumber = (index: number) => phases.slice(0, index + 1).filter(item => !item.optional && !item.ongoing).length
+    const phaseNumber = (index: number) => detailPhases.slice(0, index + 1).filter(item => !item.optional && !item.ongoing).length
     const detailCurrent = releaseView ? activeRelease!.currentPhase : active.currentPhase
     const detailCompleted = releaseView ? activeRelease!.completed : active.completed
     const detailDone = (index: number) => releaseView ? activeRelease!.completed || index < activeRelease!.currentPhase : sdlcPhaseDone(active, index)
@@ -229,7 +231,10 @@ function SdlcRoadmap({editor, userId, canWrite, onReinitialize}: {
         {archive && <SdlcArchiveNotice cycleName={cycleName} onReturn={() => viewCycle(document.cycle ?? 1)}/>}
         <div className="sdlc-layout">
             <div className="sdlc-universe" data-model={document.model} data-view={overview ? "overview" : "map"} style={{"--sdlc-model-color": isIterative ? `hsl(${tornadoHue(cycle)} 72% 65%)` : model.color} as CSSProperties}>
-                <div className="sdlc-sky"><SdlcStarfield camera={navigation.camera}/></div>
+                <div className="sdlc-sky">
+                    {!overview && <SdlcDust/>}
+                    <SdlcStarfield camera={navigation.camera}/>
+                </div>
                 <div className="sdlc-canvas-toolbar">
                     <div className="sdlc-model-control" role="group" aria-label="Roadmap controls">
                         <div className="sdlc-control-trigger sdlc-model-display">
@@ -258,9 +263,9 @@ function SdlcRoadmap({editor, userId, canWrite, onReinitialize}: {
                     </div>
                 </div>
                 {activeRelease && <div className="sdlc-scope-tabs" role="group" aria-label="Iteration or release"><button type="button" aria-pressed={!releaseView} onClick={() => setSelectedPhase({model: document.model, index: active.currentPhase, release: false})}>Iteration work</button><button type="button" aria-pressed={releaseView} onClick={() => setSelectedPhase({model: document.model, index: activeRelease.currentPhase, release: true})}>Release path</button></div>}
-                <div className="sdlc-canvas-body">
+                <div className="sdlc-canvas-body" style={{"--sdlc-track-count": detailPhases.length} as CSSProperties}>
                     <div className="sdlc-canvas-controls">
-                        <div className="sdlc-view-tabs" role="tablist" aria-label="Roadmap views" aria-orientation="vertical" onKeyDown={event => {
+                        <div className="sdlc-view-tabs" role="tablist" aria-label="Roadmap views" aria-orientation={touchLandscape ? "horizontal" : "vertical"} onKeyDown={event => {
                             if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return
                             event.preventDefault()
                             const next = event.key === "ArrowUp" || event.key === "ArrowDown" ? !overview : event.key === "End" || event.key === "ArrowRight"
@@ -282,11 +287,15 @@ function SdlcRoadmap({editor, userId, canWrite, onReinitialize}: {
                     <div className="sdlc-overview-container" role="tabpanel" id={`${viewId}-overview`} aria-labelledby={`${viewId}-overview-tab`} hidden={!overview}>
                         {overview && <SdlcOverview phases={detailPhases} work={detailWork} notes={detailNotes} selected={selected} current={detailCurrent} completed={detailCompleted} isDone={detailDone} members={organization.members} onSelect={select}/>}
                     </div>
+                    {!overview && <SdlcPhaseTrack key={`${cycle}:${releaseView}`}
+                        label={releaseView ? `${cycleName} release milestones` : `${model.cycle ? cycleName : model.title} phases`}
+                        phases={detailPhases} work={detailWork} selected={selected} current={detailCurrent} completed={detailCompleted}
+                        isDone={detailDone} phaseNumber={phaseNumber} onSelect={select}/>}
                     <div className="sdlc-scene-container" role="tabpanel" id={`${viewId}-map`} aria-labelledby={`${viewId}-map-tab`} hidden={overview}>
                     {!overview && (document.model === "iterative" ? <IterativeTornado ref={tornado} cycles={document.cycle ?? 1} phases={phases} currentPhase={document.currentPhase} completed={document.completed} work={document.work}
                     selectedCycle={cycle} selectedPhase={releaseView ? -1 : selected} onSelect={selectTornadoPhase} onZoomChange={setTornadoZoom}/>
                 : <div ref={navigation.viewport} className={`sdlc-viewport ${navigation.dragging ? "is-dragging" : ""}`} tabIndex={0} role="region" aria-label={`${model.title} roadmap canvas`} aria-describedby="sdlc-navigation-help" {...navigation.handlers}>
-                <div className="sdlc-camera" style={{width: roadmapSize.width, height: roadmapSize.height, left: navigation.camera.x / navigation.camera.zoom, top: navigation.camera.y / navigation.camera.zoom, zoom: navigation.camera.zoom, "--sdlc-label-scale": Math.min(4, Math.max(.7, 1 / navigation.camera.zoom))} as CSSProperties}>
+                <div className="sdlc-camera" style={{width: roadmapSize.width, height: roadmapSize.height, left: navigation.camera.x / navigation.camera.zoom, top: navigation.camera.y / navigation.camera.zoom, zoom: navigation.camera.zoom}}>
                 <div className={`sdlc-constellation ${navigation.camera.zoom < .48 ? "compact-labels" : ""}`} aria-label={`${model.title} roadmap`}>
                     <SdlcConstellationIllustration model={document.model}/>
                     <svg className="sdlc-roadmap-links" viewBox={`0 0 ${roadmapSize.width} ${roadmapSize.height}`} aria-hidden="true">
@@ -294,7 +303,7 @@ function SdlcRoadmap({editor, userId, canWrite, onReinitialize}: {
                             const highlighted = link.kind === "validation" && (selected === link.from || selected === link.to)
                             const completed = link.kind === "flow" && sdlcPhaseDone(active, link.from)
                             const upcoming = !phaseReached(link.from) || !phaseReached(link.to)
-                            if (link.kind === "feedback" && document.model === "waterfall" && selected !== 3) return null
+                            if (link.kind === "feedback" && isWaterfall && selected !== 3) return null
                             return <Fragment key={`${link.from}-${link.to}-${link.kind}`}>
                                 <path d={link.path} data-from={phases[link.from].id} data-to={phases[link.to].id} data-kind={link.kind}
                                     data-tooltip={`${phases[link.from].title} → ${phases[link.to].title}${link.label ? ` · ${link.label}` : ""}`}
@@ -309,18 +318,11 @@ function SdlcRoadmap({editor, userId, canWrite, onReinitialize}: {
                     </svg>
                     {phases.map((item, index) => {
                         const done = sdlcPhaseDone(active, index), currentPhase = index === active.currentPhase && !active.completed
-                        const blocked = !done && active.work?.[item.id]?.blocked
-                        const caption = done ? <><Check/> Completed</> : blocked ? "Blocked"
-                            : currentPhase ? null : item.optional ? "Release when ready" : item.ongoing ? "Refine throughout" : null
-                        return <button type="button" key={`${document.model}:${item.id}`} data-phase={item.id} aria-label={`${item.title}, ${done ? "completed" : blocked ? "blocked" : currentPhase ? "current phase" : item.ongoing ? "ongoing" : item.optional ? "optional" : "upcoming"}`} aria-pressed={selected === index}
-                            className={`sdlc-phase-star label-${positions[index].label} ${item.optional ? "optional" : ""} ${done ? "completed" : ""} ${currentPhase ? "current" : ""} ${blocked ? "blocked" : ""} ${selected === index ? "selected" : ""} ${pairedPhase === index ? "paired" : ""}`}
+                        const status = sdlcPhaseState(item, active.work?.[item.id], done, currentPhase)
+                        return <button type="button" key={`${document.model}:${item.id}`} data-phase={item.id} aria-label={`${item.title}, ${status === "current" ? "current phase" : status}`} aria-pressed={selected === index}
+                            className={`sdlc-phase-star ${item.optional ? "optional" : ""} ${done ? "completed" : ""} ${currentPhase ? "current" : ""} ${status === "blocked" ? "blocked" : ""} ${selected === index ? "selected" : ""} ${pairedPhase === index ? "paired" : ""}`}
                             style={{left: positions[index].x, top: positions[index].y}} onFocus={event => {if (event.currentTarget.matches(":focus-visible")) navigation.reveal(positions[index])}} onClick={() => {setSelectedPhase({model: document.model, index}); openDetails()}}>
                             <span className="sdlc-star-core"><svg viewBox="-24 -24 48 48" aria-hidden="true"><SdlcStarGlyph phaseIndex={index}/></svg></span>
-                            <span className="sdlc-star-label"><span className="sdlc-star-label-content">
-                                <small>{item.optional ? "OPTIONAL" : item.ongoing ? "ONGOING" : String(phaseNumber(index)).padStart(2, "0")}</small>
-                                <strong>{item.title}</strong>
-                                {caption && <em>{caption}</em>}
-                            </span></span>
                         </button>
                     })}
                 </div>
@@ -328,13 +330,6 @@ function SdlcRoadmap({editor, userId, canWrite, onReinitialize}: {
                 </div>)}
                     </div>
                 </div>
-                {isIterative && activeRelease && <nav className="sdlc-release-path" aria-label={`Iteration ${cycle} release milestones`}>
-                    <span>{cycleName}<small>Release path</small></span><ArrowRight aria-hidden="true"/>
-                    {iterativeReleasePhases.map((item, index) => <button type="button" key={item.id} aria-label={`View ${item.title.toLowerCase()}`} aria-pressed={releaseView && selected === index}
-                        className={index < activeRelease.currentPhase || activeRelease.completed ? "completed" : ""} onClick={() => selectRelease(index)}>
-                        <span>{index < activeRelease.currentPhase || activeRelease.completed ? <Check/> : index + 1}</span>{item.title}{index === 0 && <ArrowRight aria-hidden="true"/>}
-                    </button>)}
-                </nav>}
                 <footer className="sdlc-canvas-footer">
                     <div className="sdlc-progress-card">
                         <div className="sdlc-progress-layout">
@@ -363,7 +358,7 @@ function SdlcRoadmap({editor, userId, canWrite, onReinitialize}: {
                 </header>
                 <SdlcPhasePlan key={`${document.model}:${cycle}:${releaseView}:${phase.id}`} phase={phase} work={detailWork?.[phase.id]} members={organization.members}
                     canEdit={canEditPhase} canManageDeliverables={canManageDeliverables} onChange={changePhaseWork}/>
-                <div className="sdlc-phase-list">{detailPhases.map((item, index) => <button type="button" key={item.id} className={selected === index ? "active" : ""} onClick={() => select(index)}><span>{detailDone(index) ? <Check/> : item.optional ? "◇" : item.ongoing ? "↻" : releaseView ? index + 1 : phaseNumber(index)}</span>{item.title}{item.optional && <small>Optional</small>}{index === detailCurrent && !detailCompleted && <i/>}</button>)}</div>
+                {overview && <div className="sdlc-phase-list">{detailPhases.map((item, index) => <button type="button" key={item.id} className={selected === index ? "active" : ""} onClick={() => select(index)}><span>{detailDone(index) ? <Check/> : item.optional ? "◇" : item.ongoing ? "↻" : phaseNumber(index)}</span>{item.title}{item.optional && <small>Optional</small>}{index === detailCurrent && !detailCompleted && <i/>}</button>)}</div>}
             </aside>
             <footer className="sdlc-phase-actions">{phaseActions()}</footer>
             </div></ResponsiveWorkshopPanel>

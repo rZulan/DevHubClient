@@ -39,24 +39,25 @@
     --assignee-size: 28px;
     display: inline-flex;
     flex: none;
-    max-inline-size: min(100%, var(--assignee-max-width, 100%));
+    max-inline-size: 100%;
     border-radius: 999px;
     cursor: pointer;
 }
 .workshop-assignee-pill {
     position: relative;
     display: grid;
-    grid-template-columns: calc(var(--assignee-size) - 2px) minmax(0, var(--assignee-label, 0fr));
+    grid-template-columns: calc(var(--assignee-size) - 2px) minmax(0, 1fr);
     flex: none;
     align-items: center;
-    inline-size: max-content;
+    inline-size: var(--assignee-width, var(--assignee-size));
     max-inline-size: 100%;
     block-size: var(--assignee-size);
     border: 1px solid var(--assignee-border, transparent);
     border-radius: 999px;
     background: var(--assignee-surface, transparent);
     font-size: 11px;
-    transition: background-color .18s ease, border-color .18s ease;
+    interpolate-size: allow-keywords;
+    transition: inline-size var(--assignee-collapse-duration, .24s) ease-out, background-color .18s ease, border-color .18s ease;
 }
 .workshop-assignee-avatar { display: grid; place-items: center; block-size: 100%; }
 .workshop-assignee-avatar [data-slot="avatar"] { width: 24px; height: 24px; }
@@ -76,24 +77,16 @@
     max-inline-size: 100%;
     padding-inline: 3px 6px;
 }
-.workshop-named-assignee[data-assignee-fit]:is([data-assignee-hovered], :focus-within) {
-    --assignee-label: 1fr;
+.workshop-named-assignee:is([data-assignee-hovered], :focus-within) {
+    --assignee-width: max-content;
+    --assignee-collapse-duration: 0s;
     --assignee-label-opacity: 1;
     --assignee-border: var(--border);
     --assignee-surface: var(--secondary);
     --assignee-actions: auto;
 }
-.workshop-named-assignee[data-assignee-tight]:is([data-assignee-hovered], :focus-within) .workshop-assignee-details {
-    position: absolute;
-    inset-block-end: -2px;
-    inset-inline-end: -2px;
-    overflow: visible;
-}
-.workshop-named-assignee[data-assignee-tight] .workshop-assignee-details-content { padding: 0; }
-.workshop-named-assignee[data-assignee-tight] .workshop-assignee-name { display: none; }
-.workshop-named-assignee[data-assignee-tight] .workshop-named-assignee-remove { width: 14px; height: 14px; background: var(--secondary); }
 .workshop-named-assignee:focus-visible { outline: none; }
-.workshop-named-assignee:focus-visible > .workshop-assignee-pill { outline: 2px solid var(--ring); outline-offset: 2px; }
+.workshop-named-assignee:focus-visible > .workshop-assignee-pill { box-shadow: var(--workshop-focus-fill); }
 @media (prefers-reduced-motion: reduce) {
     .workshop-assignee-pill, .workshop-assignee-details { transition: none; }
 }

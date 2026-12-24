@@ -3,7 +3,7 @@ import {waterfallLandings} from "./sdlc-waterfall-geometry.ts"
 export const sdlcModelIds = ["waterfall", "v-model", "agile", "iterative"] as const
 export type SdlcModel = typeof sdlcModelIds[number]
 export type SdlcPhase = {id: string; title: string; description: string; deliverables: string; pair?: string; quality?: string; exit?: string; rework?: string; optional?: boolean; ongoing?: boolean}
-export type SdlcPosition = {x: number; y: number; label: "left" | "right" | "above" | "below"}
+export type SdlcPosition = {x: number; y: number}
 type SdlcDefinition = {title: string; color: string; cycle?: "Sprint" | "Iteration"; summary: string; guidance: string; sources: readonly {title: string; url: string}[]; phases: readonly SdlcPhase[]; positions: readonly SdlcPosition[]}
 const lifecycleSource = {title: "IBM · Software development lifecycle", url: "https://www.ibm.com/think/topics/sdlc"}
 const testingSource = {title: "ISTQB · Testing throughout the lifecycle (§2)", url: "https://astqb.org/assets/documents/ISTQB_CTFL_Syllabus_v4.0.1.pdf"}
@@ -25,9 +25,7 @@ export const iterativeReleasePhases: readonly SdlcPhase[] = [waterfallPhases[4],
 export const sdlcModels: Record<SdlcModel, SdlcDefinition> = {
     waterfall: {
         title: "Waterfall", color: "#6fcbd7", summary: "Approve each stage before the next. Verification failures return to implementation for correction and retesting.", guidance: "Requirements → design → implementation → verification → deployment → maintenance. Reviews and test planning start early; system testing follows the build. Rework revisits an earlier stage and invalidates later completion while preserving its notes.", sources: [lifecycleSource, testingSource], phases: waterfallPhases,
-        positions: waterfallLandings.map((point, index) => ({...point,
-            label: index % 2 ? "right" : "left",
-        })),
+        positions: waterfallLandings,
     },
     "v-model": {
         title: "V Model", color: "#d8ad76", summary: "Review and plan tests down the left arm; implement at the base; execute corresponding test levels up the right arm.", guidance: "Each development activity has a corresponding test activity. Review requirements and designs and prepare tests on the left; execute component, integration, system and acceptance tests after code exists. Dashed cross-links show test-basis relationships, not an instruction to execute tests before implementation. Integration here groups component and system integration testing.", sources: [testingSource, lifecycleSource],
@@ -42,7 +40,7 @@ export const sdlcModels: Record<SdlcModel, SdlcDefinition> = {
             {id: "system-testing", title: "System testing", description: "Verify the integrated system against the system specification, including its nonfunctional requirements.", deliverables: "System test results, performance checks", pair: "system-design"},
             {id: "acceptance", title: "Acceptance testing", description: "Validate that the system meets the agreed user needs and acceptance criteria.", deliverables: "Acceptance results, stakeholder sign-off", pair: "requirements"},
         ],
-        positions: [{x: 220, y: 160, label: "left"}, {x: 290, y: 285, label: "left"}, {x: 360, y: 410, label: "left"}, {x: 430, y: 535, label: "left"}, {x: 500, y: 660, label: "below"}, {x: 570, y: 535, label: "right"}, {x: 640, y: 410, label: "right"}, {x: 710, y: 285, label: "right"}, {x: 780, y: 160, label: "above"}],
+        positions: [{x: 220, y: 160}, {x: 290, y: 285}, {x: 360, y: 410}, {x: 430, y: 535}, {x: 500, y: 660}, {x: 570, y: 535}, {x: 640, y: 410}, {x: 710, y: 285}, {x: 780, y: 160}],
     },
     agile: {
         title: "Agile", color: "#84cfa8", cycle: "Sprint", summary: "A Scrum workflow: plan a Sprint, develop a Done increment, review the outcome, then improve in a retrospective. Release is optional.", guidance: "Agile describes principles, not one fixed sequence. This roadmap uses Scrum. Design, build and testing overlap inside the Sprint; Daily Scrum and backlog refinement continue throughout. A Done increment can be released before Sprint Review. Review and Retrospective are separate events; a release is never required to finish a Sprint. The activity stars track focus, not mandatory handoffs between separate teams.", sources: [scrumSource, {title: "Agile Manifesto · Principles", url: "https://agilemanifesto.org/principles.html"}, testingSource],
@@ -57,14 +55,14 @@ export const sdlcModels: Record<SdlcModel, SdlcDefinition> = {
             {id: "retrospective", title: "Retrospective", description: "Inspect how the team worked and plan improvements to quality and effectiveness. Then begin the next Sprint.", deliverables: "Team improvements, next Sprint adaptations", quality: "Discuss people, interactions, processes, tools and the Definition of Done. Carry useful improvements into the next Sprint.", exit: "Complete Sprint"},
         ],
         positions: [
-            {x: 113, y: 711, label: "below"},
-            {x: 257, y: 504, label: "above"},
-            {x: 472, y: 329, label: "above"},
-            {x: 656, y: 353, label: "above"},
-            {x: 265, y: 584, label: "below"},
-            {x: 663, y: 434, label: "below"},
-            {x: 408, y: 609, label: "right"},
-            {x: 353.85, y: 574.4, label: "left"},
+            {x: 113, y: 711},
+            {x: 257, y: 504},
+            {x: 472, y: 329},
+            {x: 656, y: 353},
+            {x: 265, y: 584},
+            {x: 663, y: 434},
+            {x: 408, y: 609},
+            {x: 353.85, y: 574.4},
         ],
     },
     iterative: {
@@ -77,7 +75,7 @@ export const sdlcModels: Record<SdlcModel, SdlcDefinition> = {
             {id: "test", title: "Test", description: "Verify the updated version and run regression checks on previously working behavior.", deliverables: "Test results, regression results, defect fixes", rework: "build"},
             {id: "evaluate", title: "Evaluate", description: "Review test results and stakeholder feedback. Decide whether the version needs another iteration or meets the criteria for release.", deliverables: "Evaluation findings, stakeholder feedback, release readiness decision"},
         ],
-        positions: [{x: 365, y: 465, label: "below"}, {x: 265, y: 415, label: "left"}, {x: 290, y: 255, label: "left"}, {x: 535, y: 105, label: "right"}, {x: 750, y: 330, label: "right"}, {x: 830, y: 635, label: "left"}],
+        positions: [{x: 365, y: 465}, {x: 265, y: 415}, {x: 290, y: 255}, {x: 535, y: 105}, {x: 750, y: 330}, {x: 830, y: 635}],
     },
 }
 

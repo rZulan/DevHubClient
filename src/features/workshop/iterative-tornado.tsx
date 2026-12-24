@@ -3,7 +3,7 @@ import {Check, Move, Orbit, RotateCcw, ScanEye, View} from "lucide-react"
 import type {SdlcPhase} from "./sdlc-models"
 import type {SdlcWork} from "./sdlc-document"
 import {SdlcEnergyStream, SdlcStarGlyph} from "./sdlc-constellation-effects"
-import {createTornadoScene, tornadoHue, tornadoLabels, tornadoProjection} from "./tornado-geometry"
+import {createTornadoScene, tornadoHue, tornadoProjection} from "./tornado-geometry"
 import {useTornadoCamera} from "./use-tornado-camera"
 import "./iterative-tornado.css"
 
@@ -39,7 +39,6 @@ export function IterativeTornado({ref, cycles, phases, currentPhase, completed, 
         })
         const items = [...lines, ...bridges, ...stars].sort((a, b) => a.depth - b.depth)
         const selectedLayer = scene.layers[selectedCycle - 1] ?? scene.layers.at(-1)!
-        const labels = tornadoLabels(selectedLayer.phases.map(project), viewport)
         const sampleCount = selectedLayer.points.length - 1, phaseCount = selectedLayer.phases.length - 1
         const energySegments = selectedLayer.phases.slice(1).map((end, index) => {
             // Use the exact phase positions as endpoints even when they fall between spline samples.
@@ -48,7 +47,7 @@ export function IterativeTornado({ref, cycles, phases, currentPhase, completed, 
             const points = [selectedLayer.phases[index], ...selectedLayer.points.slice(firstSample, endSample), end]
             return {path: projectedPath(points.map(project)), upcoming: selectedLayer.cycle === cycles && !completed && index + 1 > currentPhase}
         })
-        return {items, labels, guides: scene.guides.map(points => projectedPath(points.map(project))),
+        return {items, guides: scene.guides.map(points => projectedPath(points.map(project))),
             energySegments, layerHue: selectedLayer.hue}
     }, [scene, camera, viewport, cycles, currentPhase, completed, phases.length, selectedCycle])
     const legendCycles = [...new Set([selectedCycle, ...Array.from({length: Math.min(7, cycles)}, (_, index) => cycles - Math.min(7, cycles) + index + 1)])].sort((a, b) => a - b)
@@ -72,11 +71,11 @@ export function IterativeTornado({ref, cycles, phases, currentPhase, completed, 
                 const selected = chosenLayer && phase === selectedPhase
                 const detail = chosenLayer || cycles <= 16
                 const pointScale = projected.perspective * Math.sqrt(camera.zoom)
-                const starSize = Math.max(2, Math.min(9, (detail ? 6 : 2) * pointScale))
+                const starSize = Math.max(2, Math.min(chosenLayer ? 11 : 9, (chosenLayer ? 7.5 : detail ? 6 : 2) * pointScale))
                 const hitRadius = Math.max(14, Math.min(17, (detail ? 11 : 4) * pointScale) * 1.6)
         const blocked = item.layer.cycle === cycles && !item.done && work?.[phases[phase].id]?.blocked
         const state = item.done ? "completed" : blocked ? "blocked" : item.current ? "current phase" : "upcoming"
-                return <g key={item.key} className={`tornado-phase ${selected ? "selected" : ""} ${item.current ? "current" : ""} ${item.done ? "completed" : ""}`}
+                return <g key={item.key} className={`tornado-phase ${chosenLayer ? "selected-layer" : ""} ${selected ? "selected" : ""} ${item.current ? "current" : ""} ${item.done ? "completed" : ""}`}
                     style={{...colorStyle(item.layer.hue), ...(blocked ? {color: "var(--destructive)"} : {})}} transform={`translate(${projected.x} ${projected.y})`} data-cycle={item.layer.cycle} data-phase={phase} data-depth={item.depth.toFixed(3)}
                     role="button" tabIndex={chosenLayer ? 0 : -1} aria-label={`Iteration ${item.layer.cycle}, ${phases[phase].title}, ${state}`} aria-pressed={selected}
                     data-tooltip={`Iteration ${item.layer.cycle} · ${phases[phase].title} · ${state}`}
@@ -87,15 +86,6 @@ export function IterativeTornado({ref, cycles, phases, currentPhase, completed, 
                 </g>
             })}
             {rendered.energySegments.map((segment, index) => <SdlcEnergyStream key={index} path={segment.path} upcoming={segment.upcoming} widthScale={.74} style={colorStyle(rendered.layerHue)}/>)}
-            <g className="tornado-labels" aria-hidden="true">{rendered.labels.map(label => {
-                const title = `${String(label.index + 1).padStart(2, "0")}  ${phases[label.index].title}`
-                const width = title.length * 6.2
-                const x = label.side < 0 ? Math.max(width + 10, Math.min(viewport.width - 12, label.x - 22)) : Math.max(12, Math.min(viewport.width - width - 10, label.x + 22))
-                return <g key={label.index} className={label.index === selectedPhase ? "selected" : ""} style={colorStyle(tornadoHue(selectedCycle))}>
-                    <path d={`M${label.x} ${label.y}L${x + (label.side < 0 ? 5 : -5)} ${label.labelY}`}/>
-                    <text x={x} y={label.labelY + 4} textAnchor={label.side < 0 ? "end" : "start"}>{title}</text>
-                </g>
-            })}</g>
         </svg>
         <div className="tornado-view-badge"><span style={colorStyle(tornadoHue(selectedCycle))}/><span>3D · {cycles} {cycles === 1 ? "layer" : "layers"}</span></div>
         <div className="tornado-toolbar" role="group" aria-label="3D tornado controls">

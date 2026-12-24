@@ -199,8 +199,8 @@ export function SdlcSetupDialog({projectName, replacing, opener, defaultConnectT
                         <label className="sdlc-setup-choice">
                             <input type="checkbox" checked={connectionEnabled} disabled={!!connectionUnavailable}
                                 onChange={event => {setConnectToTodo(event.target.checked); setConfirmed(false)}}/>
-                            <span><strong>Create linked To-do boards</strong>
-                                <small>{connectionUnavailable ?? "Create one board per phase and one task per deliverable."}</small>
+                            <span><strong>Create linked To-Do boards</strong>
+                                <small>{connectionUnavailable ?? "Add one board per phase to the end of the queue, with one task per deliverable."}</small>
                             </span>
                         </label>
                         {connectionEnabled && <>
