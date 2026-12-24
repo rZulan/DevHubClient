@@ -23,7 +23,7 @@ type DiscoveryProfilePage = {
 const discoveryApi = api.injectEndpoints({
     endpoints: (builder) => ({
         discoveryProfiles: builder.infiniteQuery<DiscoveryProfilePage, string, string | null>({
-            keepUnusedDataFor: 0,
+            keepUnusedDataFor: 30,
             infiniteQueryOptions: {
                 initialPageParam: null,
                 getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,

@@ -8,12 +8,13 @@ import {projectToolLabels} from "@/features/workshop/project-tools"
 const tourTools = ["todo", "erd", "notes"] as const
 type WorkshopTool = typeof tourTools[number]
 
-export function WorkshopTour() {
+export function WorkshopTour({playing}: {playing: boolean}) {
     const [step, setStep] = useState(0)
     useEffect(() => {
+        if (!playing) return
         const timer = window.setInterval(() => setStep(value => (value + 1) % tourTools.length), 3600)
         return () => window.clearInterval(timer)
-    }, [])
+    }, [playing])
     return <WorkshopScene hero preview tool={tourTools[step]}/>
 }
 

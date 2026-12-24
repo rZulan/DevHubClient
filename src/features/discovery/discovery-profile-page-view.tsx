@@ -4,8 +4,10 @@ import type {Components} from "react-markdown"
 import {Link} from "react-router-dom"
 
 import {UserAvatar} from "@/components/user-avatar"
+import {useAppSelector} from "@/app/hooks"
 import {Card, CardContent} from "@/components/ui/card"
 import {NoteMarkdown} from "@/features/workshop/note-markdown"
+import {markdownChecklistKey} from "@/features/workshop/markdown-checklists"
 import {cn} from "@/lib/utils"
 import type {DiscoveryProfile} from "./discovery-api"
 import {getDiscoveryDisplayName} from "./discovery-profile-view"
@@ -29,6 +31,7 @@ export function DiscoveryProfileLayout({children, preview = false}: {children: R
 }
 
 export function DiscoveryProfileCard({profile}: {profile: DiscoveryProfile}) {
+    const userId = useAppSelector(state => state.auth.user?.id)
     return <div className="min-w-0 space-y-5">
         <Card className="gap-0 py-0">
             <CardContent className="flex min-h-28 min-w-0 items-center gap-4 py-5 sm:gap-5">
@@ -40,7 +43,8 @@ export function DiscoveryProfileCard({profile}: {profile: DiscoveryProfile}) {
             </CardContent>
         </Card>
         {profile.bio && <Card className="min-w-0">
-            <CardContent className="min-w-0"><NoteMarkdown body={profile.bio} components={profileMarkdownComponents}/></CardContent>
+            <CardContent className="min-w-0"><NoteMarkdown body={profile.bio} components={profileMarkdownComponents}
+                checklistKey={markdownChecklistKey(userId, "discovery-bio", profile.id)}/></CardContent>
         </Card>}
     </div>
 }

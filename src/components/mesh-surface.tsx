@@ -1,4 +1,4 @@
-import type {PointerEvent, ReactNode} from "react"
+import {type PointerEvent, type ReactNode, useEffect, useRef} from "react"
 
 import {cn} from "@/lib/utils"
 
@@ -11,18 +11,35 @@ export function MeshSurface({
     className?: string
     contentClassName?: string
 }) {
-    function handlePointerMove(event: PointerEvent<HTMLElement>) {
-        const bounds = event.currentTarget.getBoundingClientRect()
-        const x = ((event.clientX - bounds.left) / bounds.width) * 100
-        const y = ((event.clientY - bounds.top) / bounds.height) * 100
+    const glowRef = useRef<HTMLDivElement>(null)
+    const pointerRef = useRef<{x: number; y: number} | null>(null)
+    const frameRef = useRef<number | null>(null)
 
-        event.currentTarget.style.setProperty("--mesh-x", `${x}%`)
-        event.currentTarget.style.setProperty("--mesh-y", `${y}%`)
+    useEffect(() => () => {
+        if (frameRef.current !== null) cancelAnimationFrame(frameRef.current)
+    }, [])
+
+    function handlePointerMove(event: PointerEvent<HTMLElement>) {
+        if (event.pointerType === "touch") return
+        pointerRef.current = {x: event.clientX, y: event.clientY}
+        if (frameRef.current !== null) return
+
+        const surface = event.currentTarget
+        frameRef.current = requestAnimationFrame(() => {
+            frameRef.current = null
+            const glow = glowRef.current
+            const pointer = pointerRef.current
+            if (!glow || !pointer) return
+            const bounds = surface.getBoundingClientRect()
+            const x = pointer.x - bounds.left - bounds.width / 2
+            const y = pointer.y - bounds.top - bounds.height / 2
+            glow.style.transform = `translate3d(${x}px, ${y}px, 0)`
+        })
     }
 
-    function handlePointerLeave(event: PointerEvent<HTMLElement>) {
-        event.currentTarget.style.setProperty("--mesh-x", "50%")
-        event.currentTarget.style.setProperty("--mesh-y", "50%")
+    function handlePointerLeave() {
+        pointerRef.current = null
+        glowRef.current?.style.removeProperty("transform")
     }
 
     return (
@@ -32,7 +49,7 @@ export function MeshSurface({
             onPointerMove={handlePointerMove}
         >
             <div aria-hidden="true" className="mesh-visual">
-                <div className="mesh-glow"/>
+                <div className="mesh-glow" ref={glowRef}/>
                 <div className="mesh-orb mesh-orb-one"/>
                 <div className="mesh-orb mesh-orb-two"/>
                 <div className="mesh-orb mesh-orb-three"/>

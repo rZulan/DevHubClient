@@ -1,5 +1,5 @@
 import {ArrowRight, Compass, LayoutGrid} from "lucide-react"
-import {memo, useEffect, useState} from "react"
+import {memo, useEffect, useRef, useState} from "react"
 import {Link} from "react-router-dom"
 import {useAppSelector} from "@/app/hooks"
 import {DiscoveryOrbitPreview, WorkshopTour} from "@/components/home-product-previews"
@@ -11,7 +11,32 @@ export const WelcomeHero = memo(function WelcomeHero() {
     const [hovered, setHovered] = useState<Preview | null>(null)
     const [focused, setFocused] = useState<Preview | null>(null)
     const [preview, setPreview] = useState<Preview>("workshop")
+    const previewRef = useRef<HTMLDivElement>(null)
+    const [playing, setPlaying] = useState(false)
     const target = hovered ?? focused ?? "workshop"
+
+    useEffect(() => {
+        const element = previewRef.current
+        if (!element) return
+
+        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)")
+        let inView = !("IntersectionObserver" in window)
+        const updatePlayback = () => setPlaying(inView && !document.hidden && !reducedMotion.matches)
+        const observer = "IntersectionObserver" in window ? new IntersectionObserver(([entry]) => {
+            inView = entry.isIntersecting
+            updatePlayback()
+        }) : null
+
+        observer?.observe(element)
+        document.addEventListener("visibilitychange", updatePlayback)
+        reducedMotion.addEventListener("change", updatePlayback)
+        updatePlayback()
+        return () => {
+            observer?.disconnect()
+            document.removeEventListener("visibilitychange", updatePlayback)
+            reducedMotion.removeEventListener("change", updatePlayback)
+        }
+    }, [])
 
     useEffect(() => {
         if (target === "workshop") {
@@ -43,9 +68,9 @@ export const WelcomeHero = memo(function WelcomeHero() {
                 <Link className="landing-button landing-button-secondary landing-preview-trigger" to="/discovery" {...previewEvents("discovery")}><Compass/><span>Discovery</span><ArrowRight/></Link>
             </div>
         </div>
-        <div className="landing-hero-preview" data-preview={preview}>
+        <div className="landing-hero-preview" data-preview={preview} data-playing={playing} ref={previewRef}>
             <div className="landing-preview-frame" key={preview}>
-                {preview === "discovery" ? <DiscoveryOrbitPreview user={user}/> : <WorkshopTour/>}
+                {preview === "discovery" ? <DiscoveryOrbitPreview user={user}/> : <WorkshopTour playing={playing}/>}
             </div>
         </div>
     </section>

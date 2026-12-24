@@ -79,6 +79,16 @@ export function DiscoveryPage() {
     const dragOffsetsRef = useRef(new WeakMap<HTMLElement, DragOffset>())
     const dragSessionRef = useRef<DragSession | null>(null)
 
+    useEffect(() => {
+        const scene = sceneRef.current
+        if (!scene) return
+
+        const syncVisibility = () => scene.toggleAttribute("data-tab-hidden", document.hidden)
+        syncVisibility()
+        document.addEventListener("visibilitychange", syncVisibility)
+        return () => document.removeEventListener("visibilitychange", syncVisibility)
+    }, [])
+
     const beginDrag = useCallback<BeginDrag>((id, event, onPositionChange) => {
         event.preventDefault()
         event.currentTarget.setPointerCapture(event.pointerId)

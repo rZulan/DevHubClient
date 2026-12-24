@@ -143,6 +143,7 @@
 .landing-preview-trigger[data-preview-active="true"] { box-shadow: 0 0 0 2px color-mix(in srgb, var(--landing-lilac) 45%, transparent), 0 8px 22px #00000018; }
 .landing-hero-preview { min-width: 0; height: 450px; }
 .landing-preview-frame { height: 100%; animation: landing-preview-enter .38s ease-out both; }
+.landing-hero-preview[data-playing="false"] :is(.landing-preview-frame, .landing-preview-frame *) { animation-play-state: paused !important; }
 .landing-workshop-playing .landing-tour-panel { animation: landing-tour-enter .5s ease-out both; min-height: 190px; }
 .landing-workshop-playing .landing-todo-column[data-state="pending"] .landing-todo-card:first-of-type { animation: landing-task-move 3.6s ease-in-out both; position: relative; z-index: 2; }
 .landing-workshop-playing .landing-todo-progress > div > i { animation: landing-task-progress 3.6s ease-in-out both; }
