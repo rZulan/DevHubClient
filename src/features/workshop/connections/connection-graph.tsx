@@ -44,6 +44,7 @@ export function ConnectionGraph({graph, title, hideTitle, toolbar, legend, messa
     const drag = useRef<Gesture | null>(null)
     const pullAnimation = useRef(0)
     const suppressClick = useRef(false)
+    const pointerType = useRef("")
     const [{position, positions}, setScene] = useState<Scene>(() => ({
         position: {zoom: defaultZoom, offset: origin, fit: null},
         positions: new Map(),
@@ -129,6 +130,7 @@ export function ConnectionGraph({graph, title, hideTitle, toolbar, legend, messa
         if (!scale) return
         stopMotion()
         suppressClick.current = false
+        pointerType.current = event.pointerType
         const id = middleButton ? undefined : (event.target as Element).closest("[data-graph-node]")?.getAttribute("data-graph-node")
         const node = vertices.find(item => item.id === id)
         const start = {pointer: event.pointerId, buttonMask: middleButton ? 4 : 1, start: {x: event.clientX, y: event.clientY}, scale, moved: false}
@@ -241,7 +243,7 @@ export function ConnectionGraph({graph, title, hideTitle, toolbar, legend, messa
             onLostPointerCapture={event => {if (event.target === event.currentTarget) finishDrag(event)}}
             onAuxClick={event => {if (event.button === 1) event.preventDefault()}}
             onClickCapture={event => {
-                if (suppressClick.current && event.detail > 0) {suppressClick.current = false; event.stopPropagation()}
+                if (suppressClick.current && event.detail > 0) event.stopPropagation()
             }} onClick={onBackgroundClick && (event => {
                 if (event.target === event.currentTarget) onBackgroundClick()
             })}>
@@ -259,9 +261,12 @@ export function ConnectionGraph({graph, title, hideTitle, toolbar, legend, messa
                     data-graph-node={node.id} data-graph-control={activate ? "" : undefined} data-root={isRoot ? "" : undefined} data-emphasis={node.emphasis}
                     transform={`translate(${node.x} ${node.y})`} role={activate ? "button" : undefined}
                     aria-label={activate ? `${actionLabel} for ${node.label}` : node.label} tabIndex={activate ? 0 : undefined}
-                    data-tooltip={[node.path ? undefined : node.label, node.detail, ...(node.roles ?? [])].filter(Boolean).join(" · ")}
+                    data-tooltip={[node.path ? undefined : node.label, node.detail, ...(node.roles ?? []),
+                        node.edit && "Double-click to edit connection"].filter(Boolean).join(" · ")}
                     data-tooltip-breadcrumb={node.path ? JSON.stringify(node.path) : undefined}
-                    onClick={activate} onKeyDown={activate && (event => {
+                    onClick={activate} onDoubleClick={node.edit && (event => {
+                        if (pointerType.current === "mouse" && !suppressClick.current) node.edit?.(event.currentTarget)
+                    })} onKeyDown={activate && (event => {
                         if (event.key === "Enter" || event.key === " ") {event.preventDefault(); activate()}
                     })}>
                     <circle className="connection-graph-hit-area" r={16} fill="transparent"/>

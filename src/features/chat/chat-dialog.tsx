@@ -1,4 +1,5 @@
 import {type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState} from "react"
+import {createPortal} from "react-dom"
 import {WorkshopSelect} from "@/features/workshop/workshop-select"
 import {
     ArrowLeft,
@@ -24,7 +25,7 @@ import {Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle} from
 import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@/components/ui/dropdown-menu"
 import {Input} from "@/components/ui/input"
 import {Textarea} from "@/components/ui/textarea"
-import type {ChatConversation, ChatKind, ChatMessage} from "@/features/chat/chat-types"
+import {countUnreadChatMessages, type ChatConversation, type ChatKind, type ChatMessage} from "@/features/chat/chat-types"
 import {useChatConnection} from "@/features/chat/use-chat-connection"
 import {useChatLauncherPosition} from "@/features/chat/use-chat-launcher-position"
 import type {WorkshopMember} from "@/features/workshop/workshop-types"
@@ -43,6 +44,7 @@ import {
 import {cn} from "@/lib/utils"
 import {createClientId} from "@/lib/create-client-id"
 import {useCompactWorkshop} from "@/hooks/use-compact-workshop"
+import {mobileShellEvents, type MobileShellCommand} from "../../../mobile/protocol"
 import "./chat-dialog.css"
 
 type ComposeMode = "dm" | "group" | null
@@ -56,6 +58,8 @@ type ChatDialogProps = {
     organizationId: string
     currentUserId?: string
     members: WorkshopMember[]
+    native: boolean
+    headerAnchor?: HTMLElement | null
 }
 
 const kindLabels: Record<ChatKind, string> = {
@@ -151,8 +155,10 @@ function ChatRoomHeader({title, subtitle, icon, onBack, backLabel = "Back to con
     </header>
 }
 
-export function ChatDialog({organizationId, currentUserId, members}: ChatDialogProps) {
-    const launcherPosition = useChatLauncherPosition(currentUserId)
+export function ChatDialog({organizationId, currentUserId, members, native, headerAnchor}: ChatDialogProps) {
+    const floating = !native && headerAnchor === undefined
+    const launcherPosition = useChatLauncherPosition(currentUserId, floating)
+    const headerButton = useRef<HTMLButtonElement>(null)
     const compact = useCompactWorkshop(760)
     const [open, setOpen] = useState(false)
     const [selectedId, setSelectedId] = useState<string>()
@@ -178,8 +184,22 @@ export function ChatDialog({organizationId, currentUserId, members}: ChatDialogP
     })
     const active = conversations.find((conversation) => conversation.id === selectedId)
     const threadId = open && !composeMode && !settingsOpen && (!compact || showMobileThread) ? active?.id : undefined
-    const totalUnread = conversations.reduce((sum, conversation) => sum + conversation.unreadCount, 0)
+    const totalUnread = countUnreadChatMessages(conversations)
     const [markRead] = useMarkChatReadMutation()
+
+    const openMessages = useCallback(() => {
+        setOpen(true)
+        void refetch()
+    }, [refetch])
+
+    useEffect(() => {
+        if (!native) return
+        function openFromHeader(event: Event) {
+            if ((event as CustomEvent<MobileShellCommand | undefined>).detail?.type === "chat") openMessages()
+        }
+        window.addEventListener(mobileShellEvents.command, openFromHeader)
+        return () => window.removeEventListener(mobileShellEvents.command, openFromHeader)
+    }, [native, openMessages])
 
     const handleLiveMessage = useCallback((message: ChatMessage) => {
         setLiveMessages((current) => [
@@ -233,25 +253,33 @@ export function ChatDialog({organizationId, currentUserId, members}: ChatDialogP
         `${conversation.name} ${kindLabels[conversation.kind]}`.toLowerCase().includes(query.trim().toLowerCase()),
     )
     const showStage = !compact || !!composeMode || (!!active && showMobileThread)
+    const launcherLabel = totalUnread > 0 ? `Open messages, ${totalUnread} unread` : "Open messages"
+    const launcherContent = <>
+        <MessageCircle aria-hidden="true"/>
+        {totalUnread > 0 &&
+            <Badge aria-hidden="true" className="chat-unread-total">{totalUnread > 99 ? "99+" : totalUnread}</Badge>}
+    </>
 
     return (
         <>
-            <Button
+            {floating && <Button
                 {...launcherPosition}
-                aria-label="Open messages"
+                aria-label={launcherLabel}
                 className="workshop-messages-button"
-                onClick={() => {
-                    setOpen(true);
-                    void refetch()
-                }}
+                onClick={openMessages}
                 size="icon"
                 data-tooltip="Messages (drag to move)"
                 type="button"
             >
-                <MessageCircle/>
-                {totalUnread > 0 &&
-                    <Badge className="chat-unread-total">{totalUnread > 99 ? "99+" : totalUnread}</Badge>}
-            </Button>
+                {launcherContent}
+            </Button>}
+            {!native && headerAnchor && createPortal(
+                <Button ref={headerButton} className="workshop-icon-button workshop-chat-header-trigger" aria-label={launcherLabel}
+                        data-tooltip="Chat" onClick={openMessages} size="icon" type="button" variant="ghost">
+                    {launcherContent}
+                </Button>,
+                headerAnchor,
+            )}
 
             <Dialog open={open} onOpenChange={next => {
                 setOpen(next)
@@ -263,8 +291,10 @@ export function ChatDialog({organizationId, currentUserId, members}: ChatDialogP
             }}>
                 <DialogContent className="chat-modal" overlayClassName="chat-modal-overlay" showCloseButton={false}
                                onCloseAutoFocus={event => {
+                                   const trigger = headerButton.current ?? launcherPosition.ref.current
+                                   if (!trigger) return
                                    event.preventDefault()
-                                   launcherPosition.ref.current?.focus()
+                                   trigger.focus({preventScroll: true})
                                }}>
                     <DialogTitle className="sr-only">Messages</DialogTitle>
                     <DialogDescription className="sr-only">Organization, team, group, and direct conversations.</DialogDescription>

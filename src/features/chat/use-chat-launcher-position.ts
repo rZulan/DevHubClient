@@ -4,7 +4,7 @@ import {fitLauncherPosition, isLauncherPosition, launcherSize, readLauncherPosit
 type Position = { x: number; y: number }
 type Drag = { pointerId: number; start: Position; origin: Position; moved: boolean }
 
-export function useChatLauncherPosition(userId = "guest") {
+export function useChatLauncherPosition(userId = "guest", enabled = true) {
     const storageKey = `devhub.chat-launcher-positions.v2:${userId}`
     const ref = useRef<HTMLButtonElement>(null)
     const drag = useRef<Drag | null>(null)
@@ -32,6 +32,7 @@ export function useChatLauncherPosition(userId = "guest") {
     }
 
     useLayoutEffect(() => {
+        if (!enabled) return
         preferred.current = {}
         try {
             preferred.current = readLauncherPositions(localStorage.getItem(storageKey))
@@ -54,7 +55,7 @@ export function useChatLauncherPosition(userId = "guest") {
         handleResize()
         window.addEventListener("resize", handleResize)
         return () => window.removeEventListener("resize", handleResize)
-    }, [storageKey, moveTo])
+    }, [enabled, storageKey, moveTo])
 
     function onPointerDown(event: PointerEvent<HTMLButtonElement>) {
         if (!event.isPrimary || event.button !== 0 || drag.current) return

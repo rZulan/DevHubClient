@@ -5,8 +5,10 @@ export type SdlcWork = Record<string, SdlcPhaseWork>
 export type SdlcRelease = {currentPhase: number; completed: boolean; notes: Record<string, string>; work?: SdlcWork}
 export type SdlcCycle = {cycle: number; notes: Record<string, string>; work?: SdlcWork; release?: SdlcRelease; released?: boolean}
 export type SdlcProgress = {currentPhase: number; completed: boolean; notes: Record<string, string>; work?: SdlcWork; cycle?: number; history?: SdlcCycle[]; release?: SdlcRelease; released?: boolean}
+export type SdlcTodoRules = {createLinkedWork: boolean; copyTargetDates: boolean; completeCheckedTasks: boolean; reopenUncheckedTasks: boolean}
+export const defaultSdlcTodoRules: SdlcTodoRules = {createLinkedWork: true, copyTargetDates: true, completeCheckedTasks: true, reopenUncheckedTasks: true}
 // Older documents may still carry progress for inactive models.
-export type SdlcDocument = SdlcProgress & {model: SdlcModel; roadmapId?: string; connectToTodo?: boolean; creatorId?: string; modelStates?: Partial<Record<SdlcModel, SdlcProgress>>}
+export type SdlcDocument = SdlcProgress & {model: SdlcModel; roadmapId?: string; connectToTodo?: boolean; todoSyncRules?: SdlcTodoRules; creatorId?: string; modelStates?: Partial<Record<SdlcModel, SdlcProgress>>}
 export const maxSdlcHistory = 1000
 export const maxSdlcAssignees = 100
 export const maxSdlcDeliverables = 50
@@ -49,7 +51,8 @@ export function switchSdlcModel(document: SdlcDocument, model: SdlcModel): SdlcD
     const next = modelStates[model] ?? {currentPhase: 0, completed: false, notes: {}}
     delete modelStates[model]
     return {model, ...next, ...(document.creatorId ? {creatorId: document.creatorId} : {}),
-        ...(document.connectToTodo === undefined ? {} : {connectToTodo: document.connectToTodo}), modelStates}
+        ...(document.connectToTodo === undefined ? {} : {connectToTodo: document.connectToTodo}),
+        ...(document.todoSyncRules ? {todoSyncRules: document.todoSyncRules} : {}), modelStates}
 }
 export function setSdlcPhase(document: SdlcDocument, index: number): SdlcDocument {
     document = normalizeSdlcDocument(document)
@@ -91,6 +94,8 @@ export function validSdlcDocument(value: unknown): value is SdlcDocument {
     if (!record(value) || !isSdlcModel(value.model) || value.creatorId !== undefined && !validSdlcText(value.creatorId, 100)) return false
     if (value.roadmapId !== undefined && (typeof value.roadmapId !== "string" || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value.roadmapId))) return false
     if (value.connectToTodo !== undefined && typeof value.connectToTodo !== "boolean") return false
+    const todoSyncRules = value.todoSyncRules
+    if (todoSyncRules !== undefined && (!record(todoSyncRules) || Object.keys(defaultSdlcTodoRules).some(key => typeof todoSyncRules[key] !== "boolean"))) return false
     function notesValid(notes: unknown, model: SdlcModel) {
         return record(notes) && Object.entries(notes).every(([key, note]) => sdlcModels[model].phases.some(phase => phase.id === key) && typeof note === "string" && note.length <= 10000)
     }

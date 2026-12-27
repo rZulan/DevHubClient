@@ -1,8 +1,10 @@
 import {Button} from "@/components/ui/button"
 import {Separator} from "@/components/ui/separator"
-import {isOAuthEnabled, oauthApiBaseUrl, oauthProviders,} from "@/features/auth/oauth-providers"
+import {desktopAuthorizePath} from "@/features/auth/desktop-sign-in"
+import {isOAuthEnabled, oauthProviders, oauthProviderUrl} from "@/features/auth/oauth-providers"
 
-export function OAuthProviderButtons({intent}: { intent: "login" | "register" }) {
+export function OAuthProviderButtons({intent, returnToDesktop = false}: {intent: "login" | "register"; returnToDesktop?: boolean}) {
+    const returnUrl = returnToDesktop ? desktopAuthorizePath : intent === "login" ? "/workshop" : "/account/profile"
     return (
         <div className="space-y-4">
             <div className="relative">
@@ -14,7 +16,7 @@ export function OAuthProviderButtons({intent}: { intent: "login" | "register" })
             </div>
             <div className="grid grid-cols-3 gap-2">
                 {oauthProviders.map(({id, label, Icon}) => {
-                    const href = `${oauthApiBaseUrl}/auth/external/${id}?intent=${intent}&returnUrl=${encodeURIComponent(intent === "login" ? "/workshop" : "/account/profile")}`
+                    const href = oauthProviderUrl(id, intent, returnUrl)
 
                     return isOAuthEnabled ? (
                         <Button asChild key={id} variant="outline">

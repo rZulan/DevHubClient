@@ -7,12 +7,14 @@ import {useCallback, useMemo, useRef, useState, type SetStateAction} from "react
 import {useOutletContext} from "react-router-dom"
 import {Database, Download, FileCode, FileJson, FileUp, FlaskConical, GitFork, ImageDown, KeyRound, LayoutGrid, Link2, LoaderCircle, Plus, Save, Table2, Unlink2} from "lucide-react"
 import {useAppSelector} from "@/app/hooks"
+import {useCompactWorkshopContent} from "@/hooks/use-compact-workshop"
 import {Button} from "@/components/ui/button"
 import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger} from "@/components/ui/dropdown-menu"
 import {hasWorkshopPermission} from "@/features/workshop/workshop-access"
 import {ToolCanvas} from "@/features/workshop/tool-canvas"
 import {canvasViewKey} from "@/features/workshop/canvas-view-storage"
 import {WorkshopCanvasNotice} from "@/features/workshop/workshop-limit-notices"
+import {isNativeWorkshop} from "@/features/workshop/native-workshop"
 import {ConnectionLightning} from "@/features/workshop/connections/connection-lightning"
 import {useConnectionNodeLink} from "@/features/workshop/connections/use-connection-node-link"
 import {useToolDocument} from "@/features/workshop/use-tool-document"
@@ -48,6 +50,8 @@ export function WorkshopErdPage() {
 }
 function ErdEditor() {
     const {organization, project, isPersistedOrganization} = useOutletContext<WorkshopOutletContext>()
+    const compactWorkspace = useCompactWorkshopContent()
+    const compactPanels = compactWorkspace || isNativeWorkshop()
     const userId = useAppSelector(state => state.auth.user?.id) ?? "current"
     const canWrite = hasWorkshopPermission(organization, userId, "Edit ERD")
     const editor = useToolDocument({organizationId: organization.id, projectId: project!.id, tool: "erd"}, userId, canWrite, isPersistedOrganization)
@@ -307,7 +311,8 @@ function ErdEditor() {
                 }}><Unlink2/></Button>
         </div>
     </>
-    return <section ref={workspace} className="project-tool-workspace erd-workspace" aria-label="Entity relationship diagram">
+    return <section ref={workspace} className="project-tool-workspace erd-workspace" aria-label="Entity relationship diagram"
+        data-compact-panels={compactPanels || undefined}>
         <span role="status" className="sr-only">{saveStatusLabel}</span>
         {editor.error && <WorkshopToast variant="error"><span>{editor.error}</span>
             {status === "conflict" ? <Button size="sm" variant="outline" onClick={editor.reload}>Discard draft & reload</Button>
@@ -316,11 +321,11 @@ function ErdEditor() {
         <WorkshopCanvasNotice tool="erd" document={document}/>
         {exportError && <WorkshopToast variant="error" onDismiss={() => setExportError("")}>{exportError}</WorkshopToast>}
         <div className="tool-editor-body">
-            <ErdSchemaSidebar document={document} canEdit={canEdit} collapsed={tablesCollapsed} onToggle={() => setTablesCollapsed(value => !value)} selectedIds={selectedIds} onSelect={id => {selectTables([id]); setFieldId(""); focusCanvas()}} onAddTable={() => {addTable(); focusCanvas()}} schemaIssues={schemaIssues} onApply={next => {
+            <ErdSchemaSidebar document={document} canEdit={canEdit} compact={compactPanels} collapsed={tablesCollapsed} onToggle={() => setTablesCollapsed(value => !value)} selectedIds={selectedIds} onSelect={id => {selectTables([id]); setFieldId(""); focusCanvas()}} onAddTable={() => {addTable(); focusCanvas()}} schemaIssues={schemaIssues} onApply={next => {
                 setDocument(next); selectTables(selectedIds.filter(id => next.tables.some(table => table.id === id))); setFieldId(""); setConnecting(null); setReattaching(null); setRelationError("")
                 if (next.tables.some(table => !renderIndex.tables.has(table.id))) setArrangement(value => value + 1)
             }}/>
-            <ToolCanvas sideToolbar viewStorageKey={canvasViewKey(userId, organization.id, project!.id, "erd")} nodes={canvasNodes} cullNodes deferMoves selectedIds={selectedIds} onSelect={selectTables} {...editor} onDelete={deleteSelected} contentBounds={connectionBounds} fitViewKey={arrangement}
+            <div className="erd-canvas-layout"><ToolCanvas sideToolbar viewStorageKey={canvasViewKey(userId, organization.id, project!.id, "erd")} nodes={canvasNodes} cullNodes deferMoves selectedIds={selectedIds} onSelect={selectTables} {...editor} onDelete={deleteSelected} contentBounds={connectionBounds} fitViewKey={arrangement}
                 fileDrop={{hint: "Drop a .sql or .json file to import", onDrop: files => {
                     if (files.length !== 1) {workshopToast.error("Drop one .sql or .json file at a time."); return}
                     importDialog.current?.openFile(files[0])
@@ -345,10 +350,12 @@ function ErdEditor() {
                     {!document.tables.length && canEdit && <Button type="button" size="icon-sm" variant="ghost" aria-label="Load example" data-tooltip="Load example" onClick={addExample}><FlaskConical/></Button>}
                 </div>
                 {documentControls}
-            </ToolCanvas>
-            {(selected || selectedRelation) && <ErdPanel className="erd-properties-panel" side="right" title="Properties" detail={selected ? undefined : "Relationship"} collapsed={propertiesCollapsed} onToggle={() => setPropertiesCollapsed(value => !value)}>
+            </ToolCanvas></div>
+            {(compactPanels || selected || selectedRelation) && <ErdPanel className="erd-properties-panel" side="right" title="Properties"
+                detail={selectedRelation ? "Relationship" : undefined} compact={compactPanels} collapsed={propertiesCollapsed} onToggle={() => setPropertiesCollapsed(value => !value)}>
+                {!selected && !selectedRelation && <p className="erd-properties-empty">Select a table or relationship to view its properties.</p>}
                 {selectedIds.length > 1 && <p className="tool-help">{selectedIds.length} tables selected. Editing {selected?.name}.</p>}
-                {!canEdit && <p className="tool-help">Read-only · editing is unavailable.</p>}
+                {(selected || selectedRelation) && !canEdit && <p className="tool-help">Read-only · editing is unavailable.</p>}
                 {relationError && <WorkshopToast variant="error" onDismiss={() => setRelationError("")}>{relationError}</WorkshopToast>}
                 {selected ? <ErdTableProperties table={selected} field={field} tab={propertiesTab} onTabChange={setPropertiesTab} canEdit={canEdit}
                     onSelectField={setFieldId} onAddColumn={() => addColumn(selected)} onUpdateField={updateField} onUpdateTable={changes => updateTable(selected.id, changes)}

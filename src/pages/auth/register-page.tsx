@@ -1,6 +1,7 @@
+import {isTauri} from "@tauri-apps/api/core"
 import {type FormEvent, useState} from "react"
 import {AlertCircle, LoaderCircle} from "lucide-react"
-import {Link, useLocation, useNavigate} from "react-router-dom"
+import {Link, Navigate, useLocation, useNavigate} from "react-router-dom"
 
 import {useAppDispatch} from "@/app/hooks"
 import {Alert, AlertDescription} from "@/components/ui/alert"
@@ -12,6 +13,7 @@ import {OAuthProviderButtons} from "@/components/oauth-provider-buttons"
 import {getApiErrorMessage} from "@/features/auth/api-error"
 import {acceptAuthentication} from "@/features/auth/auth-session"
 import {authRedirectPath} from "@/features/auth/auth-redirect"
+import {desktopAuthorizePath} from "@/features/auth/desktop-sign-in"
 import {
     getUsernameValidationError,
     USERNAME_HELP_TEXT,
@@ -22,6 +24,10 @@ import {
 import {useRegisterMutation} from "@/services/api"
 
 export function RegisterPage() {
+    return isTauri() ? <Navigate replace to="/login"/> : <BrowserRegisterPage/>
+}
+
+function BrowserRegisterPage() {
     const dispatch = useAppDispatch()
     const location = useLocation()
     const navigate = useNavigate()
@@ -147,7 +153,7 @@ export function RegisterPage() {
                             Use between 8 and 128 characters.
                         </p>
                     </div>
-                    <OAuthProviderButtons intent="register"/>
+                    <OAuthProviderButtons intent="register" returnToDesktop={authRedirectPath(location.search, "") === desktopAuthorizePath}/>
                 </CardContent>
                 <CardFooter className="mt-6 flex-col gap-4">
                     <Button className="w-full" disabled={isLoading} type="submit">

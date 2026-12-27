@@ -1,4 +1,4 @@
-import {CircleUserRound, Compass, CreditCard, Palette, ShieldCheck} from "lucide-react"
+import {CircleUserRound, CreditCard, Palette, ShieldCheck} from "lucide-react"
 import {memo} from "react"
 import {shallowEqual} from "react-redux"
 import {NavLink, Outlet, useLocation} from "react-router-dom"
@@ -12,7 +12,6 @@ import {cn} from "@/lib/utils"
 
 const settingsNavigation = [
     {label: "Profile", to: "/account/profile", Icon: CircleUserRound},
-    {label: "Discovery", to: "/account/discovery", Icon: Compass},
     {label: "Account", to: "/account/account", Icon: ShieldCheck},
     {label: "Display", to: "/account/display", Icon: Palette},
     {label: "Billing", to: "/account/billing", Icon: CreditCard},
@@ -21,9 +20,6 @@ const settingsNavigation = [
 const accountSubpageHeaders: Record<string, { title: string }> = {
     "/account/profile": {
         title: "Profile",
-    },
-    "/account/discovery": {
-        title: "Discovery",
     },
     "/account/account": {
         title: "Account",

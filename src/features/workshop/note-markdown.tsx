@@ -20,16 +20,23 @@ function MarkdownChecklist({storageKey, compact, children}: {storageKey?: string
     return <ChecklistContext value={{storageKey, compact, tasks}}>{children}</ChecklistContext>
 }
 
-function MarkdownTask({checked: authored = false, node, "aria-label": label}: ComponentProps<"input"> & ExtraProps) {
+export function MarkdownTask({checked: authored = false, node, "aria-label": label, render}: ComponentProps<"input"> & ExtraProps & {
+    render?: (state: {checked: boolean; setChecked?: (checked: boolean) => void}) => ReactNode
+}) {
     const {storageKey, compact, tasks} = useContext(ChecklistContext)
     const taskId = node?.properties.dataMarkdownTask
     const checked = typeof taskId === "string" ? tasks.get(taskId) ?? authored : authored
-    if (!storageKey || compact || typeof taskId !== "string") {
+    const setChecked = storageKey && !compact && typeof taskId === "string"
+        ? (next: boolean) => saveMarkdownTask(storageKey, taskId, next, authored)
+        : undefined
+
+    if (render) return render({checked, setChecked})
+    if (!setChecked) {
         return <span className="note-task-checkbox" data-checked={checked} role="img" aria-label={checked ? "Completed task" : "Incomplete task"}/>
     }
     return <span className="note-task-checkbox" data-checked={checked}>
         <input type="checkbox" aria-label={label || "Task"} checked={checked}
-            onChange={event => saveMarkdownTask(storageKey, taskId, event.currentTarget.checked, authored)}/>
+            onChange={event => setChecked(event.currentTarget.checked)}/>
     </span>
 }
 
@@ -96,15 +103,43 @@ const compactComponents: Components = {
     pre: ({children}) => <NoteCodeBlock compact>{children}</NoteCodeBlock>,
 }
 
-export function NoteMarkdown({body, compact = false, components: customComponents, rehypePlugins, checklistKey}: {
-    body: string; compact?: boolean; components?: Components; rehypePlugins?: Options["rehypePlugins"]; checklistKey?: string
+type MarkdownNode = {
+    type: string; value?: string; children?: MarkdownNode[]
+    position?: {start: {line: number}; end: {line: number}}
+    data?: {hProperties?: Record<string, unknown>}
+}
+
+function remarkNoteLineBreaks() {
+    return function preserveLineBreaks(node: MarkdownNode) {
+        if (!node.children) return
+        node.children = node.children.flatMap((child, index, siblings): MarkdownNode[] => {
+            if (child.type === "text" && child.value && /[\r\n]/.test(child.value)) {
+                return child.value.split(/\r\n?|\n/).flatMap((value, index) => index === 0
+                    ? [{type: "text", value}]
+                    : [{type: "break"}, {type: "text", value}])
+            }
+            const previous = siblings[index - 1]
+            // Markdown discards blank lines between paragraphs, but keeps their source positions.
+            if (child.type === "paragraph" && previous?.type === "paragraph" && child.position && previous.position) {
+                const blankLines = child.position.start.line - previous.position.end.line - 1
+                if (blankLines > 0) child.data = {...child.data, hProperties: {...child.data?.hProperties, style: `margin-block-start:${blankLines}lh`}}
+            }
+            preserveLineBreaks(child)
+            return [child]
+        })
+    }
+}
+
+export function NoteMarkdown({body, compact = false, preserveLineBreaks = false, components: customComponents, rehypePlugins, checklistKey}: {
+    body: string; compact?: boolean; preserveLineBreaks?: boolean; components?: Components; rehypePlugins?: Options["rehypePlugins"]; checklistKey?: string
 }) {
     const prefix = `note-${useId().replaceAll(":", "")}-`
     const heading: Components["h2"] = ({node: _node, id, ...props}) => <h2 {...props} id={id === "footnote-label" ? `${prefix}footnote-label` : id}/>
     const link: Components["a"] = ({node: _node, ...props}) => <MarkdownLink {...props} aria-describedby={props["aria-describedby"] === "footnote-label" ? `${prefix}footnote-label` : props["aria-describedby"]}/>
     return <div className={`note-markdown${compact ? " note-markdown-compact" : ""}`}>
         <MarkdownChecklist storageKey={checklistKey} compact={compact}>
-            <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeMarkdownChecklists, ...(rehypePlugins ?? [])]}
+            <Markdown remarkPlugins={preserveLineBreaks ? [remarkGfm, remarkNoteLineBreaks] : [remarkGfm]}
+                rehypePlugins={[rehypeMarkdownChecklists, ...(rehypePlugins ?? [])]}
                 remarkRehypeOptions={{clobberPrefix: prefix}} skipHtml components={{...components, a: link, ...(compact ? compactComponents : {}), h2: heading, ...customComponents}}>{body}</Markdown>
         </MarkdownChecklist>
     </div>
@@ -126,7 +161,7 @@ export function NoteMarkdownGuide() {
             </dd></div>
             <div><dt>Tables and alignment</dt><dd><pre>{"| Left | Center | Right |\n| :--- | :---: | ---: |\n| One | Two | Three |"}</pre></dd></div>
             <div><dt>Footnotes and reference links</dt><dd><pre>{"A detail[^1] and a [reference link][docs].\n\n[^1]: More information.\n[docs]: https://example.com"}</pre></dd></div>
-            <div><dt>Paragraphs and line breaks</dt><dd>Leave a blank line for a new paragraph. End a line with two spaces or a backslash for a line break.</dd></div>
+            <div><dt>Paragraphs and line breaks</dt><dd>Press Enter for a line break. Leave a blank line for a new paragraph.</dd></div>
             <div><dt>Literal punctuation</dt><dd><code>{"\\*text without emphasis\\*"}</code></dd></div>
         </dl>
     </details>

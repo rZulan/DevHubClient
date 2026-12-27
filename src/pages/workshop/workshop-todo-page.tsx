@@ -17,6 +17,7 @@ import {
 import {useOutletContext, useSearchParams} from "react-router-dom"
 import {shallowEqual} from "react-redux"
 import {useAppDispatch, useAppSelector} from "@/app/hooks"
+import {useCompactWorkshop, useWorkshopTouchLandscape} from "@/hooks/use-compact-workshop"
 import {useProjectToolUpdates} from "@/features/workshop/use-project-tool-updates"
 import {Button} from "@/components/ui/button"
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from "@/components/ui/dialog"
@@ -142,6 +143,9 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
         return () => observer.disconnect()
     }, [])
     const selectedId = params.get("todoProject") === project.id ? params.get("todo") : null
+    const compactViewport = useCompactWorkshop(640)
+    const touchLandscape = useWorkshopTouchLandscape()
+    const compactBoardHeader = !!selectedId && (compactViewport || touchLandscape)
     const queueLayout = !selectedId && params.get("todoView") === "queue"
     const list = useTodoPagesInfiniteQuery({
         ...scope,
@@ -401,19 +405,24 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
         finally {saving.current = false}
     }
 
+    const boardTitle = selected?.name ?? (selectedId ? "To-Do board" : "To-Do")
+    const canEditBoard = canManage && !isError && !!selected
+    const backToTodos = selectedId && <Button type="button" variant="ghost" size="icon" aria-label="Back to To-Do" data-tooltip="Back to To-Do"
+        onClick={() => openTodo(null)}><ArrowLeft aria-hidden="true"/></Button>
+    const boardConnection = selected && <ConnectionLightning node={{kind: "todo-board", id: selected.id, label: selected.name}}/>
+
     return (
         <div className="workshop-page workshop-board-page" data-board-open={!!selectedId || undefined}
              style={{"--todo-column-count": columns.length} as CSSProperties}>
-            <section className="workshop-page-heading workshop-todo-heading compact connection-node-anchor" ref={headingRef}>
-                <div className="workshop-todo-heading-main">
-                    {selectedId &&
-                        <Button type="button" variant="ghost" size="icon" aria-label="Back to To-Do" data-tooltip="Back to To-Do"
-                                onClick={() => openTodo(null)}><ArrowLeft aria-hidden="true"/></Button>}
+            <section className="workshop-page-heading workshop-todo-heading compact connection-node-anchor" ref={headingRef}
+                data-compact-board-header={compactBoardHeader || undefined}>
+                {compactBoardHeader ? <h2 className="sr-only">{boardTitle}</h2> : <div className="workshop-todo-heading-main">
+                    {backToTodos}
                     <div className="workshop-todo-heading-details">
                         <div className="workshop-todo-title-row">
                             <h2 className="flex items-center gap-1.5">
-                                <span className="connection-node-title">{selected?.name ?? (selectedId ? "To-Do board" : "To-Do")}</span>
-                                {selected && <ConnectionLightning node={{kind: "todo-board", id: selected.id, label: selected.name}}/>}
+                                <span className="connection-node-title">{boardTitle}</span>
+                                {boardConnection}
                                 {!selectedId && <ConnectionLightning node={{kind: "todo", label: "To-Do"}}/>}
                             </h2>
                             {selected?.targetDate && <TodoTargetDate todo={selected} prefix="Target: "/>}
@@ -423,24 +432,30 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                             {selected?.description && <p>{selected.description}</p>}
                         </div>}
                     </div>
-                </div>
-                {(!selectedId || canManage && !isError && selected) &&
+                </div>}
+                {(!selectedId || compactBoardHeader || canEditBoard) &&
                     <div className="workshop-todo-actions">
+                        {compactBoardHeader && backToTodos}
                         {!selectedId && <div className="workshop-todo-layout-switch" role="group" aria-label="To-Do layout">
                             <button type="button" aria-pressed={!queueLayout} onClick={() => switchLayout("cards")}>Cards</button>
                             <button type="button" aria-pressed={queueLayout} onClick={() => switchLayout("queue")}>Queue</button>
                         </div>}
-                        {selected && <Button variant="outline" disabled={busy} aria-label="Edit dates" data-tooltip="Edit dates"
+                        {canEditBoard && selected && <Button variant="outline" disabled={busy} aria-label="Edit dates" data-tooltip="Edit dates"
                             onClick={() => setDating(selected)}><CalendarDays/><span className="workshop-todo-action-label">Edit dates</span></Button>}
-                        {selected && <Button variant="outline" disabled={busy} aria-label="Customize board" data-tooltip="Customize board"
-                            onClick={() => setCustomizing(true)}><Settings2/><span className="workshop-todo-action-label">Customize board</span></Button>}
-                        {canManage && (queueLayout || !isError) && <Button className="workshop-page-action" disabled={busy} onClick={() => {
-                        setError("");
-                        if (selected) {
-                            setDraftAssignees([]);
-                            setAddingTo(columns[0].id)
-                        } else setCreating(true)
-                    }}><Plus/>{selected ? "Add task" : "Create To-Do"}</Button>}</div>}
+                        {canEditBoard && <Button variant="outline" size={compactBoardHeader ? "icon" : "default"} disabled={busy}
+                            aria-label="Customize board" data-tooltip="Customize board" onClick={() => setCustomizing(true)}>
+                            <Settings2/>{!compactBoardHeader && <span className="workshop-todo-action-label">Customize board</span>}
+                        </Button>}
+                        {(selectedId ? canEditBoard : canManage && (queueLayout || !isError)) && <Button className="workshop-page-action" disabled={busy}
+                            aria-label={selected ? "Add task" : "Create To-Do"} onClick={() => {
+                            setError("")
+                            if (selected) {
+                                setDraftAssignees([])
+                                setAddingTo(columns[0].id)
+                            } else setCreating(true)
+                            }}><Plus/><span>{selected ? "Add task" : "Create To-Do"}</span></Button>}
+                        {compactBoardHeader && boardConnection}
+                    </div>}
             </section>
             {boardProgress && <TodoBoardProgress progress={boardProgress} busy={boardWriteBusy || isFetching}/>}
             {error && !creating && !addingTo && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}

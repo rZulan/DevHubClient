@@ -28,6 +28,16 @@ export function normalizeToolPreferences(value: unknown, available: readonly Pro
     }
 }
 
+export function readToolPreferences(userId: string, organizationId: string, category?: {id: string; tools: readonly ProjectToolId[]}) {
+    const legacyKey = `devhub.project-tools:${userId}:${organizationId}`
+    const storageKey = category ? `${legacyKey}:${category.id}` : legacyKey
+    try {
+        return normalizeToolPreferences(JSON.parse(localStorage.getItem(storageKey) ?? localStorage.getItem(legacyKey) ?? "null"), category?.tools)
+    } catch {
+        return normalizeToolPreferences(null, category?.tools)
+    }
+}
+
 export function moveTool(preferences: ToolPreferences, id: ProjectToolId, direction: -1 | 1): ToolPreferences {
     const order = [...preferences.order]
     const index = order.indexOf(id)

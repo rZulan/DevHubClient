@@ -12,7 +12,43 @@ A Vite + React + TypeScript application configured with:
 
 Profile editing and social authentication are backed by the Zhimera .NET API.
 
-Open the web app at [dev-hub.site](https://dev-hub.site).
+Start the local API and web client, then open [Workshop on this PC](http://localhost:5173/workshop).
+
+## Develop Workshop across platforms
+
+Use the same `client/src/` code for the website and Workshop tools on desktop and mobile. The Tauri shell lives in `client/src-tauri/`, and the Expo shell lives in `client/mobile/`. Both apps use the sibling API for accounts and project data.
+
+On a new computer, put both checkouts in the same parent directory.
+
+```sh
+git clone https://github.com/rZulan/DevHubClient.git client
+git clone https://github.com/rZulan/DevHubAPI.git api
+```
+
+Use the matching branches or paired commits. Run `npm ci` in `client` and `client/mobile`, then complete the API's local setup in `api/README.md`. Configure local credentials, the database connection, and certificates on each computer.
+
+- Start the API with `./run-api.ps1` from `api` on Windows, or use `dotnet run --project src/DevHub.Api --launch-profile Local` from `api`. Start the web client with `npm run dev:local` from `client`. Use [Workshop](http://localhost:5173/workshop) and [Scalar](http://localhost:5288/scalar/v1) to check the services.
+- Run `npm run desktop:dev` from `client` to try the same local Vite client in Tauri. For an installed app that connects to this local setup, use `npm run desktop:build:local`.
+- Run `./Start-LocalWorkshop.ps1` from `client/mobile` on Windows to serve the shared client over Wi-Fi and rebuild it after source edits. Reload the Workshop page in the Expo app to pick up a web rebuild. To rebuild and restart the API with its phone origin after backend changes, run `./Start-LocalWorkshop.ps1 -RebuildApi`.
+- Start Expo with `npx expo start --go --lan` and use the QR for mobile development. Changes to the Expo shell go through Metro. Installed apps need a new build for native-shell changes and use updates from whichever Workshop server they connect to for the shared screens.
+
+Push the source changes and the repository instructions to the branch you use on other computers, then pull that branch on those computers. Keep the API and client commits together in the release notes when a change spans both repos. Use separate builds and deployment for a published website or distributable apps.
+
+## Workshop desktop app
+
+Install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform. The desktop app opens sign-in in the system browser from a bundled launch screen. After sign-in, it loads Workshop from `https://dev-hub.site`. Apply the `AddDesktopSignInCodes` migration and deploy the client and API together for hosted sign-in.
+
+For local development, start the API and the Vite client at `http://localhost:5173`, then run `npm run desktop:dev` from this folder. Use `npm run desktop:build:local` to package a local installer. Both use the separate `zhimera-workshop-dev` URL scheme and the local client and API.
+
+Run `npm run desktop:build` to package the app. On Windows the NSIS setup executable is written under `src-tauri/target/release/bundle/nsis`. Install it to register `zhimera-workshop://` with the system. On macOS, install the app bundle before testing the browser return link.
+
+For Windows builds using Rust’s x64 LLVM toolchain, compile with `npm run desktop:build -- --no-bundle`, then run `npx tauri bundle --config src-tauri/tauri.windows-llvm.conf.json` to include the WebView2 loader in the installer. For the local installer, compile with `npm run desktop:build:local -- --no-bundle` and add `--config src-tauri/tauri.dev.conf.json` to the bundle command.
+
+On first launch, sign in to Zhimera in your browser and choose **Open Workshop**. The app returns to the same window. For a signed-out session inside the app, choose **Sign in with your browser**.
+
+## Workshop mobile app
+
+The Expo project in `mobile/` can connect to your PC’s Workshop over Wi-Fi. [Local iPhone setup and mobile builds](mobile/README.md)
 
 ## Development
 

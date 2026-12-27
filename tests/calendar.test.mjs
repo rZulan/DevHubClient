@@ -37,6 +37,46 @@ test('TODO and task schedules are inclusive, independent and linked to the corre
     assert.equal(items.some(item=>item.id==='task:standalone'),true)
 })
 
+test('a project can use different Calendar triggers and actions for boards and tasks', () => {
+    const document = {timeZone: 'UTC', events: [event]}
+    const todos = [
+        {id: 'board', name: 'Launch', description: '', startDate: '2026-10-26', tasks: [
+            {id: 'both', title: 'Design', startDate: '2026-10-27', targetDate: '2026-10-30'},
+            {id: 'start', title: 'Write', startDate: '2026-10-28'},
+            {id: 'target', title: 'Ship', targetDate: '2026-11-02'},
+        ]},
+    ]
+    const rules = {boardTrigger: 'start', boardDates: 'range', taskTrigger: 'either', taskDates: 'target'}
+    const dates = calendarItems(document, todos, undefined, rules).map(({id, startDate, endDate}) => [id, startDate, endDate])
+    assert.deepEqual(dates, [
+        ['todo:board', '2026-10-26', '2026-10-26'], ['event', '2026-10-28', '2026-10-28'],
+        ['task:both', '2026-10-30', '2026-10-30'], ['task:target', '2026-11-02', '2026-11-02'],
+    ])
+    const hiddenBoard = calendarItems(document, todos, undefined, {...rules, boardDates: 'hidden', taskTrigger: 'target', taskDates: 'start'})
+    assert.deepEqual(hiddenBoard.map(({id}) => id), ['task:both', 'event'])
+    assert.equal(hiddenBoard[0].startDate, '2026-10-27')
+})
+
+test('edited Calendar rules evaluate trigger, conditions and actions on the current linked item', () => {
+    const document = {timeZone: 'UTC', events: [event]}
+    const todos = [{id: 'board', name: 'Launch', tasks: [
+        {id: 'assigned', title: 'Write docs', assigneeIds: ['member'], startDate: '2026-10-26', targetDate: '2026-10-27', status: 'pending'},
+        {id: 'unassigned', title: 'Write notes', startDate: '2026-10-25', status: 'pending'},
+        {id: 'completed', title: 'Write brief', assigneeIds: ['member'], startDate: '2026-10-24', status: 'done'},
+    ]}]
+    const source = {kind: 'todo-task'}
+    const show = {target: {kind: 'calendar'}, kind: 'show-on-calendar', arguments: {dates: 'start'}}
+    const condition = kind => ({node: source, kind, arguments: {}})
+    const rule = {enabled: true, source, event: 'either', matchAny: false,
+        conditions: [condition('open'), condition('assigned')], actions: [show]}
+    const items = calendarItems(document, todos, undefined, [rule])
+    assert.deepEqual(items.map(item => [item.id, item.startDate]), [['task:assigned', '2026-10-26'], ['event', event.startDate]])
+    const hide = {...rule, conditions: [condition('assigned')], actions: [{...show, kind: 'hide-from-calendar', arguments: {}}]}
+    assert.deepEqual(calendarItems(document, todos, undefined, [rule, hide]).map(item => item.id), ['event'])
+    const any = {...rule, event: 'start', matchAny: true}
+    assert.deepEqual(calendarItems(document, todos, undefined, [any]).map(item => item.id), ['task:completed', 'task:unassigned', 'task:assigned', 'event'])
+})
+
 test('week bars clip across weeks and months while preserving inclusive endpoints', () => {
     const item={...event,id:'range',startDate:'2026-10-29',endDate:'2026-11-04'}
     let [segment]=calendarWeekSegments([item],'2026-10-26')

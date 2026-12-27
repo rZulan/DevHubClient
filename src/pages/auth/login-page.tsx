@@ -1,3 +1,4 @@
+import {isTauri} from "@tauri-apps/api/core"
 import {type FormEvent, useState} from "react"
 import {AlertCircle, LoaderCircle} from "lucide-react"
 import {Link, useLocation, useNavigate} from "react-router-dom"
@@ -12,9 +13,15 @@ import {OAuthProviderButtons} from "@/components/oauth-provider-buttons"
 import {getApiErrorMessage} from "@/features/auth/api-error"
 import {authRedirectPath} from "@/features/auth/auth-redirect"
 import {acceptAuthentication} from "@/features/auth/auth-session"
+import {desktopAuthorizePath} from "@/features/auth/desktop-sign-in"
+import {DesktopSignInCard} from "@/pages/auth/desktop-sign-in-card"
 import {useLoginMutation} from "@/services/api"
 
 export function LoginPage() {
+    return isTauri() ? <DesktopSignInCard/> : <BrowserLoginPage/>
+}
+
+function BrowserLoginPage() {
     const dispatch = useAppDispatch()
     const location = useLocation()
     const navigate = useNavigate()
@@ -76,7 +83,7 @@ export function LoginPage() {
                             type="password"
                         />
                     </div>
-                    <OAuthProviderButtons intent="login"/>
+                    <OAuthProviderButtons intent="login" returnToDesktop={authRedirectPath(location.search, "") === desktopAuthorizePath}/>
                 </CardContent>
                 <CardFooter className="mt-6 flex-col gap-4">
                     <Button className="w-full" disabled={isLoading} type="submit">

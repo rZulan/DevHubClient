@@ -1,7 +1,8 @@
 import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
 import {workshopQueryPending} from "@/features/workshop/workshop-query-pending"
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
-import {useId, useState} from "react"
+import {useEffect, useId, useState} from "react"
+import {mobileShellEvents} from "../../../mobile/protocol"
 import {Bell, BellOff, Bug, Check, CheckCheck, ChevronRight, CircleCheck, Folder, LoaderCircle, RefreshCw, Users, X, Zap} from "lucide-react"
 import {Popover} from "radix-ui"
 import {useNavigate} from "react-router-dom"
@@ -19,9 +20,17 @@ function ActivityIcon({kind}: {kind: string}) {
     return <Folder/>
 }
 
-export function WorkshopNotifications({organizationId, userId, enabled}: {organizationId: string; userId: string; enabled: boolean}) {
+export function WorkshopNotifications({organizationId, userId, enabled, native}: {organizationId: string; userId: string; enabled: boolean; native?: boolean}) {
     const headingId = useId(), descriptionId = useId()
     const [open, setOpen] = useState(false), [unreadOnly, setUnreadOnly] = useState(false), [error, setError] = useState("")
+    useEffect(() => {
+        if (!native) return
+        function openInbox(event: Event) {
+            if ((event as CustomEvent).detail?.type === "notifications") setOpen(true)
+        }
+        window.addEventListener(mobileShellEvents.command, openInbox)
+        return () => window.removeEventListener(mobileShellEvents.command, openInbox)
+    }, [native])
     const navigate = useNavigate(), scope = {organizationId, userId}
     const inbox = useNotificationsInfiniteQuery({...scope, unreadOnly}, {skip: !enabled, pollingInterval: 30000, skipPollingIfUnfocused: true, refetchOnFocus: true, refetchOnReconnect: true, refetchOnMountOrArgChange: true})
     const [read, reading] = useReadNotificationMutation(), [readAll, readingAll] = useReadAllNotificationsMutation()
@@ -43,9 +52,9 @@ export function WorkshopNotifications({organizationId, userId, enabled}: {organi
         catch {setError("Could not mark notifications as read. Please try again.")}
     }
     return <Popover.Root open={open} onOpenChange={changeOpen}>
-        <Tooltip label="Notifications">
+        {native ? <Popover.Anchor className="workshop-native-notification-point"/> : <Tooltip label="Notifications">
             <Popover.Trigger asChild><Button variant="ghost" size="icon" className="workshop-icon-button workshop-notifications-trigger" aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}><Bell/>{unreadCount > 0 && <span className="workshop-notification-badge" aria-hidden="true">{unreadCount > 99 ? "99+" : unreadCount}</span>}</Button></Popover.Trigger>
-        </Tooltip>
+        </Tooltip>}
         <Popover.Portal><Popover.Content className="workshop-notifications-panel" side="bottom" align="end" sideOffset={10} collisionPadding={12} aria-labelledby={headingId} aria-describedby={descriptionId}>
             <header className="workshop-notifications-heading"><div className="workshop-notifications-title"><span><Bell/></span><h2 id={headingId}>Notifications</h2>{unreadCount > 0 && <small>{unreadCount} new</small>}</div><p id={descriptionId}>Your project and team activity, in one place.</p><Popover.Close asChild><Button className="workshop-notifications-close" variant="ghost" size="icon-sm" aria-label="Close notifications"><X/></Button></Popover.Close></header>
             <div className="workshop-notifications-controls"><div role="group" aria-label="Filter notifications"><Button variant="ghost" size="sm" aria-pressed={!unreadOnly} onClick={() => {setUnreadOnly(false); setError("")}}>All</Button><Button variant="ghost" size="sm" aria-pressed={unreadOnly} onClick={() => {setUnreadOnly(true); setError("")}}>Unread</Button></div><Button size="sm" variant="ghost" disabled={!enabled || !unreadCount || busy || !first} onClick={() => void markAllRead()}><CheckCheck/>Mark all read</Button></div>

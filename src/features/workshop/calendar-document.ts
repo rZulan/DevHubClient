@@ -1,9 +1,14 @@
 import {todoTaskAssignedTo} from "./todo-assignment.ts"
+import type {ConnectionCondition, ConnectionRule} from "./connections/connections-api"
 
 export const calendarEventKinds = ["meeting", "milestone", "event"] as const
 export type CalendarEventKind = typeof calendarEventKinds[number]
 export type CalendarEvent = {id: string; title: string; description: string; kind: CalendarEventKind; startDate: string; endDate: string; allDay: boolean; startTime: string; endTime: string}
 export type CalendarDocument = {timeZone: string; events: CalendarEvent[]}
+export type TodoCalendarDateAction = "range" | "start" | "target" | "hidden"
+export type TodoCalendarDateTrigger = "start" | "target" | "either"
+export type TodoCalendarRules = {boardDates: TodoCalendarDateAction; taskDates: TodoCalendarDateAction; boardTrigger: TodoCalendarDateTrigger; taskTrigger: TodoCalendarDateTrigger}
+const defaultTodoCalendarRules: TodoCalendarRules = {boardDates: "range", taskDates: "range", boardTrigger: "target", taskTrigger: "target"}
 export type CalendarItem = Omit<CalendarEvent, "kind"> & {kind: CalendarEventKind | "todo" | "task"; projectId?: string; todoId?: string; taskId?: string; parentTitle?: string; completed?: boolean}
 export const calendarKindLabels = {meeting: "Meeting", milestone: "Milestone", event: "Event", todo: "TODO", task: "Task"} as const
 export function calendarToday(timeZone: string, now = new Date()) {
@@ -51,15 +56,63 @@ type CalendarTodo = {
     tasks: {id?: string; title?: string; description?: string; status: string; startDate?: string | null; targetDate?: string | null; assigneeId?: string | null; assigneeIds?: string[]}[]
 }
 
-export function calendarItems(document: CalendarDocument, todos: readonly CalendarTodo[], assignedUserId?: string): CalendarItem[] {
+function todoCalendarRange(source: {startDate?: string | null; targetDate?: string | null}, trigger: TodoCalendarDateTrigger, action: TodoCalendarDateAction) {
+    if (action === "hidden") return null
+    const start = validCalendarDate(source.startDate) ? source.startDate : undefined
+    const target = validCalendarDate(source.targetDate) ? source.targetDate : undefined
+    if (!(trigger === "start" ? start : trigger === "target" ? target : start || target)) return null
+    const rangeStart = start && (!target || start <= target) ? start : target
+    const first = action === "start" ? start : action === "target" ? target : rangeStart
+    return first ? {startDate: first, endDate: action === "range" ? target ?? first : first, allDay: true, startTime: "", endTime: ""} : null
+}
+
+type CalendarWork = {kind: "todo-board" | "todo-task"; title: string; completed: boolean; assigned?: boolean}
+function calendarCondition(condition: ConnectionCondition, work: CalendarWork) {
+    switch (condition.kind) {
+        case "open": return !work.completed
+        case "complete": return work.completed
+        case "assigned": return work.assigned === true
+        case "unassigned": return work.assigned === false
+        case "name-contains": return work.title.toLowerCase().includes(condition.arguments.text.trim().toLowerCase())
+        default: return false
+    }
+}
+
+function linkedCalendarDates(source: {startDate?: string | null; targetDate?: string | null}, work: CalendarWork,
+    rules: TodoCalendarRules | ConnectionRule[]) {
+    if (!Array.isArray(rules)) return work.kind === "todo-board" ? todoCalendarRange(source, rules.boardTrigger, rules.boardDates)
+        : todoCalendarRange(source, rules.taskTrigger, rules.taskDates)
+
+    let dates: ReturnType<typeof todoCalendarRange> = null
+    for (const rule of rules) {
+        if (!rule.enabled || rule.source.kind !== work.kind || !["start", "target", "either"].includes(rule.event) ||
+            !todoCalendarRange(source, rule.event as TodoCalendarDateTrigger, "range")) continue
+        if (rule.conditions.length && !(rule.matchAny ? rule.conditions.some(condition => calendarCondition(condition, work))
+            : rule.conditions.every(condition => calendarCondition(condition, work)))) continue
+        for (const action of rule.actions) {
+            if (action.kind === "hide-from-calendar") dates = null
+            else if (action.kind === "show-on-calendar") dates = todoCalendarRange(source, rule.event as TodoCalendarDateTrigger,
+                action.arguments.dates as TodoCalendarDateAction)
+        }
+    }
+    return dates
+}
+
+export function calendarItems(document: CalendarDocument, todos: readonly CalendarTodo[], assignedUserId?: string,
+    rules: TodoCalendarRules | ConnectionRule[] = defaultTodoCalendarRules): CalendarItem[] {
     const scheduled: CalendarItem[] = []
     for (const todo of todos) {
         const tasks = assignedUserId ? todo.tasks.filter(task => todoTaskAssignedTo(task, assignedUserId)) : todo.tasks
         if (assignedUserId && !tasks.length) continue
         const done = todo.columns?.at(-1)?.id ?? "done"
-        const range = (source: {startDate?: string | null; targetDate?: string | null}) => ({startDate: validCalendarDate(source.startDate) && source.startDate <= source.targetDate! ? source.startDate : source.targetDate!, endDate: source.targetDate!, allDay: true, startTime: "", endTime: ""})
-        if (validCalendarDate(todo.targetDate)) scheduled.push({id: `todo:${todo.id}`, projectId: todo.projectId, todoId: todo.id, title: todo.name, description: todo.description, kind: "todo", ...range(todo), completed: todo.tasks.length > 0 && todo.tasks.every(task => task.status === done)})
-        for (const task of tasks) if (task.id && validCalendarDate(task.targetDate)) scheduled.push({id: `task:${task.id}`, projectId: todo.projectId, todoId: todo.id, taskId: task.id, parentTitle: todo.name, title: task.title ?? "Task", description: task.description ?? "", kind: "task", ...range(task), completed: task.status === done})
+        const completed = todo.tasks.length > 0 && todo.tasks.every(task => task.status === done)
+        const boardDates = linkedCalendarDates(todo, {kind: "todo-board", title: todo.name, completed}, rules)
+        if (boardDates) scheduled.push({id: `todo:${todo.id}`, projectId: todo.projectId, todoId: todo.id, title: todo.name, description: todo.description, kind: "todo", ...boardDates, completed})
+        for (const task of tasks) {
+            const taskDates = task.id && linkedCalendarDates(task, {kind: "todo-task", title: task.title ?? "Task", completed: task.status === done,
+                assigned: Boolean(task.assigneeId || task.assigneeIds?.length)}, rules)
+            if (taskDates) scheduled.push({id: `task:${task.id}`, projectId: todo.projectId, todoId: todo.id, taskId: task.id, parentTitle: todo.name, title: task.title ?? "Task", description: task.description ?? "", kind: "task", ...taskDates, completed: task.status === done})
+        }
     }
     return [...document.events, ...scheduled]
         .sort((a, b) => a.startDate.localeCompare(b.startDate) || Number(b.allDay) - Number(a.allDay) || a.startTime.localeCompare(b.startTime) || a.title.localeCompare(b.title))

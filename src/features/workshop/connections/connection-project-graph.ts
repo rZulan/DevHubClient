@@ -1,5 +1,5 @@
 import type {ConnectionNode} from "./connections-api"
-import {compareGraphNodes, projectVertex, type Edge, type Graph, type Point} from "./connection-graph-layout"
+import {compareGraphNodes, projectVertex, type Edge, type Graph, type Point, type Vertex} from "./connection-graph-layout"
 import {graphBounds, graphColumnSpacing, graphRowSpacing} from "./connection-graph-positions"
 import {arrangeProjectComponent} from "./connection-map-positions"
 import {nodeKey, type ConnectionSummary} from "./connections-model"
@@ -59,7 +59,7 @@ function projectPositions(items: Map<string, Item>) {
 }
 
 export function projectConnectionGraph(connections: ConnectionSummary[], selected: ProjectMapSelection | null,
-    select: (selection: ProjectMapSelection) => void): Graph {
+    select: (selection: ProjectMapSelection) => void, edit: (connectionId: string) => Vertex["edit"]): Graph {
     const items = new Map<string, Item>()
     const links = new Map<string, Link>()
 
@@ -107,8 +107,10 @@ export function projectConnectionGraph(connections: ConnectionSummary[], selecte
     const byId = new Map(Array.from(items, ([id, {node, connections: matches}]) => {
         const vertex = projectVertex(node, id, positions.get(id)!)
         const [onlyConnection] = matches
-        if (matches.size === 1) vertex.open = () => select({connectionId: onlyConnection})
-        else vertex.highlight = () => select({nodeId: id})
+        if (matches.size === 1) {
+            vertex.open = () => select({connectionId: onlyConnection})
+            vertex.edit = edit(onlyConnection)
+        } else vertex.highlight = () => select({nodeId: id})
         vertex.emphasis = emphasis(matches)
         return [id, vertex] as const
     }))

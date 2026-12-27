@@ -159,6 +159,12 @@
 .wiki-article .note-markdown h2 { font-size: 21px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
 .wiki-article .note-markdown h3 { font-size: 17px; }
 .wiki-article .note-markdown img { max-width: 100%; }
+.wiki-task-checkbox {
+    display: inline-flex;
+    margin-inline: -1.65em calc(1.4em - 1rem);
+    vertical-align: -.18em;
+}
+.wiki-task-checkbox > [data-slot="checkbox"]::after { inset: -4px; }
 .wiki-missing-link { text-decoration-style: dashed !important; }
 .wiki-muted { color: var(--muted-foreground); font-size: 12px; }
 .wiki-editor { padding: 32px clamp(24px, 4cqw, 64px); }

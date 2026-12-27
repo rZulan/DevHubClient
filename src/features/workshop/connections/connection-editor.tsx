@@ -49,13 +49,13 @@ function CapabilitySelect({label, choices, value, onChange, disabled}: {
     </WorkshopSelect>
 }
 
-function ArgumentsFields({scope, choice, node, value, onChange, disabled, binding}: {
+function ArgumentsFields({scope, choice, node, value, onChange, disabled, binding, builtIn = false}: {
     scope: ConnectionScope; choice?: ConnectionChoice; node?: ConnectionNode; value: ConnectionArguments
-    onChange: (value: ConnectionArguments) => void; disabled: boolean
+    onChange: (value: ConnectionArguments) => void; disabled: boolean; builtIn?: boolean
     binding?: {values?: ConnectionBindings | null; eventFields: ConnectionField[]; change: (args: ConnectionArguments, next: ConnectionBindings) => void}
 }) {
     const lookup = useConnectionNodesQuery({...scope, kind: node?.reference.kind, id: node?.reference.id ?? undefined,
-        parentId: node?.reference.parentId ?? undefined, page: 1}, {skip: !node || node.unavailable || !choice?.fields.length})
+        parentId: node?.reference.parentId ?? undefined, page: 1}, {skip: builtIn || !node || node.unavailable || !choice?.fields.length})
     const dynamicOptions = lookup.currentData?.find(item => node && sameNode(item.reference, node.reference))?.options ?? node?.options
     if (!choice?.fields.length) return null
     function change(key: string, text: string) {
@@ -140,8 +140,9 @@ function RuleFlow({rule, nodes, catalog}: {rule: ConnectionRule; nodes: Connecti
     </section>
 }
 
-function RuleEditor({scope, rule, nodes, catalog, writable, busy, change}: {
+function RuleEditor({scope, rule, nodes, catalog, writable, busy, builtIn, change}: {
     scope: ConnectionScope; rule: ConnectionRule; nodes: ConnectionNode[]; catalog: Catalog; writable: boolean; busy: boolean; change: (rule: ConnectionRule) => void
+    builtIn: boolean
 }) {
     const [reorderStatus, setReorderStatus] = useState("")
     const canReorder = writable && !busy && rule.actions.length > 1
@@ -157,13 +158,20 @@ function RuleEditor({scope, rule, nodes, catalog, writable, busy, change}: {
     const events = findCapability(catalog, rule.source)?.eventChoices ?? []
     const event = events.find(item => item.kind === rule.event)
     const sourceNodes = nodes.filter(node => findCapability(catalog, node.reference)?.eventChoices.length)
-    const conditionNodes = nodes.filter(node => findCapability(catalog, node.reference)?.conditionChoices.length)
+    const conditionNodes = nodes.filter(node => (!builtIn || sameNode(node.reference, rule.source)) && findCapability(catalog, node.reference)?.conditionChoices.length)
     const actionNodes = nodes.filter(node => findCapability(catalog, node.reference)?.actionChoices.length)
     const canDelete = rule.actions.some(action => /^(?:remove|delete)(?:-|$)/.test(action.kind))
     const hasTarget = actionNodes.length > 0 || actionOutputTargets(rule, rule.actions.length, catalog).length > 0
     const clearEventBindings = () => rule.actions.map(action => ({...action, argumentBindings: undefined}))
     function addAction() {
-        change({...rule, actions: [...rule.actions, {id: createClientId(), target: {kind: ""}, kind: "", arguments: {}}]})
+        const target = builtIn && actionNodes.length === 1 ? actionNodes[0].reference : {kind: ""}
+        change({...rule, actions: [...rule.actions, {id: createClientId(), target, kind: "", arguments: {}}]})
+    }
+    function changeSource(source: ConnectionNodeRef) {
+        const choices = findCapability(catalog, source)?.conditionChoices ?? []
+        const conditions = builtIn ? rule.conditions.map(condition => choices.some(choice => choice.kind === condition.kind)
+            ? {...condition, node: source} : {node: source, kind: "", arguments: {}}) : rule.conditions
+        change({...rule, source, event: "", eventArguments: {}, conditions, actions: clearEventBindings()})
     }
     return <div className="connection-rule-editor">
         <label className="connection-field"><span>Rule name</span><Input maxLength={150} disabled={!writable} value={rule.title}
@@ -173,14 +181,14 @@ function RuleEditor({scope, rule, nodes, catalog, writable, busy, change}: {
             <div className="connection-step-controls">
                 <div className="connection-field"><span>Source node</span>
                     <NodeSelect label="Event source" placeholder="Choose a source node" nodes={sourceNodes} value={rule.source} disabled={!writable}
-                        onChange={source => change({...rule, source, event: "", eventArguments: {}, actions: clearEventBindings()})}/>
+                        onChange={changeSource}/>
                 </div>
                 <label className="connection-field"><span>Event</span>
                     <CapabilitySelect label="Event" choices={events} value={rule.event} disabled={!writable}
                         onChange={event => change({...rule, event, eventArguments: {}, actions: clearEventBindings()})}/>
                 </label>
             </div>
-            <ArgumentsFields scope={scope} choice={event} node={findNode(nodes, rule.source)} value={rule.eventArguments}
+            <ArgumentsFields scope={scope} builtIn={builtIn} choice={event} node={findNode(nodes, rule.source)} value={rule.eventArguments}
                 disabled={!writable} onChange={eventArguments => change({...rule, eventArguments})}/>
         </section>
         <section className="connection-step">
@@ -205,7 +213,7 @@ function RuleEditor({scope, rule, nodes, catalog, writable, busy, change}: {
                         {writable && <Button variant="ghost" size="icon-sm" type="button" aria-label={`Remove condition ${index + 1}`}
                             onClick={() => change({...rule, conditions: rule.conditions.filter((_item, i) => i !== index)})}><X/></Button>}
                     </div>
-                    <ArgumentsFields scope={scope} choice={choices.find(item => item.kind === condition.kind)} node={findNode(nodes, condition.node)} value={condition.arguments}
+                    <ArgumentsFields scope={scope} builtIn={builtIn} choice={choices.find(item => item.kind === condition.kind)} node={findNode(nodes, condition.node)} value={condition.arguments}
                         disabled={!writable} onChange={args => update({...condition, arguments: args})}/>
                 </div>
             })}
@@ -243,7 +251,7 @@ function RuleEditor({scope, rule, nodes, catalog, writable, busy, change}: {
                                 onChange={kind => update({...action, kind, arguments: {}, argumentBindings: undefined})}/>
                         </label>
                     </div>
-                    <ArgumentsFields scope={scope} choice={choices.find(item => item.kind === action.kind)} node={fieldNode} value={action.arguments}
+                    <ArgumentsFields scope={scope} builtIn={builtIn} choice={choices.find(item => item.kind === action.kind)} node={fieldNode} value={action.arguments}
                         disabled={!writable} onChange={args => update({...action, arguments: args})} binding={{eventFields: event?.fields ?? [], values: action.argumentBindings,
                             change: (args, argumentBindings) => update({...action, arguments: args, argumentBindings})}}/>
                 </div>
@@ -257,23 +265,24 @@ function RuleEditor({scope, rule, nodes, catalog, writable, busy, change}: {
         {canDelete && <p className="connection-inline-error">This rule removes the selected item and applies its tool’s normal cleanup to linked items.</p>}
         <div className="connection-rule-toggles">
             <label><input type="checkbox" checked={rule.enabled} disabled={!writable} onChange={event => change({...rule, enabled: event.target.checked})}/>Enable rule</label>
-            <label><input type="checkbox" checked={rule.includeAutomation} disabled={!writable} onChange={event => change({...rule, includeAutomation: event.target.checked})}/>Include events from automations</label>
+            {!builtIn && <label><input type="checkbox" checked={rule.includeAutomation} disabled={!writable} onChange={event => change({...rule, includeAutomation: event.target.checked})}/>Include events from automations</label>}
         </div>
-        <label className="connection-field"><span>Run frequency</span>
+        {!builtIn && <label className="connection-field"><span>Run frequency</span>
             <WorkshopSelect value={rule.runOnce ? "once" : "recurring"} disabled={!writable}
                 aria-describedby={rule.runOnce ? `connection-frequency-${rule.id}` : undefined}
                 onValueChange={value => change({...rule, runOnce: value === "once"})}>
                 <option value="recurring">Every matching event</option>
                 <option value="once">Once after enabling</option>
             </WorkshopSelect>
-        </label>
+        </label>}
         {rule.runOnce && <p id={`connection-frequency-${rule.id}`} className="connection-muted">To run it again, save it paused, then enable and save it.</p>}
     </div>
 }
 
-export function ConnectionEditor({scope, draft, catalog, writable, busy, checking, problem, anchor, ruleSelection, onChange, onSave, onCheck}: {
+export function ConnectionEditor({scope, draft, catalog, writable, busy, checking, problem, anchor, builtIn = false, ruleSelection, onChange, onSave, onCheck}: {
     scope: ConnectionScope; draft: ConnectionDraft; catalog: Catalog; writable: boolean; busy: boolean; checking: boolean; problem: string; anchor?: ConnectionNodeRef
     ruleSelection?: {rule: ConnectionRule | undefined; onSelect: (id: string) => void}
+    builtIn?: boolean
     onChange: (draft: ConnectionDraft) => void; onSave: () => void; onCheck: () => void
 }) {
     const [ruleId, setRuleId] = useState("")
@@ -300,6 +309,13 @@ export function ConnectionEditor({scope, draft, catalog, writable, busy, checkin
     function addRule() {
         if (!canAddRule) return
         const next = newConnectionRule()
+        if (builtIn) {
+            const sources = draft.nodes.filter(node => findCapability(catalog, node.reference)?.eventChoices.length)
+            const targets = draft.nodes.filter(node => findCapability(catalog, node.reference)?.actionChoices.length)
+            if (sources.length === 1) next.source = sources[0].reference
+            if (targets.length === 1) next.actions[0].target = targets[0].reference
+            next.includeAutomation = true
+        }
         selectRule(next.id)
         onChange({...draft, rules: [...draft.rules, next]})
     }
@@ -316,7 +332,7 @@ export function ConnectionEditor({scope, draft, catalog, writable, busy, checkin
         </div>
         <div className="connection-node-section">
             <div className="connection-section-title"><h3>Connected nodes</h3>
-                {writable && <ConnectionNodePicker scope={scope} nodes={draft.nodes} catalog={catalog} onAdd={addNode}/>}
+                {writable && !builtIn && <ConnectionNodePicker scope={scope} nodes={draft.nodes} catalog={catalog} onAdd={addNode}/>}
             </div>
             <ul className="connection-node-list">{draft.nodes.map(node => {
                 const trail = <BreadcrumbTrail segments={connectionNodePath(node.path, node.label)}/>
@@ -324,7 +340,7 @@ export function ConnectionEditor({scope, draft, catalog, writable, busy, checkin
                     {node.unavailable ? <span className="connection-deleted-node">{trail}<small>Unavailable</small></span> : <Link to={connectionNodeLink(scope, node.reference)} aria-label={`Open ${node.label} in ${toolLabels[nodeTool(node.reference.kind)] ?? node.path}`}>
                         {trail}<ExternalLink aria-hidden="true"/>
                     </Link>}
-                    {writable && (!anchor || !sameNode(anchor, node.reference)) && <Button type="button" size="icon-sm" variant="ghost" aria-label={`Remove ${node.label}`} onClick={() => removeNode(node)}><X/></Button>}
+                    {writable && !builtIn && (!anchor || !sameNode(anchor, node.reference)) && <Button type="button" size="icon-sm" variant="ghost" aria-label={`Remove ${node.label}`} onClick={() => removeNode(node)}><X/></Button>}
                 </li>
             })}</ul>
         </div>
@@ -342,7 +358,7 @@ export function ConnectionEditor({scope, draft, catalog, writable, busy, checkin
                 </li>)}</ul>
                 {rule && <>
                     {!ruleSelection && rule.actions.length > 0 && <RuleFlow rule={rule} nodes={draft.nodes} catalog={catalog}/>}
-                    <RuleEditor key={rule.id} scope={scope} rule={rule} nodes={draft.nodes} catalog={catalog} writable={writable} busy={busy} change={next => {
+                    <RuleEditor key={rule.id} scope={scope} rule={rule} nodes={draft.nodes} catalog={catalog} writable={writable} busy={busy} builtIn={builtIn} change={next => {
                         setValidation("")
                         onChange({...draft, rules: draft.rules.map(item => item.id === next.id ? next : item)})
                     }}/>

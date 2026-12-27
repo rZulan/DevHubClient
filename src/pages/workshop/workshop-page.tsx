@@ -11,6 +11,7 @@ import {Input} from "@/components/ui/input"
 import {OrganizationSetupDialog} from "@/features/workshop/organization-setup-dialog"
 import {useCreateOrJoinOrganization} from "@/features/workshop/use-create-or-join-organization"
 import {useWorkshop} from "@/features/workshop/workshop-context"
+import {isNativeWorkshop} from "@/features/workshop/native-workshop"
 import {
     clearWorkshopResumePath,
     getSelectedOrganizationId,
@@ -55,7 +56,7 @@ export function WorkshopPage() {
 
     return (
         <main className="workshop-welcome workshop-entry">
-            <header className="workshop-entry-header">
+            {!isNativeWorkshop() && <header className="workshop-entry-header">
                 <Link className="workshop-entry-brand" onClick={clearWorkshopResumePath} to="/">
                     <BrandMark/>
                     <span>Zhimera <b>Workshop</b></span>
@@ -64,7 +65,7 @@ export function WorkshopPage() {
                     <Link onClick={clearWorkshopResumePath} to="/"><ArrowLeft/>Back to Zhimera</Link>
                     <ThemeToggle/>
                 </div>
-            </header>
+            </header>}
 
             <div className="workshop-entry-main">
                 <section className="workshop-entry-intro">

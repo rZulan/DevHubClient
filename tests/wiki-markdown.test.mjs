@@ -27,9 +27,11 @@ const notes = load('note-markdown.tsx', {'./shiki-highlighter.ts': highlighter, 
 const copyLink = load('wiki-copy-link.tsx')
 const sections = load('wiki-sections.ts')
 const images = load('wiki-images.ts')
-const {WikiMarkdown} = load('wiki-markdown.tsx', {'./note-markdown': notes, './wiki-document': wikiDocument, './wiki-copy-link': copyLink, './wiki-sections': sections, './wiki-images': images})
+const checkbox = load('../../components/ui/checkbox.tsx', {'@/lib/utils': load('../../lib/utils.ts')})
+const {WikiMarkdown} = load('wiki-markdown.tsx', {'./note-markdown': notes, './wiki-document': wikiDocument, './wiki-copy-link': copyLink, './wiki-sections': sections, './wiki-images': images, '@/components/ui/checkbox': checkbox})
 const render = (body, props = {}) => renderToStaticMarkup(createElement(MemoryRouter, null, createElement(WikiMarkdown, {body, pages: [], projectId: 'sample', ...props})))
 const headingIds = html => [...html.matchAll(/<h[1-6][^>]* id="([^"]+)"/g)].map(match => match[1])
+const taskButtons = html => [...html.matchAll(/<button[^>]*role="checkbox"[^>]*>/g)].map(match => match[0])
 
 test('wiki sections retain their interactive checkboxes when collapsed', () => {
     const checklistKey = checklists.markdownChecklistKey('member', 'wiki', 'org', 'sample', 'release')
@@ -37,8 +39,20 @@ test('wiki sections retain their interactive checkboxes when collapsed', () => {
         checklistKey, collapsedSections: new Set(['release-checklist']),
     })
     assert.match(html, /class="wiki-section-body" hidden=""[^>]*>/)
-    assert.match(html, /<input type="checkbox" aria-label="Review changes" checked=""/)
-    assert.match(html, /<input type="checkbox" aria-label="Run tests"\/>/)
+    const [review, run] = taskButtons(html)
+    assert.match(review, /data-slot="checkbox"/)
+    assert.match(review, /aria-label="Review changes"/)
+    assert.match(review, /aria-checked="true"/)
+    assert.match(run, /aria-label="Run tests"/)
+    assert.match(run, /aria-checked="false"/)
+    assert.doesNotMatch(review + run, /\sdisabled=/)
+})
+
+test('wiki without a checklist storage key shows disabled shared checkboxes', () => {
+    const [review] = taskButtons(render('- [x] Review changes'))
+    assert.match(review, /data-slot="checkbox"/)
+    assert.match(review, /aria-checked="true"/)
+    assert.match(review, /\sdisabled=""/)
 })
 
 test('inline image references render safe dimensions in both paragraphs and links', () => {

@@ -14,6 +14,7 @@ import {useProjectToolUpdates} from "@/features/workshop/use-project-tool-update
 import {ProjectCalendar, useCalendarPosition} from "@/features/workshop/project-calendar"
 import {CalendarEventDialog} from "@/features/workshop/calendar-event-dialog"
 import {useConnectionNodeLink} from "@/features/workshop/connections/use-connection-node-link"
+import {useBuiltInConnectionQuery} from "@/features/workshop/connections/connections-api"
 import {calendarItems, type CalendarEvent} from "@/features/workshop/calendar-document"
 import {calendarScopeSearch, calendarView} from "@/features/workshop/calendar-view"
 import {WorkshopViewSwitch} from "@/features/workshop/workshop-view-navigation-link"
@@ -51,6 +52,7 @@ function CalendarContent({personal, position, scopeSwitch}: {
     const documentKey = personal ? {organizationId: organization.id, projectId: "", personalCalendarUserId: userId} : scope
     const editor = useToolDocument({...documentKey, tool: "calendar"}, userId, canWrite, isPersistedOrganization)
     const showTodos = !personal && isPersistedOrganization && !!project && project.todoCalendarEnabled !== false
+    const calendarRules = useBuiltInConnectionQuery({...scope, id: "todo-calendar"}, {skip: !showTodos, refetchOnFocus: true}).currentData?.rules
     const todos = useListTodosQuery(scope, {skip: !showTodos, refetchOnMountOrArgChange: true, refetchOnFocus: true, refetchOnReconnect: true})
     const projectIds = useMemo(() => organization.projects.map(candidate => candidate.id).sort(), [organization.projects])
     const showPersonalTodos = personal && isPersistedOrganization && Boolean(signedInUserId) && projectIds.length > 0
@@ -59,8 +61,8 @@ function CalendarContent({personal, position, scopeSwitch}: {
     })
     const deadlines = personal ? personalTodos : todos
     const scheduledTodos = (personal ? showPersonalTodos : showTodos) ? deadlines.currentData : undefined
-    const items = useMemo(() => calendarItems(editor.document, scheduledTodos ?? [], personal ? userId : undefined),
-        [editor.document, scheduledTodos, personal, userId])
+    const items = useMemo(() => calendarItems(editor.document, scheduledTodos ?? [], personal ? userId : undefined, calendarRules),
+        [editor.document, scheduledTodos, personal, userId, calendarRules])
     useProjectToolUpdates({...scope, tool: "todo"}, showTodos || showPersonalTodos && !!project, () => {
         if (!deadlines.isUninitialized) void deadlines.refetch()
     })

@@ -4,6 +4,7 @@ import {Outlet, useLocation} from "react-router-dom"
 import {useAppSelector} from "@/app/hooks"
 import {WorkshopProvider} from "@/features/workshop/workshop-context"
 import {setWorkshopResumePath} from "@/features/workshop/workshop-storage"
+import {isNativeWorkshop, NativeWorkshopRoutes} from "@/features/workshop/native-workshop"
 
 export function WorkshopProviderLayout() {
     const location = useLocation()
@@ -15,6 +16,7 @@ export function WorkshopProviderLayout() {
 
     return (
         <WorkshopProvider>
+            {isNativeWorkshop() && <NativeWorkshopRoutes/>}
             <Outlet/>
         </WorkshopProvider>
     )

@@ -3,13 +3,14 @@ import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode} from "react"
 import {skipToken} from "@reduxjs/toolkit/query"
 import {Link, useNavigate} from "react-router-dom"
-import {ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, Link2, Pencil, Plus, Search, Trash2, Workflow} from "lucide-react"
+import {ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, Info, Link2, Pencil, Plus, Search, Settings2, Trash2, Workflow} from "lucide-react"
 import {Button} from "@/components/ui/button"
+import {ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger} from "@/components/ui/context-menu"
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from "@/components/ui/dialog"
 import {Input} from "@/components/ui/input"
 import {WorkshopSelect} from "../workshop-select"
 import {WorkshopPanelResizer} from "../workshop-panel-resizer"
-import {useConnectionAccessQuery, useConnectionCatalogQuery, useConnectionNodesQuery, useDeleteConnectionMutation, useListConnectionsQuery, useSaveConnectionMutation, useValidateConnectionMutation, type ConnectionAnchor, type ConnectionCapability, type ConnectionDefinition, type ConnectionDraft, type ConnectionNode, type ConnectionScope, type ConnectionValidation} from "./connections-api"
+import {useBuiltInConnectionQuery, useConnectionAccessQuery, useConnectionCatalogQuery, useConnectionNodesQuery, useDeleteConnectionMutation, useListConnectionsQuery, useSaveConnectionMutation, useValidateConnectionMutation, type ConnectionAnchor, type ConnectionCapability, type ConnectionDefinition, type ConnectionDraft, type ConnectionNode, type ConnectionScope, type ConnectionValidation} from "./connections-api"
 import {ConnectionEditor} from "./connection-editor"
 import {ConnectionGraph} from "./connection-graph"
 import {overviewGraph, previewGraph} from "./connection-graph-layout"
@@ -17,8 +18,10 @@ import {projectConnectionGraph, type ProjectMapSelection} from "./connection-pro
 import {connectionError} from "./connection-errors"
 import {ConnectionLoadError} from "./connection-load-error"
 import {useGetToolDocumentQuery} from "../tool-documents-api"
-import {anchorNode, connectionNodeLink, connectionPageLink, findCapability, findNode, isSdlcTodoConnected, newConnectionDraft, nodeKey, sameNode, sdlcTodoConnection, todoCalendarConnection, type ConnectionSummary} from "./connections-model"
-import {TodoCalendarConnectionSettings} from "./todo-calendar-connection-settings"
+import {useProjectToolUpdates} from "../use-project-tool-updates"
+import {anchorNode, connectionPageLink, findCapability, findNode, isSdlcTodoConnected, newConnectionDraft, nodeKey, sameNode,
+    sdlcTodoConnection as defaultRoadmapConnection, todoCalendarConnection as defaultCalendarConnection, type ConnectionSummary} from "./connections-model"
+import {BuiltInConnectionEditor} from "./built-in-connection-editor"
 import "./connections.css"
 import "./connection-dialog.css"
 
@@ -27,12 +30,17 @@ export type ConnectionPanelView = {id: "catalog" | "runs"; content: ReactNode}
 
 const validationLabels = {ready: "Conditions pass", "conditions-unmet": "Conditions do not pass", "condition-unavailable": "Condition unavailable"}
 const connectionStateLabels = {enabled: "Enabled", triggered: "Triggered once", paused: "Paused", draft: "Draft", removed: "Removed"}
+const connectionActions = {
+    edit: {icon: Pencil, label: "Edit connection", verb: "Edit"},
+    manage: {icon: Settings2, label: "Manage connection", verb: "Manage"},
+    view: {icon: Info, label: "View connection details", verb: "View"},
+}
 const connectionPanelMaximum = 480
 const connectionCanvasMinimum = 320
 const connectionPageSize = 20
 
 type ConnectionState = keyof typeof connectionStateLabels
-type ConnectionIndexRow = {connection: ConnectionSummary; state: ConnectionState; builtIn: boolean}
+type ConnectionIndexRow = {connection: ConnectionSummary; state: ConnectionState; builtIn: boolean; action?: keyof typeof connectionActions}
 
 function connectionState({rules, triggeredRuleIds}: ConnectionDefinition): ConnectionState {
     if (rules.some(rule => rule.enabled && !(rule.runOnce && triggeredRuleIds?.includes(rule.id)))) return "enabled"
@@ -55,9 +63,54 @@ function DraftValidation({result, draft, catalog}: {result: ConnectionValidation
     </section>
 }
 
-function ConnectionIndexResults({rows, selectedId, onOpen}: {
+function ConnectionIndexEntry({row, selected, onOpen, onAction}: {
+    row: ConnectionIndexRow; selected: boolean
+    onOpen: (id: string, builtIn: boolean, trigger: HTMLButtonElement) => void
+    onAction: (id: string, trigger: HTMLButtonElement) => void
+}) {
+    const {connection, state, builtIn} = row
+    const action = row.action && connectionActions[row.action]
+    const rowButton = useRef<HTMLButtonElement>(null)
+    const openFromMenu = useRef(false)
+    const details = builtIn ? "Built-in" : connection.nodes.map(node => node.label).join(" · ")
+    const selectButton = <button type="button" className="connection-index-select" ref={rowButton} aria-pressed={selected}
+        onClick={event => onOpen(connection.id, builtIn, event.currentTarget)}>
+        <span className="connection-index-icon" data-builtin={builtIn} aria-hidden="true">
+            {builtIn ? <Link2/> : <Workflow/>}
+        </span>
+        <span className="connection-index-label">
+            <strong title={connection.title}>{connection.title}</strong>
+            <small title={details}>{details}</small>
+        </span>
+        <span className="connection-index-status" data-status={state}>{connectionStateLabels[state]}</span>
+    </button>
+
+    return <li className="connection-index-entry" data-selected={selected || undefined}>
+        {action ? <>
+            <ContextMenu>
+                <ContextMenuTrigger asChild>{selectButton}</ContextMenuTrigger>
+                <ContextMenuContent onCloseAutoFocus={event => {
+                    if (!openFromMenu.current) return
+                    openFromMenu.current = false
+                    event.preventDefault()
+                    if (rowButton.current) onAction(connection.id, rowButton.current)
+                }}>
+                    <ContextMenuItem onSelect={() => {openFromMenu.current = true}}>
+                        <action.icon aria-hidden="true" className="size-3.5 shrink-0"/>{action.label}
+                    </ContextMenuItem>
+                </ContextMenuContent>
+            </ContextMenu>
+            <Button type="button" variant="ghost" size="icon" className="connection-index-action"
+                aria-label={`${action.verb} ${connection.title}`} data-tooltip={action.label}
+                onClick={event => onAction(connection.id, event.currentTarget)}><action.icon aria-hidden="true"/></Button>
+        </> : selectButton}
+    </li>
+}
+
+function ConnectionIndexResults({rows, selectedId, onOpen, onAction}: {
     rows: ConnectionIndexRow[]; selectedId: string | null
     onOpen: (id: string, builtIn: boolean, trigger: HTMLButtonElement) => void
+    onAction: (id: string, trigger: HTMLButtonElement) => void
 }) {
     const [visibleCount, setVisibleCount] = useState(connectionPageSize)
     const results = useRef<HTMLDivElement>(null)
@@ -80,21 +133,8 @@ function ConnectionIndexResults({rows, selectedId, onOpen}: {
 
     return <div ref={results} className="connection-index-results" role="region" aria-label="Connection results" tabIndex={0}>
         {rows.length ? <ul className="connection-index-list" aria-label="Project connections">
-            {rows.slice(0, visibleCount).map(({connection, state, builtIn}) => {
-                const details = builtIn ? "Built-in" : connection.nodes.map(node => node.label).join(" · ")
-                return <li key={connection.id}>
-                    <button type="button" aria-pressed={selectedId === connection.id} onClick={event => onOpen(connection.id, builtIn, event.currentTarget)}>
-                        <span className="connection-index-icon" data-builtin={builtIn} aria-hidden="true">
-                            {builtIn ? <Link2/> : <Workflow/>}
-                        </span>
-                        <span className="connection-index-label">
-                            <strong title={connection.title}>{connection.title}</strong>
-                            <small title={details}>{details}</small>
-                        </span>
-                        <span className="connection-index-status" data-status={state}>{connectionStateLabels[state]}</span>
-                    </button>
-                </li>
-            })}
+            {rows.slice(0, visibleCount).map(row => <ConnectionIndexEntry key={row.connection.id} row={row}
+                selected={selectedId === row.connection.id} onOpen={onOpen} onAction={onAction}/>)}
         </ul> : <p className="connection-muted" role="status">No matching connections.</p>}
         {hasMore && (canObserve ? <div ref={nextPage} className="h-px" aria-hidden="true"/> :
             <Button type="button" size="sm" variant="ghost" onClick={() => setVisibleCount(visibleCount + connectionPageSize)}>Load more connections</Button>)}
@@ -163,14 +203,24 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
     const anchorLookup = useConnectionNodesQuery({...scope, kind: anchor?.kind,
         id: anchor?.id ?? undefined, parentId: anchor?.parentId ?? undefined, page: 1}, {skip: !anchor})
     const roadmapAnchor = focusedNode?.reference ?? anchor
-    const showRoadmapConnection = selectedId === sdlcTodoConnection.id || !roadmapAnchor || sdlcTodoConnection.nodes.some(node => sameNode(node.reference, roadmapAnchor))
+    const showRoadmapConnection = selectedId === defaultRoadmapConnection.id || !roadmapAnchor || defaultRoadmapConnection.nodes.some(node => sameNode(node.reference, roadmapAnchor))
     const roadmap = useGetToolDocumentQuery(showRoadmapConnection ? {...scope, tool: "sdlc"} : skipToken,
         {refetchOnFocus: true, refetchOnMountOrArgChange: true})
-    const sdlcTodoEnabled = isSdlcTodoConnected(roadmap.currentData?.document)
+    const roadmapDocument = roadmap.currentData?.document
+    const sdlc = roadmapDocument && "model" in roadmapDocument ? roadmapDocument : null
+    const roadmapRules = useBuiltInConnectionQuery({...scope, id: "sdlc-todo"}, {skip: !sdlc || !showRoadmapConnection, refetchOnFocus: true})
+    const calendarRules = useBuiltInConnectionQuery({...scope, id: "todo-calendar"}, {refetchOnFocus: true})
+    useProjectToolUpdates({...scope, tool: "sdlc"}, showRoadmapConnection, revision => {
+        if (revision === undefined || revision > (roadmap.currentData?.revision ?? 0)) void roadmap.refetch()
+        if (!roadmapRules.isUninitialized && (revision === undefined || revision > (roadmapRules.currentData?.revision ?? 0))) void roadmapRules.refetch()
+    })
+    const todoCalendarConnection = useMemo(() => ({...defaultCalendarConnection, title: calendarRules.currentData?.title ?? defaultCalendarConnection.title}), [calendarRules.currentData?.title])
+    const sdlcTodoConnection = useMemo(() => ({...defaultRoadmapConnection, title: roadmapRules.currentData?.title ?? defaultRoadmapConnection.title}), [roadmapRules.currentData?.title])
+    const sdlcTodoEnabled = roadmapRules.currentData?.enabled ?? isSdlcTodoConnected(sdlc)
     const builtIns = useMemo(() => [
         ...(todoCalendarEnabled ? [todoCalendarConnection] : []),
         ...(sdlcTodoEnabled ? [sdlcTodoConnection] : []),
-    ], [sdlcTodoEnabled, todoCalendarEnabled])
+    ], [sdlcTodoEnabled, todoCalendarEnabled, todoCalendarConnection, sdlcTodoConnection])
     const [save, saveResult] = useSaveConnectionMutation()
     const [validate, validationResult] = useValidateConnectionMutation()
     const [remove, removeResult] = useDeleteConnectionMutation()
@@ -184,10 +234,10 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
     const [confirmRemove, setConfirmRemove] = useState(false)
     const [showEditor, setShowEditor] = useState(() => !anchor && !!initialDraft)
     const [previewRuleId, setPreviewRuleId] = useState("")
-    const editorTrigger = useRef<HTMLButtonElement>(null)
+    const editorTrigger = useRef<HTMLButtonElement | SVGGElement>(null)
     const q = useDeferredValue(search.trim().toLocaleLowerCase())
     const selectedTodoCalendar = selectedId === todoCalendarConnection.id
-    const selectedSdlcTodo = sdlcTodoEnabled && selectedId === sdlcTodoConnection.id
+    const selectedSdlcTodo = !!sdlc && selectedId === sdlcTodoConnection.id
     const selectedBuiltIn = selectedTodoCalendar ? todoCalendarConnection : selectedSdlcTodo ? sdlcTodoConnection : undefined
     const connections = useMemo(() => (list.currentData ?? []).filter(item => !anchor || item.nodes.some(node => sameNode(node.reference, anchor))),
         [list.currentData, anchor])
@@ -196,6 +246,7 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
     const liveAnchor = anchorLookup.currentData?.find(node => anchor && sameNode(node.reference, anchor))
     const draft = sourceDraft && liveAnchor ? {...sourceDraft, nodes: sourceDraft.nodes.map(node => sameNode(node.reference, liveAnchor.reference) ? liveAnchor : node)} : sourceDraft
     const writable = access.currentData?.canManage === true
+    const sdlcWritable = access.currentData?.canManageSdlcTodo === true
     function matchesFilter(connection: ConnectionSummary, state: string) {
         return (!stateFilter || state === stateFilter) && (!q || [connection.title, ...connection.nodes.flatMap(node => [node.label, node.path])]
             .some(value => value.toLocaleLowerCase().includes(q)))
@@ -203,7 +254,8 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
     const filtered = connections.filter(connection => matchesFilter(connection, connectionState(connection)))
     const todoCalendarState = todoCalendarEnabled ? "enabled" : "removed"
     const showTodoCalendar = matchesFilter(todoCalendarConnection, todoCalendarState)
-    const showSdlcTodo = sdlcTodoEnabled && matchesFilter(sdlcTodoConnection, "enabled")
+    const sdlcTodoState = sdlcTodoEnabled ? "enabled" : "paused"
+    const showSdlcTodo = !!sdlc && matchesFilter(sdlcTodoConnection, sdlcTodoState)
 
     const select = useCallback((id: string | null) => {
         if (onSelect) onSelect(id)
@@ -220,13 +272,19 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
         setConfirmRemove(false)
         select(itemId)
     }, [select])
+    const openEditor = useCallback((id: string, trigger: HTMLButtonElement | SVGGElement) => {
+        if (selectedId !== id) open(id)
+        editorTrigger.current = trigger
+        setShowEditor(true)
+    }, [open, selectedId])
     const clearMapSelection = useCallback(() => {
         if (selectedId) open(null)
         else setSelectedNodeId(null)
     }, [open, selectedId])
     const selectMapItem = useCallback((item: ProjectMapSelection) => {
-        if ("connectionId" in item) open(item.connectionId)
-        else {
+        if ("connectionId" in item) {
+            if (selectedId !== item.connectionId) open(item.connectionId)
+        } else {
             if (selectedId) open(null)
             setSelectedNodeId(item.nodeId)
         }
@@ -235,8 +293,10 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
         if (anchor) return null
         const connectionId = selected?.id ?? builtIns.find(connection => connection.id === selectedBuiltIn?.id)?.id
         const selection = connectionId ? {connectionId} : selectedNodeId ? {nodeId: selectedNodeId} : null
-        return projectConnectionGraph([...builtIns, ...connections], selection, selectMapItem)
-    }, [anchor, builtIns, connections, selected, selectedBuiltIn, selectedNodeId, selectMapItem])
+        const editableIds = writable ? new Set(connections.map(connection => connection.id)) : null
+        return projectConnectionGraph([...builtIns, ...connections], selection, selectMapItem,
+            id => editableIds?.has(id) ? trigger => openEditor(id, trigger) : undefined)
+    }, [anchor, builtIns, connections, selected, selectedBuiltIn, selectedNodeId, selectMapItem, writable, openEditor])
     const hasMapSelection = !!selectedBuiltIn || !!selected || !!map?.vertices.some(node => node.emphasis === "selected")
     useEffect(() => {
         if (anchor || !hasMapSelection || showEditor) return
@@ -305,10 +365,13 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
 
     const capabilities = catalog.currentData
     const updateDraft = (next: ConnectionDraft) => {setEditing(next); setNotice(""); setProblem(""); setValidation(null)}
-    const builtInDetails = selectedSdlcTodo ? <div className="connection-editor-footer">
-        <Button asChild variant="outline"><Link to={connectionNodeLink(scope, {kind: "sdlc"})} onClick={onClose}>Open roadmap<ArrowUpRight/></Link></Button>
-        <Button asChild><Link to={connectionNodeLink(scope, {kind: "todo"})} onClick={onClose}>Open To-Do<ArrowUpRight/></Link></Button>
-    </div> : selectedTodoCalendar ? <TodoCalendarConnectionSettings scope={scope} enabled={todoCalendarEnabled} writable={writable}/> : null
+    const builtInQuery = selectedTodoCalendar ? calendarRules : roadmapRules
+    const builtInId = selectedTodoCalendar ? "todo-calendar" : "sdlc-todo"
+    const builtInDetails = builtInQuery.currentData ? <BuiltInConnectionEditor key={builtInId} scope={scope} id={builtInId}
+        document={builtInQuery.currentData} writable={selectedTodoCalendar ? writable : sdlcWritable}
+        calendarEnabled={todoCalendarEnabled} reload={() => void builtInQuery.refetch()}/>
+        : builtInQuery.isError ? <ConnectionLoadError error={builtInQuery.error} fallback="Could not load connection rules." retry={() => void builtInQuery.refetch()}/>
+            : <WorkshopSkeleton label="Loading connection rules…" layout="rows"/>
 
     if (anchor) {
         const source = liveAnchor ?? anchorNode(anchor)
@@ -408,10 +471,13 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
     }
 
     if (!map) return null
+    const todoCalendarAction = writable ? "edit" : "view"
+    const sdlcTodoAction = sdlcWritable ? "edit" : "view"
+    const mapAction = connectionActions[selectedTodoCalendar ? todoCalendarAction : selectedSdlcTodo ? sdlcTodoAction : writable ? "edit" : "view"]
     const indexRows: ConnectionIndexRow[] = [
-        ...(showTodoCalendar ? [{connection: todoCalendarConnection, state: todoCalendarState, builtIn: true} as const] : []),
-        ...(showSdlcTodo ? [{connection: sdlcTodoConnection, state: "enabled" as const, builtIn: true}] : []),
-        ...filtered.map(connection => ({connection, state: connectionState(connection), builtIn: false})),
+        ...(showTodoCalendar ? [{connection: todoCalendarConnection, state: todoCalendarState, builtIn: true, action: todoCalendarAction} as const] : []),
+        ...(showSdlcTodo ? [{connection: sdlcTodoConnection, state: sdlcTodoState, builtIn: true, action: sdlcTodoAction} as const] : []),
+        ...filtered.map<ConnectionIndexRow>(connection => ({connection, state: connectionState(connection), builtIn: false, action: writable ? "edit" : undefined})),
     ]
 
     return <>
@@ -432,13 +498,11 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
                         }}><Plus/>New connection</Button>}
                     </div>
                 </div>
-                <ConnectionIndexResults key={JSON.stringify([q, stateFilter])} rows={indexRows} selectedId={selectedId} onOpen={(id, builtIn, trigger) => {
-                    open(id)
-                    if (builtIn) {
-                        editorTrigger.current = trigger
-                        setShowEditor(true)
-                    }
-                }}/>
+                <ConnectionIndexResults key={JSON.stringify([q, stateFilter])} rows={indexRows} selectedId={selectedId}
+                    onAction={openEditor} onOpen={(id, builtIn, trigger) => {
+                        if (builtIn) openEditor(id, trigger)
+                        else open(id)
+                    }}/>
             </div>
         </ConnectionMapPanel>
         {!showEditor && notice && <WorkshopToast variant="success" onDismiss={() => setNotice("")}>{notice}</WorkshopToast>}
@@ -450,18 +514,18 @@ export function ConnectionLibrary({scope, anchor, initialDraft, selection, onSel
                 {(draft || selectedBuiltIn) && <Button type="button" size="sm" onClick={event => {
                     editorTrigger.current = event.currentTarget
                     setShowEditor(true)
-                }}>{writable && !selectedSdlcTodo && <Pencil/>}{writable && !selectedSdlcTodo ? selectedTodoCalendar ? "Manage connection" : draft?.id ? "Edit connection" : "Edit draft" : "View connection"}</Button>}
+                }}><mapAction.icon aria-hidden="true"/>{draft && !draft.id && writable ? "Edit draft" : mapAction.label}</Button>}
             </div>}/>
         <Dialog open={showEditor && (!!draft || !!selectedBuiltIn)} onOpenChange={setShowEditor}>
-            {showEditor && (draft || selectedBuiltIn) && <DialogContent className={selectedBuiltIn ? undefined : "connection-page-editor-dialog"} onCloseAutoFocus={event => {
+            {showEditor && (draft || selectedBuiltIn) && <DialogContent className="connection-page-editor-dialog" onCloseAutoFocus={event => {
                 const trigger = editorTrigger.current
                 if (trigger?.isConnected) {event.preventDefault(); trigger.focus()}
             }}>
                 <DialogHeader>
                     <DialogTitle>{selectedBuiltIn?.title ?? (draft?.id ? draft.title || "Connection details" : "New connection")}</DialogTitle>
                     <DialogDescription className={selectedBuiltIn ? undefined : "sr-only"}>
-                        {selectedSdlcTodo ? "Each roadmap phase has a TODO board. Checking a deliverable moves its task to the final column, and roadmap target dates appear on the linked boards and tasks." :
-                            selectedTodoCalendar ? "Show dated TODO boards and tasks in this project’s Calendar." : "Review the project nodes and rules for this connection."}
+                        {selectedSdlcTodo ? "Choose how roadmap changes update linked To-Do boards and tasks." :
+                            selectedTodoCalendar ? "Choose how To-Do boards and tasks appear in this project’s Calendar." : "Review the project nodes and rules for this connection."}
                     </DialogDescription>
                 </DialogHeader>
                 {selectedBuiltIn ? builtInDetails : draft && <div className="connection-main-editor">

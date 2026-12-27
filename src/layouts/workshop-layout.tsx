@@ -25,6 +25,7 @@ import {Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useParams,} f
 import {useAppSelector} from "@/app/hooks"
 import {ChatDialog} from "@/features/chat/chat-dialog"
 import {WorkshopNotifications} from "@/features/workshop/workshop-notifications"
+import {isNativeWorkshop, NativeWorkspaceDetails} from "@/features/workshop/native-workshop"
 import {ConnectionLightning, ConnectionLightningProvider} from "@/features/workshop/connections/connection-lightning"
 import {WorkshopStorageNotice} from "@/features/workshop/workshop-limit-notices"
 import {ThemeToggle} from "@/components/theme-toggle"
@@ -140,6 +141,7 @@ const connectableTools: Record<string, string> = {
 }
 
 export function WorkshopLayout() {
+    const nativeShell = isNativeWorkshop()
     const {organizationId} = useParams()
     const {organizationById, organizations, isLoading: areOrganizationsLoading} = useWorkshop()
     const location = useLocation()
@@ -163,7 +165,11 @@ export function WorkshopLayout() {
     const compactViewport = useCompactWorkshop()
     const touchLandscape = useWorkshopTouchLandscape()
     const compact = compactViewport || touchLandscape
-    const compactMembers = useCompactWorkshop(1400)
+    const compactChatViewport = useCompactWorkshop(760)
+    const chatInHeader = compactChatViewport || touchLandscape
+    const [chatHeaderAnchor, setChatHeaderAnchor] = useState<HTMLSpanElement | null>(null)
+    const compactMembersViewport = useCompactWorkshop(1400)
+    const compactMembers = nativeShell || compactMembersViewport
     const stackMemberOverview = useCompactWorkshop(640)
     const [navigationOpen, setNavigationOpen] = useState(false)
     const [compactMembersOpen, setCompactMembersOpen] = useState(false)
@@ -429,9 +435,12 @@ export function WorkshopLayout() {
     return <ConnectionLightningProvider organizationId={activeOrganizationId} projectId={isPersistedOrganization ? project?.id : undefined}
         todoCalendarEnabled={project?.todoCalendarEnabled !== false}>
         <div className={cn("workshop-shell", (compactMembers || !membersOpen) && "members-collapsed")} data-page-fullscreen={pageFullscreen || undefined}
+             data-native-shell={nativeShell || undefined}
              data-compact-navigation={compact || undefined}>
+            {nativeShell && <NativeWorkspaceDetails organization={organization} projects={visibleProjects} project={project} title={pageTitle}
+                chatAvailable={isPersistedOrganization && !!user?.id} selectProject={selectProject} openMembers={() => setCompactMembersOpen(true)}/>}
             <TooltipHost key={location.pathname}/>
-            <ResponsiveWorkshopPanel compact={compact} open={navigationOpen} onOpenChange={setNavigationOpen} title="Zhimera" side="left">
+            {!nativeShell && <ResponsiveWorkshopPanel compact={compact} open={navigationOpen} onOpenChange={setNavigationOpen} title="Zhimera" side="left">
             <aside className="workshop-sidebar">
                 <div className="workshop-org-header">
                     <DropdownMenu>
@@ -591,10 +600,10 @@ export function WorkshopLayout() {
                     </DropdownMenu>
                 </div>
             </aside>
-            </ResponsiveWorkshopPanel>
+            </ResponsiveWorkshopPanel>}
 
             <section ref={mainColumn} className="workshop-main-column">
-                <header className="workshop-topbar">
+                {!nativeShell && <header className="workshop-topbar">
                     {compact && <Tooltip label="Open workshop navigation">
                         <Button variant="outline" size="icon" className="workshop-navigation-toggle" aria-label="Open workshop navigation" aria-expanded={navigationOpen} onClick={() => setNavigationOpen(true)}><Menu aria-hidden="true"/></Button>
                     </Tooltip>}
@@ -638,6 +647,7 @@ export function WorkshopLayout() {
                             </Select>
                         </div>
                         <WorkshopNotifications key={`${user?.id}:${activeOrganizationId}`} organizationId={activeOrganizationId} userId={user?.id ?? "current"} enabled={isPersistedOrganization && !!user?.id}/>
+                        {chatInHeader && isPersistedOrganization && <span className="workshop-chat-header-slot" ref={setChatHeaderAnchor}/>}
                         <ThemeToggle/>
                         <Tooltip label="Enter full screen">
                             <Button ref={enterFullscreenButton} className="workshop-icon-button" type="button" variant="ghost" size="icon-sm"
@@ -654,7 +664,10 @@ export function WorkshopLayout() {
                             </Tooltip>
                         )}
                     </div>
-                </header>
+                </header>}
+                {nativeShell && <div className="workshop-native-notification-anchor">
+                    <WorkshopNotifications native organizationId={activeOrganizationId} userId={user?.id ?? "current"} enabled={isPersistedOrganization && !!user?.id}/>
+                </div>}
 
                 {!pageFullscreen && <WorkshopStorageNotice organizationId={activeOrganizationId} persisted={isPersistedOrganization}/>}
                 <main className={cn("workshop-content", ["erd", "sdlc", "uml"].includes(activePath) && "workshop-content-canvas")}>
@@ -674,7 +687,8 @@ export function WorkshopLayout() {
 
             {isPersistedOrganization &&
                 <ChatDialog key={activeOrganizationId} currentUserId={user?.id} members={organization.members}
-                            organizationId={activeOrganizationId}/>}
+                            organizationId={activeOrganizationId} native={nativeShell}
+                            headerAnchor={chatInHeader ? chatHeaderAnchor : undefined}/>}
 
             {(compactMembers || membersOpen) && (
                 <ResponsiveWorkshopPanel compact={compactMembers} open={compactMembersOpen} onOpenChange={setCompactMembersOpen} title="Members" side="right">

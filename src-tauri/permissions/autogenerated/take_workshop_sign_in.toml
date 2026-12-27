@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-take-workshop-sign-in"
+description = "Enables the take_workshop_sign_in command without any pre-configured scope."
+commands.allow = ["take_workshop_sign_in"]
+
+[[permission]]
+identifier = "deny-take-workshop-sign-in"
+description = "Denies the take_workshop_sign_in command without any pre-configured scope."
+commands.deny = ["take_workshop_sign_in"]

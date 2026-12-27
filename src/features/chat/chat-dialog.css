@@ -1,3 +1,20 @@
+.workshop-chat-header-slot {
+    display: inline-flex;
+    flex: none;
+}
+
+.workshop-topbar .workshop-chat-header-trigger {
+    position: relative;
+    min-width: 44px;
+    min-height: 44px;
+}
+
+.workshop-chat-header-trigger > .chat-unread-total {
+    top: 0;
+    right: 0;
+    pointer-events: none;
+}
+
 .chat-modal[data-slot="dialog-content"] {
     --chat-rail: var(--card);
     --chat-stage: color-mix(in oklab, var(--background) 76%, var(--card));

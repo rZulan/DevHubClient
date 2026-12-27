@@ -3,7 +3,7 @@ import {useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent} 
 import {NavLink} from "react-router-dom"
 import {ChevronRight, GripVertical, Settings2} from "lucide-react"
 import {Popover} from "radix-ui"
-import {moveTool, normalizeToolPreferences, projectToolLabels, reorderTool, type ProjectToolId, type ToolPreferences} from "./project-tools"
+import {moveTool, normalizeToolPreferences, projectToolLabels, readToolPreferences, reorderTool, type ProjectToolId, type ToolPreferences} from "./project-tools"
 import {cn} from "@/lib/utils"
 import {ConnectionLightning} from "./connections/connection-lightning"
 import {WorkshopViewNavigationLink} from "./workshop-view-navigation-link"
@@ -18,10 +18,7 @@ export function ProjectToolsNavigation({userId, organizationId, projectId, isPer
     const storageKey = category ? `${legacyKey}:${category.id}` : legacyKey
     const title = category?.title ?? "Project tools"
     const defaults = () => normalizeToolPreferences(null, category?.tools)
-    const [preferences, setPreferences] = useState<ToolPreferences>(() => {
-        try { return normalizeToolPreferences(JSON.parse(localStorage.getItem(storageKey) ?? localStorage.getItem(legacyKey) ?? "null"), category?.tools) }
-        catch { return defaults() }
-    })
+    const [preferences, setPreferences] = useState<ToolPreferences>(() => readToolPreferences(userId, organizationId, category))
     const [menuOpen, setMenuOpen] = useState(false)
     const [storageError, setStorageError] = useState(false)
     const list = useRef<HTMLDivElement>(null)

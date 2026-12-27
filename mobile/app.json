@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "Zhimera Workshop",
+    "slug": "zhimera-workshop-mobile",
+    "version": "0.1.0",
+    "scheme": "site.dev-hub.workshop.mobile",
+    "icon": "./assets/mark.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#15121f",
+    "ios": {
+      "bundleIdentifier": "site.dev-hub.workshop.mobile",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "site.devhub.workshop.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/mark.png",
+        "backgroundColor": "#15121f"
+      }
+    },
+    "plugins": ["expo-web-browser", "expo-router"]
+  }
+}

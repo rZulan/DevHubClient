@@ -41,6 +41,8 @@ body:has(.workshop-shell > .workshop-members):not(:has(.workshop-dashboard-picke
 .workshop-toast-body { flex: 1; min-width: 0; }
 .workshop-toast-title { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
 .workshop-toast-description { max-height: 240px; overflow-y: auto; color: var(--muted-foreground); font-size: 12px; overflow-wrap: anywhere; }
+.workshop-toast[data-variant="error"] .workshop-toast-title { color: color-mix(in oklab, var(--toast-tone) 60%, var(--popover-foreground)); }
+.workshop-toast[data-variant="error"] .workshop-toast-description { color: var(--popover-foreground); }
 .workshop-toast-description p { margin: 0; }
 .workshop-toast-description ul { padding-left: 18px; margin: 4px 0; list-style: disc; }
 .workshop-toast-description button, .workshop-toast-description a { font-size: 12px; }

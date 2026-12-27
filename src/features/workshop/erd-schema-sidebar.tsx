@@ -17,9 +17,10 @@ type SqlDraft = {source: string; base: string}
 const sqlThemeStorageKey = "devhub.erd.sql-theme"
 const sqlEditorMaxLength = 4_000_000
 const sqlMatchHighlight = "erd-sql-match"
+const sqlExample = 'CREATE TABLE "users" (\n  "id" UUID NOT NULL PRIMARY KEY\n);'
 
-export function ErdSchemaSidebar({document, canEdit, collapsed, onToggle, selectedIds, onSelect, onAddTable, onApply, schemaIssues}: {
-    document: ErdDocument; canEdit: boolean; collapsed: boolean; onToggle: () => void; selectedIds: string[];
+export function ErdSchemaSidebar({document, canEdit, compact, collapsed, onToggle, selectedIds, onSelect, onAddTable, onApply, schemaIssues}: {
+    document: ErdDocument; canEdit: boolean; compact: boolean; collapsed: boolean; onToggle: () => void; selectedIds: string[];
     onSelect: (id: string) => void; onAddTable: () => void; onApply: (document: ErdDocument) => void; schemaIssues: string[]
 }) {
     const [tab, setTab] = useState("sql"), [width, setWidth] = useState(360)
@@ -37,6 +38,7 @@ export function ErdSchemaSidebar({document, canEdit, collapsed, onToggle, select
     const version = generated.error ? JSON.stringify({dialect: document.dialect, tables: document.tables.map(({x: _x, y: _y, ...table}) => table), relationships: document.relationships}) : generated.source
     const dirty = !!draft, stale = !!draft && draft.base !== version
     const source = draft?.source ?? generated.source
+    const example = !dirty && !source ? sqlExample : undefined
     const resizeLimit = () => Math.min(640, Math.floor(window.innerWidth / 2))
     const resize = (next: number) => setWidth(Math.max(280, Math.min(resizeLimit(), next)))
 
@@ -68,7 +70,7 @@ export function ErdSchemaSidebar({document, canEdit, collapsed, onToggle, select
     }
 
     return <Tabs.Root className="erd-schema-tabs" value={tab} onValueChange={setTab}>
-        <ErdPanel side="left" title="Schema" className="erd-schema-sidebar" style={{"--erd-sidebar-width": `${width}px`} as CSSProperties} collapsed={collapsed} onToggle={onToggle}
+        <ErdPanel side="left" title="Schema" className="erd-schema-sidebar" style={{"--erd-sidebar-width": `${width}px`} as CSSProperties} compact={compact} collapsed={collapsed} onToggle={onToggle}
             heading={<Tabs.List className="erd-schema-tab-list" aria-label="Schema views">
                 <Tabs.Trigger value="sql" aria-description={dirty ? "Unapplied SQL changes" : undefined}>
                     <FileCode aria-hidden="true"/>SQL{dirty && <span className="erd-schema-draft-dot" aria-hidden="true"/>}
@@ -85,10 +87,11 @@ export function ErdSchemaSidebar({document, canEdit, collapsed, onToggle, select
             <Tabs.Content value="sql" className="erd-schema-tab erd-schema-code">
                 {stale && <WorkshopToast variant="warning">The diagram changed. Your SQL draft is kept. <button type="button" onClick={useDiagramSql}>Use current diagram SQL</button></WorkshopToast>}
                 {generated.error && !dirty && <WorkshopToast variant="error">{generated.error}</WorkshopToast>}
-                <SqlSourceEditor source={source} theme={sqlTheme} onThemeChange={changeSqlTheme} readOnly={!canEdit} onChange={change} onApply={apply}/>
+                <SqlSourceEditor source={source} example={example} theme={sqlTheme} onThemeChange={changeSqlTheme} readOnly={!canEdit} onChange={change} onApply={apply}/>
                 {error && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}
                 {notice && <WorkshopToast variant="success" onDismiss={() => setNotice("")}>{notice}</WorkshopToast>}
                 <footer className="erd-schema-table-actions">
+                    {example && <p className="erd-schema-example-label">Example SQL</p>}
                     <Button size="sm" disabled={!canEdit || !dirty || stale} onClick={apply}><Check/>Apply SQL</Button>
                 </footer>
             </Tabs.Content>
@@ -102,7 +105,7 @@ export function ErdSchemaSidebar({document, canEdit, collapsed, onToggle, select
     </Tabs.Root>
 }
 
-function SqlSourceEditor({source, theme, onThemeChange, readOnly, onChange, onApply}: {source: string; theme: string; onThemeChange: (theme: string) => void; readOnly: boolean; onChange: (source: string) => void; onApply: () => void}) {
+function SqlSourceEditor({source, example, theme, onThemeChange, readOnly, onChange, onApply}: {source: string; example?: string; theme: string; onThemeChange: (theme: string) => void; readOnly: boolean; onChange: (source: string) => void; onApply: () => void}) {
     const {textarea, viewport, highlighted, onScroll} = useCodeEditorScroll()
     const caret = useRef<number | null>(null)
     const findInput = useRef<HTMLInputElement>(null)
@@ -111,10 +114,11 @@ function SqlSourceEditor({source, theme, onThemeChange, readOnly, onChange, onAp
     const [searchOffset, setSearchOffset] = useState(0)
     const [themes, setThemes] = useState<Awaited<ReturnType<typeof loadNoteCodeOptions>>["themes"] | null>(null)
     const [themeLoadError, setThemeLoadError] = useState(false)
-    const deferred = useDeferredValue(source)
+    const visibleSource = example ?? source
+    const deferred = useDeferredValue(visibleSource)
     const selectedTheme = themes && !themes.some(item => item.id === theme) ? noteCodeTheme.id : theme
-    const {tokens, palette} = useNoteCodeHighlight(deferred, source.length > 100_000 ? undefined : "sql", selectedTheme)
-    const visibleTokens = deferred === source ? tokens : null
+    const {tokens, palette} = useNoteCodeHighlight(deferred, visibleSource.length > 100_000 ? undefined : "sql", selectedTheme)
+    const visibleTokens = deferred === visibleSource ? tokens : null
     const pattern = useMemo(() => searchMode && query ? new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi") : null, [query, searchMode])
     const matches = useMemo(() => pattern ? Array.from(source.matchAll(pattern), match => match.index) : [], [pattern, source])
     const following = useMemo(() => matches.findIndex(offset => offset >= searchOffset), [matches, searchOffset])
@@ -252,8 +256,8 @@ function SqlSourceEditor({source, theme, onThemeChange, readOnly, onChange, onAp
                         </DropdownMenuRadioGroup>
                     </DropdownMenuContent>
                 </DropdownMenu>
-                <pre ref={viewport} aria-hidden="true"><code ref={highlighted}><NoteCodeTokens tokens={visibleTokens} source={source}/>{"\n"}</code></pre>
-                <textarea ref={textarea} aria-label="SQL schema" readOnly={readOnly} value={source} placeholder={'CREATE TABLE "users" (\n  "id" UUID NOT NULL PRIMARY KEY\n);'} spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off" maxLength={sqlEditorMaxLength} onKeyDown={keyDown}
+                <pre ref={viewport} aria-hidden="true"><code ref={highlighted}><NoteCodeTokens tokens={visibleTokens} source={visibleSource}/>{"\n"}</code></pre>
+                <textarea ref={textarea} aria-label="SQL schema" readOnly={readOnly} value={source} placeholder={example} spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off" maxLength={sqlEditorMaxLength} onKeyDown={keyDown}
                     onChange={event => onChange(event.target.value)} onScroll={onScroll}/>
             </div>
         </div>

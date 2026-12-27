@@ -1,8 +1,9 @@
 import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
+import {useBuiltInConnectionQuery} from "./connections/connections-api"
 import {workshopQueryPending} from "@/features/workshop/workshop-query-pending"
 import {useEffect, useRef, useState, type ReactNode, type Ref} from "react"
 import {Link} from "react-router-dom"
-import {Bar, BarChart, LabelList, Pie, PieChart, XAxis, YAxis} from "recharts"
+import {Pie, PieChart} from "recharts"
 import {ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig} from "@/components/ui/chart"
 import {DashboardMemberPresence} from "./dashboard-member-presence"
 import {dashboardMemberTeams, dashboardWidgetTeam, type DashboardDataContext} from "./dashboard-placeholders"
@@ -28,6 +29,18 @@ function comparisonMetrics(pending: number, finished: number, finishedLabel = "F
 }
 
 function MetricChart({items, pie = false}: {items: Metric[]; pie?: boolean}) {
+    const total = items.reduce((sum, item) => sum + item.value, 0)
+    if (!total) return <p className="dashboard-widget-empty">No records to chart.</p>
+    if (!pie) {
+        const max = Math.max(...items.map(item => item.value))
+        return <ul className="dashboard-comparison" aria-label="Chart values">{items.map(item => <li key={item.name}>
+            <div className="dashboard-comparison-label"><span>{item.name}</span><strong>{item.value.toLocaleString()}</strong></div>
+            <div className="dashboard-comparison-track" aria-hidden="true">
+                {item.value > 0 && <span style={{inlineSize: `${item.value / max * 100}%`, background: `var(--dashboard-chart-${item.color})`}}/>}
+            </div>
+        </li>)}</ul>
+    }
+
     const config: ChartConfig = {value: {label: "Count"}}
     const chart = items.map((item, index) => {
         const key = `status${index}`
@@ -35,31 +48,20 @@ function MetricChart({items, pie = false}: {items: Metric[]; pie?: boolean}) {
         config[key] = {label: item.name, color}
         return {...item, key, color, fill: `var(--color-${key})`}
     })
-    const total = items.reduce((sum, item) => sum + item.value, 0)
-    if (!total) return <p className="dashboard-widget-empty">No records to chart.</p>
-    if (!pie) {
-        const max = Math.max(...items.map(item => item.value))
-        return <div className="dashboard-comparison">
-            <ChartContainer config={config} className="dashboard-comparison-chart">
-                <BarChart accessibilityLayer layout="vertical" data={chart} margin={{left: 0, right: String(max).length * 8 + 9, top: 0, bottom: 0}}>
-                    <XAxis type="number" hide allowDecimals={false} domain={[0, max]}/>
-                    <YAxis type="category" dataKey="name" width={64} tickMargin={8} interval={0} axisLine={false} tickLine={false}/>
-                    <ChartTooltip cursor={false} content={<ChartTooltipContent nameKey="key" hideLabel/>}/>
-                    <Bar dataKey="value" radius={4} maxBarSize={12} isAnimationActive={false}>
-                        <LabelList dataKey="value" position="right" offset={6} className="dashboard-comparison-value"/>
-                    </Bar>
-                </BarChart>
-            </ChartContainer>
-            <ul className="sr-only" aria-label="Chart values">{items.map(item => <li key={item.name}>{item.name} {item.value}</li>)}</ul>
-        </div>
-    }
     return <div className="dashboard-metrics">
-        <ChartContainer config={config} className="dashboard-chart">
-            <PieChart accessibilityLayer><ChartTooltip content={<ChartTooltipContent nameKey="key" hideLabel/>}/>
-                <Pie data={chart.filter(item => item.value > 0)} dataKey="value" nameKey="key" innerRadius="45%" outerRadius="92%" stroke="var(--background)" isAnimationActive={false}/>
-            </PieChart>
-        </ChartContainer>
-        <ul className="dashboard-chart-legend" aria-label="Chart values">{chart.map(item => <li key={item.name}><i style={{background: item.color}}/>{item.name}<strong>{item.value}</strong></li>)}</ul>
+        <div className="dashboard-chart-ring">
+            <ChartContainer config={config} className="dashboard-chart">
+                <PieChart accessibilityLayer margin={{top: 0, bottom: 0, left: 0, right: 0}}>
+                    <ChartTooltip content={<ChartTooltipContent nameKey="key" hideLabel/>}/>
+                    <Pie data={chart.filter(item => item.value > 0)} dataKey="value" nameKey="key" innerRadius="64%" outerRadius="96%"
+                        stroke="var(--background)" isAnimationActive={false}/>
+                </PieChart>
+            </ChartContainer>
+            <div className="dashboard-chart-total"><strong>{total.toLocaleString()}</strong><small>Total</small></div>
+        </div>
+        <ul className="dashboard-chart-legend" aria-label="Chart values">{chart.map(item => <li key={item.name}>
+            <i aria-hidden="true" style={{background: item.color}}/><span title={item.name}>{item.name}</span><strong>{item.value.toLocaleString()}</strong>
+        </li>)}</ul>
     </div>
 }
 
@@ -78,11 +80,13 @@ function ActivityCalendar({dates, now, unit}: {dates: (string | null | undefined
     const days = Array.from({length: 91}, (_, index) => shiftCalendarDate(first, index))
     const weeks = days.filter((_, index) => index % 7 === 0)
     return <div className="dashboard-activity-calendar">
-        <div className="dashboard-activity-summary"><strong>{sum}</strong> finished<small>Last 13 weeks</small></div>
+        <div className="dashboard-activity-summary"><span><strong>{sum.toLocaleString()}</strong> finished</span><small>Last 13 weeks</small></div>
         <div className="dashboard-activity-plot">
             <div className="dashboard-activity-months" aria-hidden="true">{weeks.map((day, index) => {
-                if (index > 0 && day.slice(0, 7) === weeks[index - 1].slice(0, 7)) return null
-                return <span key={day} style={{gridColumnStart: index + 1}} data-at-end={index >= weeks.length - 3 || undefined}>
+                const month = day.slice(0, 7)
+                if (index > 0 && month === weeks[index - 1].slice(0, 7)) return null
+                return <span key={day} style={{gridColumnStart: index + 1}} data-at-end={index >= weeks.length - 3 || undefined}
+                    data-short-start={index === 0 && month !== weeks[1].slice(0, 7) || undefined}>
                     {new Date(`${day}T12:00:00`).toLocaleDateString(undefined, {month: "short"})}
                 </span>
             })}</div>
@@ -203,6 +207,8 @@ export function DashboardDataWidget({context, widget, editing, onContentChange}:
     }, [orgTodos, seen])
     const needsProject = graph || schedule
     const scope = {organizationId: organization.id, projectId: project?.id ?? ""}
+    const calendarRules = useBuiltInConnectionQuery({...scope, id: "todo-calendar"}, {skip: !persisted || !project || !showScheduledTodos,
+        refetchOnFocus: true}).currentData?.rules
     const projectTodos = useListTodosQuery(scope, {skip: !persisted || !project || !(graph && !bugs || showScheduledTodos),
         refetchOnMountOrArgChange: showScheduledTodos, refetchOnFocus: true, refetchOnReconnect: true})
     const allTodos = useDashboardOrganizationTodos(context, orgTodos && (seen || editing))
@@ -244,7 +250,7 @@ export function DashboardDataWidget({context, widget, editing, onContentChange}:
         const saved = calendar.currentData?.document
         const doc = validCalendarDocument(saved) ? saved : {timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", events: []}
         const today = calendarToday(doc.timeZone, now)
-        const items = calendarItems(doc, showScheduledTodos ? projectTodos.currentData ?? [] : []).filter(item => item.kind !== "todo" && !item.completed)
+        const items = calendarItems(doc, showScheduledTodos ? projectTodos.currentData ?? [] : [], undefined, calendarRules).filter(item => item.kind !== "todo" && !item.completed)
         const rows = (values: typeof items): ListRow[] => values.map(item => ({
             id: item.id, name: item.title, detail: `${calendarKindLabels[item.kind]} · ${localDate(item.startDate)}`,
             to: item.todoId ? todoLink(scope.projectId, item.todoId, item.taskId) : `../calendar?${new URLSearchParams({project: scope.projectId})}`,

@@ -52,6 +52,30 @@
 }
 
 .workshop-shell:is([data-page-fullscreen], [data-compact-navigation]) { grid-template-columns: minmax(0, 1fr); }
+
+.workshop-shell[data-native-shell],
+.workshop-shell[data-native-shell]:has(> .workshop-dashboard-picker-slot:not(:empty)) {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    height: 100dvh;
+    --workshop-header-height: 0px;
+}
+
+.workshop-shell[data-native-shell] .workshop-main-column {
+    grid-column: 1;
+    position: relative;
+}
+
+.workshop-native-notification-anchor {
+    position: absolute;
+    top: 0;
+    right: 12px;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+}
+
+.workshop-native-notification-point { display: block; width: 1px; height: 1px; }
 .workshop-shell[data-page-fullscreen] > :is(.workshop-sidebar, .workshop-members, .workshop-messages-button),
 .workshop-shell[data-page-fullscreen] .workshop-main-column > .workshop-topbar { display: none; }
 .workshop-shell[data-page-fullscreen] .workshop-main-column {
@@ -61,9 +85,13 @@
     --fullscreen-exit-clearance: calc(var(--fullscreen-exit-end) + var(--fullscreen-exit-size) + 8px);
     position: relative;
 }
-.workshop-shell[data-page-fullscreen] .workshop-notes-page {
+.workshop-shell[data-page-fullscreen] :is(.workshop-notes-page, .uml-directory) {
     width: 100%;
+    max-width: none;
     padding-inline: clamp(.75rem, 1.25vw, 1.5rem);
+}
+@media (max-width: 640px) {
+    .workshop-shell[data-page-fullscreen] :is(.workshop-notes-page, .uml-directory) { padding-inline: 1rem; }
 }
 .workshop-fullscreen-exit {
     position: absolute;
@@ -91,7 +119,7 @@
 .workshop-shell[data-page-fullscreen] .erd-workspace .tool-panel-launcher-right {
     inset-inline-end: var(--fullscreen-exit-clearance);
 }
-.workshop-shell[data-page-fullscreen] .workshop-content :is(.workshop-page-heading.compact, .workshop-dashboard-heading, .calendar-toolbar) {
+.workshop-shell[data-page-fullscreen] .workshop-content :is(.workshop-page-heading.compact, .workshop-dashboard-heading, .calendar-toolbar, .uml-directory-heading) {
     padding-inline-end: calc(var(--fullscreen-exit-clearance) - .75rem);
 }
 @container workshop-main (width > 600px) {
@@ -193,7 +221,7 @@
 }
 
 @container workshop-main (max-width: 700px) {
-    .workshop-shell .workshop-page:not(.wiki-page) { padding: 24px 16px; }
+    .workshop-shell .workshop-page:not(.wiki-page, .workshop-notes-page) { padding: 24px 16px; }
     .workshop-shell .workshop-page-heading { flex-wrap: wrap; gap: 16px; }
     .workshop-shell .workshop-project-grid { grid-template-columns: minmax(0, 1fr); }
     .workshop-shell .workshop-project-detail-layout { grid-template-columns: minmax(0, 1fr); }

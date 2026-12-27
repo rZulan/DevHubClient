@@ -109,7 +109,7 @@ export function NotePreview({note, source, canEdit, animateOpening = true, initi
             <div ref={attachPaper} className="notes-editor-paper notes-reader-paper note-preview-paper" data-closing={isClosing}
                 style={noteStyle(note.color)}>
                 <h3>{noteEmoji(note) && <span className="note-emoji" aria-hidden="true">{noteEmoji(note)}</span>}{note.title}</h3>
-                {note.body ? <NoteMarkdown body={note.body} checklistKey={checklistKey}/> : <p className="notes-reader-empty">No details yet.</p>}
+                {note.body ? <NoteMarkdown body={note.body} checklistKey={checklistKey} preserveLineBreaks/> : <p className="notes-reader-empty">No details yet.</p>}
             </div>
         </DialogContent>
     </Dialog>

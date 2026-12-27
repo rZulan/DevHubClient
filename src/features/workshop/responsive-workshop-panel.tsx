@@ -12,7 +12,7 @@ export function ResponsiveWorkshopPanel({compact, open, onOpenChange, title, sid
     }, [compact, open, onOpenChange])
     if (!compact) return children
     return <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className={`workshop-drawer workshop-drawer-${side}`} aria-describedby={undefined}
+        <DialogContent className={`workshop-drawer workshop-drawer-${side} translate-x-0 translate-y-0`} aria-describedby={undefined}
         onOpenAutoFocus={() => {opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null}}
         onCloseAutoFocus={event => {
             if (opener.current?.isConnected) {

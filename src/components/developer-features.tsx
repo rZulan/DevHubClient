@@ -1,8 +1,8 @@
-import {ArrowRight, Compass, LayoutGrid} from "lucide-react"
+import {ArrowRight, LayoutGrid} from "lucide-react"
 import {memo} from "react"
 import {Link} from "react-router-dom"
 import {ScrollAssemble} from "@/components/scroll-assemble"
-import {DiscoveryScene, NotesSchemaScene, WorkshopScene} from "@/components/home-product-previews"
+import {NotesSchemaScene, WorkshopScene} from "@/components/home-product-previews"
 
 export const DeveloperFeatures = memo(function DeveloperFeatures() {
     return <div className="landing-showcases">
@@ -19,13 +19,7 @@ export const DeveloperFeatures = memo(function DeveloperFeatures() {
             </section>
         </ScrollAssemble>
         <ScrollAssemble>
-            <section className="landing-showcase" aria-labelledby="landing-discovery-title">
-                <div className="landing-showcase-visual"><DiscoveryScene/></div>
-                <div className="landing-showcase-copy"><span className="landing-section-label">Discovery · Preview</span><h2 id="landing-discovery-title">A little<br/>curiosity.<br/>A new orbit.</h2><p>Explore profile cards, tech stacks, and an interactive developer universe.</p><Link to="/discovery">Enter Discovery<ArrowRight/></Link></div>
-            </section>
-        </ScrollAssemble>
-        <ScrollAssemble>
-            <section className="landing-finish" aria-labelledby="landing-finish-title"><h2 id="landing-finish-title">See where<br/>it takes you.</h2><div className="landing-actions"><Link className="landing-button landing-button-primary" to="/workshop"><LayoutGrid/>Open Workshop<ArrowRight/></Link><Link className="landing-button landing-button-secondary" to="/discovery"><Compass/>Explore Discovery<ArrowRight/></Link></div></section>
+            <section className="landing-finish" aria-labelledby="landing-finish-title"><h2 id="landing-finish-title">Start your next project</h2><div className="landing-actions"><Link className="landing-button landing-button-primary" to="/workshop"><LayoutGrid/>Open Workshop<ArrowRight/></Link></div></section>
         </ScrollAssemble>
     </div>
 })

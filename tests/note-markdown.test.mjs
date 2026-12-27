@@ -29,6 +29,27 @@ test('note bodies render headings, emphasis, lists, quotes and code as Markdown'
     for (const pattern of [/<h1>Release notes<\/h1>/, /<strong>Bold<\/strong>/, /<em>italic<\/em>/, /<code>code<\/code>/, /<ul>/, /<ol>/, /<blockquote>/, /<code class="language-js">/]) assert.match(html, pattern)
 })
 
+test('note previews show typed line breaks without doubling Markdown hard breaks', () => {
+    const body = 'First line\r\n**Second line**  \r\nThird line\n\nAnother paragraph.\n\n```text\nfirst\n  second\n```'
+    for (const compact of [false, true]) {
+        const html = renderToStaticMarkup(createElement(exports.NoteMarkdown, {body, compact, preserveLineBreaks: true}))
+        assert.match(html, /<p>First line<br\/>\s*<strong>Second line<\/strong><br\/>\s*Third line<\/p>\s*<p style="margin-block-start:1lh">Another paragraph\.<\/p>/)
+        assert.equal((html.match(/<br\/>/g) ?? []).length, 2)
+        assert.match(html, /first\n {2}second\n/)
+    }
+    assert.equal((render(body).match(/<br\/>/g) ?? []).length, 1)
+})
+
+test('note previews preserve the number of blank lines between paragraphs', () => {
+    const body = 'First paragraph\n\nOne blank line\n\n\nTwo blank lines\r\n \r\n\r\n\r\nThree blank lines'
+    for (const compact of [false, true]) {
+        const html = renderToStaticMarkup(createElement(exports.NoteMarkdown, {body, compact, preserveLineBreaks: true}))
+        assert.deepEqual([...html.matchAll(/<p style="margin-block-start:(\d+)lh">([^<]+)<\/p>/g)].map(([, count, text]) => [count, text]),
+            [['1', 'One blank line'], ['2', 'Two blank lines'], ['3', 'Three blank lines']])
+    }
+    assert.doesNotMatch(render(body), /margin-block-start/)
+})
+
 test('GitHub-style tables, checklists and strikethrough appear in note previews', () => {
     const html = render('- [x] Done\n- [ ] Next\n\n~~Old plan~~\n\n| Item | Status |\n| --- | --- |\n| Design | Ready |')
     assert.match(html, /aria-label="Completed task"/)

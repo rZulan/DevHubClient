@@ -1,6 +1,12 @@
 import {api} from "@/services/api"
 
 export type ConnectionScope = {organizationId: string; projectId: string}
+export type BuiltInConnectionId = "todo-calendar" | "sdlc-todo"
+export type BuiltInConnectionDocument = Pick<ConnectionDraft, "title" | "revision" | "nodes" | "rules"> & {
+    enabled: boolean | null; catalog: ConnectionCapability[]
+}
+type BuiltInScope = ConnectionScope & {id: BuiltInConnectionId}
+type BuiltInEdit = BuiltInScope & {draft: ConnectionDraft; enabled: boolean | null}
 export type ConnectionNodeRef = {kind: string; id?: string | null; parentId?: string | null}
 export type ConnectionOption = {value: string; label: string}
 export type ConnectionNode = {reference: ConnectionNodeRef; label: string; path: string; options?: Record<string, ConnectionOption[]> | null; unavailable?: boolean}
@@ -43,13 +49,30 @@ function path({organizationId, projectId}: ConnectionScope) {
 
 const connectionsTag = (scope: ConnectionScope) => ({type: "Connections" as const, id: path(scope)})
 const draftBody = ({title, revision, rules, nodes}: ConnectionDraft) => ({title, revision, rules, nodes: nodes.map(node => node.reference)})
+function builtInBody({title, revision, rules}: ConnectionDraft, enabled: boolean | null) {return {title, revision, rules, enabled}}
 
 export const connectionsApi = api.enhanceEndpoints({addTagTypes: ["Connections"]}).injectEndpoints({endpoints: builder => ({
     listConnections: builder.query<ConnectionDefinition[], ConnectionScope>({
         query: path,
         providesTags: (_data, _error, scope) => [connectionsTag(scope)],
     }),
-    connectionAccess: builder.query<{canManage: boolean}, ConnectionScope>({query: scope => `${path(scope)}/access`}),
+    connectionAccess: builder.query<{canManage: boolean; canManageSdlcTodo?: boolean}, ConnectionScope>({query: scope => `${path(scope)}/access`}),
+    builtInConnection: builder.query<BuiltInConnectionDocument, BuiltInScope>({
+        query: scope => `${path(scope)}/built-in/${scope.id}`,
+        providesTags: (_data, _error, scope) => [{type: "Projects", id: scope.organizationId}],
+    }),
+    saveBuiltInConnection: builder.mutation<BuiltInConnectionDocument, BuiltInEdit>({
+        query: ({draft, enabled, ...scope}) => ({url: `${path(scope)}/built-in/${scope.id}`, method: "PUT", body: builtInBody(draft, enabled)}),
+        async onQueryStarted({organizationId, projectId, id}, {dispatch, queryFulfilled}) {
+            const saved = await queryFulfilled.then(({data}) => data, () => null)
+            if (saved) dispatch(connectionsApi.util.updateQueryData("builtInConnection", {organizationId, projectId, id}, current =>
+                saved.revision >= current.revision ? saved : current))
+        },
+        invalidatesTags: (saved, _error, scope) => saved ? [{type: "Projects", id: scope.organizationId}] : [],
+    }),
+    validateBuiltInConnection: builder.mutation<BuiltInConnectionDocument, BuiltInEdit>({
+        query: ({draft, enabled, ...scope}) => ({url: `${path(scope)}/built-in/${scope.id}/validate`, method: "POST", body: builtInBody(draft, enabled)}),
+    }),
     setTodoCalendarConnection: builder.mutation<boolean, ConnectionScope & {enabled: boolean}>({
         query: ({enabled, ...scope}) => ({url: `${path(scope)}/todo-calendar`, method: "PUT", body: {enabled}}),
         async onQueryStarted({organizationId, projectId}, {dispatch, queryFulfilled}) {
@@ -96,4 +119,5 @@ export const connectionsApi = api.enhanceEndpoints({addTagTypes: ["Connections"]
 export const {
     useListConnectionsQuery, useConnectionAccessQuery, useConnectionCatalogQuery, useConnectionNodesQuery,
     useConnectionRunsQuery, useSaveConnectionMutation, useValidateConnectionMutation, useDeleteConnectionMutation, useSetTodoCalendarConnectionMutation,
+    useBuiltInConnectionQuery, useSaveBuiltInConnectionMutation, useValidateBuiltInConnectionMutation,
 } = connectionsApi

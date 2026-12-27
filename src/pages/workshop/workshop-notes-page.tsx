@@ -141,7 +141,7 @@ function NotesBoard() {
                             <Trash2 aria-hidden="true"/>
                         </button>}
                     </span>
-                    <div className={`sticky-note-body ${note.body ? "" : "empty"}`}>{note.body ? <NoteMarkdown body={note.body} checklistKey={checklistKey(note.id)} compact/> : "No details yet."}</div>
+                    <div className={`sticky-note-body ${note.body ? "" : "empty"}`}>{note.body ? <NoteMarkdown body={note.body} checklistKey={checklistKey(note.id)} compact preserveLineBreaks/> : "No details yet."}</div>
                     <span className="sticky-note-footer"><time dateTime={note.updatedAt}>{new Date(note.updatedAt).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"})}</time></span>
                 </article>)}
             </div> : <WorkshopEmptyState icon={StickyNoteIcon} title="No notes yet" description={canWrite ? "Create a note to capture ideas, reminders, and meeting takeaways." : "Notes shared by your team will appear here."} action={canWrite && <Button disabled={!canEdit} onClick={createNote}><Plus/>Create note</Button>}/>)}
@@ -163,7 +163,7 @@ function NotesBoard() {
                                 <label htmlFor="sticky-note-title" className="sr-only">Note title</label><Input id="sticky-note-title" autoFocus required readOnly={!canEdit} maxLength={150} placeholder="Give your note a title" value={draft.title} onChange={event => updateDraft({...draft, title: event.target.value})}/>
                             </div>
                             <NoteBodyEditor body={draft.body} readOnly={!canEdit} onChange={body => updateDraft({...draft, body})}/>
-                        </> : <div className="notes-editor-preview" role="region" aria-label="Markdown preview"><h3>{noteEmoji(draft) && <span className="note-emoji" aria-hidden="true">{noteEmoji(draft)}</span>}{draft.title || "Untitled note"}</h3>{draft.body ? <NoteMarkdown body={draft.body} checklistKey={checklistKey(draft.id)}/> : <p className="notes-reader-empty">Your formatted note will appear here.</p>}</div>}
+                        </> : <div className="notes-editor-preview" role="region" aria-label="Markdown preview"><h3>{noteEmoji(draft) && <span className="note-emoji" aria-hidden="true">{noteEmoji(draft)}</span>}{draft.title || "Untitled note"}</h3>{draft.body ? <NoteMarkdown body={draft.body} checklistKey={checklistKey(draft.id)} preserveLineBreaks/> : <p className="notes-reader-empty">Your formatted note will appear here.</p>}</div>}
                     </div>
                     {canWrite && <fieldset className="note-color-picker" disabled={!canEdit}><legend>Note color</legend><div>
                         <button type="button" className="note-no-color" aria-label="No color" aria-pressed={draft.color === null}

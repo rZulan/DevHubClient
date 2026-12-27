@@ -3,6 +3,7 @@ import {createBrowserRouter, redirect} from "react-router-dom"
 import {accountLoader, anonymousOnlyLoader, protectedLoader, rootLoader,} from "@/app/route-loaders"
 import {RouterFallback} from "@/components/router-fallback"
 import {RootLayout} from "@/layouts/root-layout"
+import {mobilePreviewPath} from "../../mobile/protocol"
 
 export const router = createBrowserRouter([
     {
@@ -12,6 +13,12 @@ export const router = createBrowserRouter([
         HydrateFallback: RouterFallback,
         children: [
             {path: "github-connected", lazy: async () => ({Component: (await import("@/pages/general/github-connected-page")).GitHubConnectedPage})},
+            {path: "discovery", loader: () => redirect("/")},
+            {path: "users/:username", loader: () => redirect("/")},
+            ...(import.meta.env.DEV ? [{
+                path: mobilePreviewPath,
+                lazy: async () => ({Component: (await import("@/pages/workshop/workshop-mobile-preview-page")).WorkshopMobilePreviewPage}),
+            }] : []),
             {
                 element: <RootLayout/>,
                 children: [
@@ -26,6 +33,18 @@ export const router = createBrowserRouter([
                         lazy: async () => ({
                             Component: (await import("@/pages/general/changelogs-page")).ChangelogsPage,
                         }),
+                    },
+                    {
+                        path: "desktop/authorize",
+                        lazy: async () => ({Component: (await import("@/pages/auth/desktop-authorize-page")).DesktopAuthorizePage}),
+                    },
+                    {
+                        path: "desktop/complete",
+                        lazy: async () => ({Component: (await import("@/pages/auth/desktop-sign-in-card")).DesktopCompletePage}),
+                    },
+                    {
+                        path: "mobile/complete",
+                        lazy: async () => ({Component: (await import("@/pages/auth/mobile-complete-page")).MobileCompletePage}),
                     },
                     {
                         loader: anonymousOnlyLoader,
@@ -57,24 +76,6 @@ export const router = createBrowserRouter([
                 loader: protectedLoader,
                 lazy: async () => ({Component: (await import("@/features/auth/protected-layout")).ProtectedLayout}),
                 children: [
-                    {
-                        path: "users/:username",
-                        lazy: async () => ({
-                            Component: (await import("@/pages/discovery/discovery-profile-page")).DiscoveryProfilePage,
-                        }),
-                    },
-                    {
-                        path: "discovery",
-                        lazy: async () => ({Component: (await import("@/layouts/discovery-layout")).DiscoveryLayout}),
-                        children: [
-                            {
-                                index: true,
-                                lazy: async () => ({
-                                    Component: (await import("@/pages/discovery/discovery-page")).DiscoveryPage,
-                                }),
-                            },
-                        ],
-                    },
                     {
                         path: "workshop",
                         lazy: async () => ({Component: (await import("@/layouts/workshop-provider-layout")).WorkshopProviderLayout}),
@@ -237,12 +238,7 @@ export const router = createBrowserRouter([
                                             Component: (await import("@/pages/account/profile-page")).ProfilePage,
                                         }),
                                     },
-                                    {
-                                        path: "discovery",
-                                        lazy: async () => ({
-                                            Component: (await import("@/pages/account/discovery-settings-page")).DiscoverySettingsPage,
-                                        }),
-                                    },
+                                    {path: "discovery", loader: () => redirect("/account/profile")},
                                     {
                                         path: "account",
                                         lazy: async () => ({

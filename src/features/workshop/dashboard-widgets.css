@@ -320,37 +320,56 @@
 @container (max-width: 15rem) {
     .dashboard-data-widget[data-graph] > header small { display: none; }
 }
-.dashboard-comparison { display: flex; align-items: center; justify-content: center; height: 100%; min-height: 2.75rem; }
-.dashboard-comparison-chart { width: min(100%, 21rem); height: min(3.75rem, 100%); min-height: 2.75rem; aspect-ratio: auto; }
-.dashboard-comparison-value { fill: var(--foreground); font-size: .72rem; font-weight: 650; font-variant-numeric: tabular-nums; }
-.dashboard-metrics { display: grid; grid-template-columns: minmax(0, 1fr) minmax(5.25rem, .85fr); width: min(100%, 26rem); height: 100%; margin-inline: auto; align-items: center; gap: .7rem; }
-.dashboard-chart { width: 100%; height: 100%; min-height: 4rem; aspect-ratio: auto; }
-.dashboard-chart-legend { display: grid; align-content: center; gap: .28rem; padding: 0; list-style: none; font-size: .72rem; }
-.dashboard-chart-legend > li { display: flex; align-items: center; gap: .28rem; min-width: 0; }
-.dashboard-chart-legend i { flex: 0 0 .46rem; height: .46rem; border-radius: 50%; }
-.dashboard-chart-legend strong { margin-left: auto; }
-.dashboard-activity-calendar { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-content: center; align-items: center; column-gap: .8rem; width: min(100%, 27rem); min-height: 100%; margin-inline: auto; font-size: .73rem; }
-.dashboard-activity-summary { grid-column: 1; grid-row: 1; align-self: end; line-height: 1.2; }
-.dashboard-activity-summary small { display: block; margin-top: .2rem; color: var(--muted-foreground); }
-.dashboard-activity-plot { --activity-cell-size: clamp(.34rem, 2.4cqw, .72rem); --activity-cell-gap: .14rem; display: grid; grid-column: 2; grid-row: 1 / span 2; grid-template-columns: auto max-content; align-self: center; gap: .16rem .35rem; }
-.dashboard-activity-months { display: grid; grid-template-columns: repeat(13, var(--activity-cell-size)); grid-column: 2; gap: var(--activity-cell-gap); }
+.dashboard-comparison { display: grid; grid-auto-rows: minmax(min-content, 1fr); gap: .35rem; block-size: 100%; margin: 0; padding: .15rem 0; list-style: none; }
+.dashboard-comparison > li { display: grid; align-content: center; gap: .25rem; }
+.dashboard-comparison-label { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; font-size: .78rem; }
+.dashboard-comparison-label span { color: color-mix(in oklab, currentColor 78%, transparent); }
+.dashboard-comparison-label strong, .dashboard-chart-total strong, .dashboard-activity-summary strong { font-size: clamp(1.05rem, 3.8cqw, 1.55rem); font-weight: 680; line-height: 1; font-variant-numeric: tabular-nums; }
+.dashboard-comparison-track { height: clamp(.38rem, 1.8cqw, .58rem); overflow: hidden; border-radius: 999px; background: color-mix(in oklab, currentColor 9%, transparent); }
+.dashboard-comparison-track > span { display: block; height: 100%; min-inline-size: 3px; border-radius: inherit; }
+.dashboard-metrics { display: grid; grid-template-columns: minmax(0, min(44%, 14rem)) minmax(0, 1fr); height: 100%; min-height: 5rem; gap: clamp(.65rem, 3.2cqw, 1.45rem); }
+.dashboard-chart-ring { position: relative; min-width: 0; min-height: 0; }
+.dashboard-chart { width: 100%; height: 100%; aspect-ratio: auto; }
+.dashboard-chart-total { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .12rem; pointer-events: none; }
+.dashboard-chart-total small { font-size: .64rem; color: var(--muted-foreground); }
+.dashboard-chart-legend { display: grid; align-self: center; min-height: 0; max-height: 100%; overflow: auto; gap: .2rem; margin: 0; padding: 0; list-style: none; font-size: .76rem; }
+.dashboard-chart-legend > li { display: grid; grid-template-columns: .5rem minmax(0, 1fr) auto; align-items: center; gap: .5rem; min-width: 0; padding-block: .23rem; }
+.dashboard-chart-legend > li + li { border-top: 1px solid color-mix(in oklab, currentColor 9%, transparent); }
+.dashboard-chart-legend i { width: .5rem; height: .5rem; border-radius: 50%; }
+.dashboard-chart-legend span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-chart-legend strong { font-variant-numeric: tabular-nums; }
+.dashboard-activity-calendar { display: grid; grid-template-columns: clamp(6.5rem, 22cqw, 10rem) minmax(0, 1fr); grid-template-rows: 1fr 1fr; gap: .35rem .85rem; height: 100%; min-height: 5.1rem; font-size: .73rem; }
+.dashboard-activity-summary { display: grid; grid-column: 1; grid-row: 1; align-self: end; gap: .2rem; line-height: 1.15; }
+.dashboard-activity-summary small { color: var(--muted-foreground); }
+.dashboard-activity-plot { --activity-cell-gap: clamp(2px, .6cqw, 4px); display: grid; grid-column: 2; grid-row: 1 / span 2; grid-template-columns: max-content minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: .2rem .45rem; min-height: 0; }
+.dashboard-activity-months { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); grid-column: 2; gap: var(--activity-cell-gap); }
+.dashboard-activity-months > span { grid-row: 1; inline-size: max-content; }
 .dashboard-activity-months > [data-at-end] { grid-column-end: -1; justify-self: end; }
 .dashboard-activity-months, .dashboard-activity-weekdays { font-size: .6rem; color: var(--muted-foreground); }
-.dashboard-activity-weekdays { display: grid; grid-template-rows: repeat(7, var(--activity-cell-size)); gap: var(--activity-cell-gap); align-items: center; line-height: 1; }
+.dashboard-activity-weekdays { display: grid; grid-template-rows: repeat(7, minmax(0, 1fr)); gap: var(--activity-cell-gap); align-items: center; line-height: 1; }
 .dashboard-activity-weekdays span:nth-child(2) { grid-row: 3; }
 .dashboard-activity-weekdays span:nth-child(3) { grid-row: 5; }
-.dashboard-activity-grid { display: grid; grid-auto-flow: column; grid-template: repeat(7, var(--activity-cell-size)) / repeat(13, var(--activity-cell-size)); gap: var(--activity-cell-gap); }
-.dashboard-activity-cell { aspect-ratio: 1; border-radius: .13rem; background: var(--secondary); }
+.dashboard-activity-grid { display: grid; grid-auto-flow: column; grid-template: repeat(7, minmax(0, 1fr)) / repeat(13, minmax(0, 1fr)); gap: var(--activity-cell-gap); }
+.dashboard-activity-cell { border-radius: .15rem; background: var(--secondary); }
 .dashboard-activity-cell[data-future] { visibility: hidden; }
 .dashboard-activity-cell[data-level="1"] { background: color-mix(in oklab, var(--dashboard-chart-finished) 30%, var(--secondary)); }
 .dashboard-activity-cell[data-level="2"] { background: color-mix(in oklab, var(--dashboard-chart-finished) 50%, var(--secondary)); }
 .dashboard-activity-cell[data-level="3"] { background: color-mix(in oklab, var(--dashboard-chart-finished) 75%, var(--secondary)); }
 .dashboard-activity-cell[data-level="4"] { background: var(--dashboard-chart-finished); }
-.dashboard-activity-legend { display: flex; flex-wrap: wrap; align-items: center; grid-column: 1; grid-row: 2; align-self: start; gap: .1rem; padding-top: .3rem; color: var(--muted-foreground); font-size: .6rem; }
-.dashboard-activity-legend i { flex: 0 0 .4rem; }
-@container (max-width: 12rem) {
-    .dashboard-activity-calendar { grid-template-columns: minmax(0, 1fr); row-gap: .25rem; }
-    .dashboard-activity-calendar > * { grid-column: 1; grid-row: auto; }
+.dashboard-activity-legend { display: flex; align-items: center; grid-column: 1; grid-row: 2; align-self: start; gap: .14rem; color: var(--muted-foreground); font-size: .6rem; }
+.dashboard-activity-legend i { flex: 0 0 .45rem; aspect-ratio: 1; }
+.dashboard-picker-preview-face :is(.dashboard-metrics, .dashboard-activity-calendar) { min-height: 0; }
+@container (max-width: 21rem) {
+    .dashboard-activity-calendar { grid-template-columns: minmax(0, 1fr) max-content; grid-template-rows: auto minmax(0, 1fr); gap: .2rem .45rem; }
+    .dashboard-activity-summary { display: flex; flex-wrap: wrap; align-items: baseline; align-self: center; gap: .15rem .4rem; }
+    .dashboard-activity-legend { grid-column: 2; grid-row: 1; align-self: center; }
+    .dashboard-activity-plot { grid-column: 1 / -1; grid-row: 2; }
+}
+@container (max-width: 13rem) {
+    .dashboard-activity-plot { grid-template-columns: minmax(0, 1fr); }
+    .dashboard-activity-months { grid-column: 1; }
+    .dashboard-activity-months > [data-short-start] { visibility: hidden; }
+    .dashboard-activity-weekdays { display: none; }
 }
 .dashboard-info-list { margin: 0; padding: 0; list-style: none; }
 .dashboard-info-list li > :is(a, div) { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .36rem 0; border-bottom: 1px solid var(--border); font-size: .77rem; }

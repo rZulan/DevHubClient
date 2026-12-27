@@ -7,7 +7,8 @@ import {actionOutputTargets, nodeKey, nodeTool, sameNode, type ConnectionSummary
 export type Point = {x: number; y: number}
 type NodeTone = "source" | "connection" | "condition" | "action" | "muted"
 type Emphasis = "selected" | "dim"
-export type Vertex = Point & {id: string; label: string; path?: string[]; detail?: string; tool?: string; tone?: NodeTone; roles?: string[]; open?: () => void; focus?: () => void; highlight?: () => void; emphasis?: Emphasis}
+export type Vertex = Point & {id: string; label: string; path?: string[]; detail?: string; tool?: string; tone?: NodeTone; roles?: string[];
+    open?: () => void; focus?: () => void; highlight?: () => void; edit?: (trigger: SVGGElement) => void; emphasis?: Emphasis}
 export type Edge = {from: Vertex; to: Vertex; tone?: NodeTone; emphasis?: Emphasis}
 export type Graph = {vertices: Vertex[]; edges: Edge[]; rootId?: string}
 const origin = {x: 0, y: 0}

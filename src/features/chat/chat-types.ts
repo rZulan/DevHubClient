@@ -30,3 +30,7 @@ export type ChatConversation = {
     lastMessage?: ChatMessage | null
     members: ChatMember[]
 }
+
+export function countUnreadChatMessages(conversations: readonly ChatConversation[] = []) {
+    return conversations.reduce((sum, conversation) => sum + conversation.unreadCount, 0)
+}
