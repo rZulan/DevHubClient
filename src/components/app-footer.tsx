@@ -1,44 +1,32 @@
 import {memo} from "react"
 import {Link} from "react-router-dom"
 
-import {BrandMark} from "@/components/brand-mark"
-
-const footerLinks = [
-    {label: "Home", to: "/"},
-    {label: "Account", to: "/account/profile"},
-]
+import {BrandWordmark} from "@/components/brand-mark"
+import {Button} from "@/components/ui/button"
 
 export const AppFooter = memo(function AppFooter() {
     return (
-        <footer className="border-t bg-background/70 backdrop-blur-md">
-            <div
-                className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8 sm:flex-row sm:items-center sm:justify-between">
-                <div className="space-y-2">
-                    <Link aria-label="Zhimera home" className="inline-flex items-center gap-2 font-semibold tracking-tight" to="/">
-                        <BrandMark className="size-8"/>
-                        <span>Zhimera</span>
-                    </Link>
-                    <p className="text-sm text-muted-foreground">
-                        Built for developers, with React and .NET.
-                    </p>
-                </div>
+        <footer className="border-t border-border/60 bg-background/90">
+            <div className="mx-auto grid max-w-5xl items-center gap-3 px-4 py-5 sm:grid-cols-[auto_1fr] md:grid-cols-[1fr_auto_1fr] md:gap-6">
+                <Link aria-label="Zphiro home" className="inline-flex justify-self-start" to="/">
+                    <BrandWordmark alt="" className="w-32"/>
+                </Link>
 
-                <div className="flex flex-col gap-3 sm:items-end">
-                    <nav aria-label="Footer navigation" className="flex flex-wrap gap-x-5 gap-y-2">
-                        {footerLinks.map((link) => (
-                            <Link
-                                className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-                                key={link.to}
-                                to={link.to}
-                            >
-                                {link.label}
-                            </Link>
-                        ))}
-                    </nav>
-                    <p className="text-xs text-muted-foreground">
-                        &copy; {new Date().getFullYear()} Zhimera. All rights reserved.
-                    </p>
-                </div>
+                <nav aria-label="Footer navigation" className="-ml-2 flex flex-wrap items-center gap-1 sm:ml-0 sm:justify-self-end md:justify-self-center">
+                    <Button asChild size="sm" variant="ghost">
+                        <Link to="/">Home</Link>
+                    </Button>
+                    <Button asChild size="sm" variant="ghost">
+                        <a href="https://docs.zphiro.com/">Docs</a>
+                    </Button>
+                    <Button asChild size="sm" variant="ghost">
+                        <Link to="/account/profile">Account</Link>
+                    </Button>
+                </nav>
+
+                <p className="text-xs text-muted-foreground sm:col-span-2 sm:justify-self-end md:col-auto">
+                    &copy; {new Date().getFullYear()} Zphiro. All rights reserved.
+                </p>
             </div>
         </footer>
     )

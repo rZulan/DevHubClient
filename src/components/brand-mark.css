@@ -1,0 +1,26 @@
+.zphiro-wordmark { container-type: inline-size; color: #282828; }
+.dark .zphiro-wordmark { color: #fcfcfc; }
+
+.zphiro-wordmark-lockup { display: flex; align-items: center; gap: 1.5cqi; }
+.zphiro-wordmark-symbol { position: relative; flex: 0 0 22%; aspect-ratio: 1; overflow: hidden; }
+
+/* Use the existing two-tone symbol from each artwork, clipped to its 164 px square. */
+.zphiro-wordmark-symbol > img {
+    position: absolute;
+    top: -5.49%;
+    left: -2.44%;
+    width: auto;
+    max-width: none;
+    height: 109.76%;
+}
+
+.zphiro-wordmark-lettering { display: grid; gap: 1.4cqi; min-inline-size: 0; }
+.zphiro-wordmark-name {
+    font-family: "Geist Variable", "Arial Black", system-ui, sans-serif;
+    font-size: 18.5cqi;
+    font-weight: 900;
+    line-height: .87;
+    letter-spacing: .025em;
+}
+.zphiro-wordmark-name:has(+ .zphiro-wordmark-tagline) { margin-inline-start: -.06em; }
+.zphiro-wordmark-tagline { font-size: 2.8cqi; font-weight: 650; line-height: 1; letter-spacing: .09em; white-space: nowrap; }
