@@ -72,7 +72,7 @@ export function BugReportForm({categories, onSubmit, onSuccess, dialog}: {
     return <Dialog open={dialog.open} onOpenChange={open => {if (!busy) dialog.onOpenChange(open)}}>
         <DialogContent className="bug-issue-dialog bug-issue-create-dialog ring-0 sm:max-w-xl" aria-describedby={undefined} showCloseButton={!busy}
             onCloseAutoFocus={event => {event.preventDefault(); dialog.trigger.current?.focus({preventScroll: true})}}
-            footer={<DialogFooter className="py-3"><Button variant="outline" disabled={busy} onClick={() => dialog.onOpenChange(false)}>Cancel</Button>{submitButton}</DialogFooter>}>
+            footer={<DialogFooter><Button variant="outline" disabled={busy} onClick={() => dialog.onOpenChange(false)}>Cancel</Button>{submitButton}</DialogFooter>}>
             <DialogHeader><DialogTitle>New issue</DialogTitle></DialogHeader>
             {form}
         </DialogContent>

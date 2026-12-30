@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from "react"
 import {useOutletContext, useSearchParams} from "react-router-dom"
 import {Archive, Bug, ChevronRight, ListChecks, Paperclip, Plus, Search, Tags} from "lucide-react"
+import {Tabs} from "radix-ui"
 import {useAppDispatch, useAppSelector} from "@/app/hooks"
 import {Button} from "@/components/ui/button"
 import {Input} from "@/components/ui/input"
@@ -49,13 +50,14 @@ function BugReportsInbox({projectId, userId}: {projectId: string; userId: string
             return next
         })
     }
-    function toggleArchives() {
+    function selectView(view: string) {
+        if (view !== "active" && view !== "archives") return
         setPage(0)
         setParams(current => {
             const next = new URLSearchParams(current)
             next.delete("report")
-            if (archived) next.delete("view")
-            else next.set("view", "archives")
+            if (view === "archives") next.set("view", "archives")
+            else next.delete("view")
             return next
         })
     }
@@ -119,7 +121,7 @@ function BugReportsInbox({projectId, userId}: {projectId: string; userId: string
         setFormVersion(value => value + 1)
         clearFilters()
         setSort("newest")
-        if (archived) toggleArchives()
+        if (archived) selectView("active")
     }
     function closeIssue() {
         setSelected(null)
@@ -131,45 +133,7 @@ function BugReportsInbox({projectId, userId}: {projectId: string; userId: string
         })
     }
 
-    return <div className="workshop-page bug-page">
-        <header className="workshop-page-heading compact bug-page-heading">
-            <h2>{archived ? "Issue archives" : "Issues"}</h2>
-            <div className="bug-actions">
-                <Button variant={archived ? "secondary" : "outline"} aria-pressed={archived} onClick={toggleArchives}><Archive/>Archives</Button>
-                {canManage && <>
-                    <Button ref={categoryButton} variant="outline" onClick={() => {setFocusedCategory(undefined); setCategoriesOpen(true)}} disabled={!inbox.data}>
-                        <Tags/>Categories
-                    </Button>
-                    <Button ref={statusButton} variant="outline" onClick={() => setStatusDraft(workflow ?? null)} disabled={!workflow}>
-                        <ListChecks/>Statuses
-                    </Button>
-                </>}
-                {canReport && <Button ref={createButton} onClick={() => {setCreating(true); setReceipt("")}} disabled={!inbox.data}>
-                    <Plus/>New issue
-                </Button>}
-            </div>
-        </header>
-
-        {receipt && <WorkshopToast variant="success" onDismiss={() => setReceipt("")}>Issue {receipt} submitted.</WorkshopToast>}
-        {canReport && <BugReportForm key={formVersion} categories={categories}
-            dialog={{open: creating, onOpenChange: setCreating, trigger: createButton}}
-            onSubmit={form => submitTeam({...scope, form}).unwrap()}
-            onSuccess={result => issueCreated(result.reference)}/>}
-
-        <div className="bug-filter-bar">
-            <label className="bug-search">
-                <Search aria-hidden="true"/>
-                <Input ref={issueSearch} aria-label="Search issues" type="search" maxLength={200} placeholder="Search issues…" value={search} onChange={event => setSearch(event.target.value)}/>
-            </label>
-            <IssueSelect label="Filter by category" value={categoryId} onChange={value => {setCategoryId(value); setPage(0)}}
-                options={[{id: "", label: "All categories"}, ...categories.map(category => ({
-                    id: category.id, label: category.archived ? `${category.name} (archived)` : category.name,
-                }))]}/>
-            <IssueSelect label="Filter by status" value={status} onChange={value => {setStatus(value); setPage(0)}}
-                options={[{id: "", label: "All statuses"}, ...statuses.map(item => ({id: item.id, label: item.name}))]}/>
-            <IssueSelect label="Sort issues" value={sort} onChange={value => {setSort(value); setPage(0)}} options={bugSortOptions}/>
-        </div>
-
+    const inboxPanel = (
         <div className={selected ? "bug-inbox-layout has-detail" : "bug-inbox-layout"}>
             <section className="bug-report-list" aria-label={archived ? "Archived issues" : "Project issues"}>
                 {workshopQueryPending(inbox) ? (
@@ -210,9 +174,57 @@ function BugReportsInbox({projectId, userId}: {projectId: string; userId: string
                     canManage={canManage} onClose={closeIssue}/>
             </aside>}
         </div>
+    )
+
+    return <Tabs.Root className="workshop-page bug-page" value={archived ? "archives" : "active"} onValueChange={selectView} activationMode="manual">
+        <header className="workshop-page-heading compact bug-page-heading">
+            <div className="bug-heading-view">
+                <h2>Issues</h2>
+                <Tabs.List className="bug-view-tabs" aria-label="Issue views">
+                    <Tabs.Trigger value="active">Active</Tabs.Trigger>
+                    <Tabs.Trigger value="archives">Archives</Tabs.Trigger>
+                </Tabs.List>
+            </div>
+            <div className="bug-actions">
+                {canManage && <>
+                    <Button ref={categoryButton} variant="outline" onClick={() => {setFocusedCategory(undefined); setCategoriesOpen(true)}} disabled={!inbox.data}>
+                        <Tags/>Categories
+                    </Button>
+                    <Button ref={statusButton} variant="outline" onClick={() => setStatusDraft(workflow ?? null)} disabled={!workflow}>
+                        <ListChecks/>Statuses
+                    </Button>
+                </>}
+                {canReport && <Button ref={createButton} onClick={() => {setCreating(true); setReceipt("")}} disabled={!inbox.data}>
+                    <Plus/>New issue
+                </Button>}
+            </div>
+        </header>
+
+        {receipt && <WorkshopToast variant="success" onDismiss={() => setReceipt("")}>Issue {receipt} submitted.</WorkshopToast>}
+        {canReport && <BugReportForm key={formVersion} categories={categories}
+            dialog={{open: creating, onOpenChange: setCreating, trigger: createButton}}
+            onSubmit={form => submitTeam({...scope, form}).unwrap()}
+            onSuccess={result => issueCreated(result.reference)}/>}
+
+        <div className="bug-filter-bar">
+            <label className="bug-search">
+                <Search aria-hidden="true"/>
+                <Input ref={issueSearch} aria-label="Search issues" type="search" maxLength={200} placeholder="Search issues…" value={search} onChange={event => setSearch(event.target.value)}/>
+            </label>
+            <IssueSelect label="Filter by category" value={categoryId} onChange={value => {setCategoryId(value); setPage(0)}}
+                options={[{id: "", label: "All categories"}, ...categories.map(category => ({
+                    id: category.id, label: category.archived ? `${category.name} (archived)` : category.name,
+                }))]}/>
+            <IssueSelect label="Filter by status" value={status} onChange={value => {setStatus(value); setPage(0)}}
+                options={[{id: "", label: "All statuses"}, ...statuses.map(item => ({id: item.id, label: item.name}))]}/>
+            <IssueSelect label="Sort issues" value={sort} onChange={value => {setSort(value); setPage(0)}} options={bugSortOptions}/>
+        </div>
+
+        <Tabs.Content value="active">{!archived && inboxPanel}</Tabs.Content>
+        <Tabs.Content value="archives">{archived && inboxPanel}</Tabs.Content>
         {canManage && <BugCategoryManager scope={scope} categories={categories} focusedCategory={focusedCategory} open={categoriesOpen}
             onOpenChange={setCategoriesOpen} returnFocus={categoryButton}/>}
         {canManage && statusDraft && <BugStatusManager scope={scope} workflow={statusDraft} returnFocus={statusButton}
             onClose={() => setStatusDraft(null)} onReload={() => {setStatusDraft(null); void inbox.refetch()}}/>}
-    </div>
+    </Tabs.Root>
 }

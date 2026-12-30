@@ -1,6 +1,30 @@
 .bug-page { display: flex; flex-direction: column; gap: 16px; max-width: 1500px; margin-inline: auto; container: issue-page / inline-size; }
 .bug-page > .bug-page-heading { flex-direction: row; flex-wrap: wrap; gap: 12px; align-items: center; }
-.bug-page-heading h2 { flex: 1 0 auto; }
+.bug-heading-view { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.bug-heading-view > h2 { margin: 0; line-height: 1.125; }
+.bug-view-tabs { display: inline-flex; flex: none; gap: 2px; padding: 3px; border-radius: 10px; background: var(--secondary); }
+.bug-view-tabs > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 28px;
+    padding-inline: 12px;
+    border-radius: 7px;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 550;
+    transition: background-color .15s, color .15s;
+}
+.bug-view-tabs > button:hover { color: var(--foreground); }
+.bug-view-tabs > [data-state="active"] {
+    background: var(--workshop-card-surface);
+    color: var(--foreground);
+    box-shadow: 0 1px 3px rgb(0 0 0 / .14);
+}
+.bug-view-tabs > button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+@media (pointer: coarse) {
+    .bug-view-tabs > button { min-height: 38px; }
+}
 .bug-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .bug-actions > [data-slot=button] { font-size: 12px; }
 .bug-report-row:focus-visible, .bug-attachments button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }

@@ -51,7 +51,7 @@ export function BugStatusManager({scope, workflow, onClose, onReload, returnFocu
     return <Dialog open onOpenChange={open => {if (!open && !mutation.isLoading) onClose()}}>
         <DialogContent className="bug-issue-dialog ring-0 sm:max-w-lg" showCloseButton={!mutation.isLoading}
             onCloseAutoFocus={event => {event.preventDefault(); returnFocus.current?.focus({preventScroll: true})}}
-            footer={<DialogFooter className="py-3">
+            footer={<DialogFooter>
                 <Button variant="outline" disabled={mutation.isLoading} onClick={onClose}>Cancel</Button>
                 {stale ? <Button onClick={onReload}>Reload statuses</Button> : <Button disabled={!changed || draft.some(status => !status.name.trim()) || mutation.isLoading} onClick={() => void submit()}>Save statuses</Button>}
             </DialogFooter>}>
@@ -102,7 +102,7 @@ export function BugCategoryManager({scope, categories, open, onOpenChange, focus
             if (!trigger?.isConnected || trigger.disabled) return
             event.preventDefault()
             trigger.focus({preventScroll: true})
-        }} footer={<DialogFooter className="py-3"><Button variant="outline" onClick={() => onOpenChange(false)}>Done</Button></DialogFooter>}>
+        }} footer={<DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Done</Button></DialogFooter>}>
             <DialogHeader>
                 <DialogTitle><Tags className="inline-block size-4 mr-2"/>Issue categories</DialogTitle>
                 <DialogDescription>Archived categories are hidden from new reports.</DialogDescription>
