@@ -30,6 +30,7 @@ import {WorkshopNotifications} from "@/features/workshop/workshop-notifications"
 import {isNativeWorkshop, NativeWorkspaceDetails} from "@/features/workshop/native-workshop"
 import {ConnectionLightning, ConnectionLightningProvider} from "@/features/workshop/connections/connection-lightning"
 import {WorkshopStorageNotice} from "@/features/workshop/workshop-limit-notices"
+import {WorkshopNotePins} from "@/features/workshop/workshop-note-pins"
 import {ThemeToggle} from "@/components/theme-toggle"
 import {UserAvatar} from "@/components/user-avatar"
 import {WorkspaceAvatar} from "@/features/workshop/workspace-avatar"
@@ -672,11 +673,14 @@ export function WorkshopLayout() {
                 </div>}
 
                 {!pageFullscreen && <WorkshopStorageNotice organizationId={activeOrganizationId} persisted={isPersistedOrganization}/>}
-                <main className={cn("workshop-content", ["erd", "sdlc", "uml"].includes(activePath) && "workshop-content-canvas")}>
-                    <WorkshopContentWidthContext value={contentWidth}>
-                        <Outlet key={activeOrganizationId} context={outletContext}/>
-                    </WorkshopContentWidthContext>
-                </main>
+                <WorkshopNotePins accountId={user?.id} organizationId={activeOrganizationId} projectId={project?.id}
+                    persisted={isPersistedOrganization} aboveChat={isPersistedOrganization && !chatInHeader && !nativeShell && !pageFullscreen}>
+                    <main className={cn("workshop-content", ["erd", "sdlc", "uml"].includes(activePath) && "workshop-content-canvas")}>
+                        <WorkshopContentWidthContext value={contentWidth}>
+                            <Outlet key={activeOrganizationId} context={outletContext}/>
+                        </WorkshopContentWidthContext>
+                    </main>
+                </WorkshopNotePins>
                 {pageFullscreen && <Tooltip label="Exit full screen" shortcut="Esc" align="end" onEscapeKeyDown={event => {
                     if (!event.defaultPrevented && !event.repeat) setPageFullscreen(false)
                 }}>

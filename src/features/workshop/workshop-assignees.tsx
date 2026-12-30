@@ -4,24 +4,27 @@ import {Popover} from "radix-ui"
 import {Avatar, AvatarFallback, AvatarImage} from "@/components/ui/avatar"
 import {Input} from "@/components/ui/input"
 import type {WorkshopMember} from "./workshop-types"
+import "./workshop-assignees.css"
 
-export function WorkshopAssignees({ids, members, editable, disabled, subject, showNames = false, addDisabled = false, addLabel, onAdd, onRemove}: {
+export function WorkshopAssignees({ids, members, editable = false, disabled = false, subject, groupLabel, showNames = false, fullNames = false, addDisabled = false, addLabel, onAdd, onRemove}: {
     ids: string[]
     members: WorkshopMember[]
-    editable: boolean
-    disabled: boolean
+    editable?: boolean
+    disabled?: boolean
     subject: string
+    groupLabel?: string
     showNames?: boolean
+    fullNames?: boolean
     addDisabled?: boolean
     addLabel?: string
-    onAdd: (id: string) => void
-    onRemove: (id: string) => void
+    onAdd?: (id: string) => void
+    onRemove?: (id: string) => void
 }) {
     const [open, setOpen] = useState(false)
     const [search, setSearch] = useState("")
     const [hoveredAssignees, setHoveredAssignees] = useState<string[]>([])
     const available = members.filter(member => !ids.includes(member.id) && `${showNames ? member.nickname ?? "" : ""} ${member.name} ${member.username}`.toLowerCase().includes(search.toLowerCase()))
-    return <div className={`workshop-task-assignees${showNames ? " workshop-assignees-named" : ""}`} role="group" aria-label={`Assignees for ${subject}`}
+    return <div className={`workshop-task-assignees${showNames ? " workshop-assignees-named" : ""}`} role="group" aria-label={groupLabel ?? `Assignees for ${subject}`}
                 onPointerOut={hoveredAssignees.length ? event => {
                     // An expanding chip can wrap beneath the pointer. Keep it open until the pointer leaves the group.
                     if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
@@ -31,7 +34,7 @@ export function WorkshopAssignees({ids, members, editable, disabled, subject, sh
                 onDragStart={event => event.stopPropagation()}>
         {ids.map(id => {
             const member = members.find(candidate => candidate.id === id)
-            const name = (showNames && member?.nickname) || member?.name || "Former member"
+            const name = (showNames && !fullNames && member?.nickname) || member?.name || "Former member"
             const avatar = <Avatar><AvatarImage src={member?.avatarUrl} alt=""
                                                 draggable={false}/><AvatarFallback>{member?.initials ?? "?"}</AvatarFallback></Avatar>
             const hovered = hoveredAssignees.includes(id)
@@ -52,14 +55,14 @@ export function WorkshopAssignees({ids, members, editable, disabled, subject, sh
                         <span className="workshop-assignee-details-content">
                             <span className="workshop-assignee-name" aria-hidden="true" data-tooltip={name}>{name}</span>
                             {editable && <button type="button" className="workshop-named-assignee-remove" disabled={disabled}
-                                data-tooltip={`Remove ${name}`} aria-label={`Remove ${name} from ${subject}`} onClick={() => onRemove(id)}><X aria-hidden="true"/></button>}
+                                data-tooltip={`Remove ${name}`} aria-label={`Remove ${name} from ${subject}`} onClick={() => onRemove?.(id)}><X aria-hidden="true"/></button>}
                         </span>
                     </span>
                 </span>
             </span>
             return editable ? <button type="button" className="workshop-task-assignee" disabled={disabled} key={id}
                                       data-tooltip={`Remove ${name}`} aria-label={`Remove ${name} from ${subject}`}
-                                      onClick={() => onRemove(id)}>
+                                      onClick={() => onRemove?.(id)}>
                 {avatar}<span className="workshop-task-assignee-remove" aria-hidden="true"><X/></span>
             </button> : <span className="workshop-task-assignee" key={id} data-tooltip={name} aria-label={name}>{avatar}</span>
         })}
@@ -80,7 +83,7 @@ export function WorkshopAssignees({ids, members, editable, disabled, subject, sh
                        onChange={event => setSearch(event.target.value)}/>
                 <div className="workshop-assignee-options">
                     {available.map(member => <button type="button" key={member.id} disabled={disabled} onClick={() => {
-                        onAdd(member.id);
+                        onAdd?.(member.id)
                         setOpen(false)
                     }}>
                         <Avatar><AvatarImage src={member.avatarUrl}

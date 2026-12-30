@@ -1,13 +1,10 @@
 .workshop-content:has(.workshop-todo-board) { display: flex; flex-direction: column; overflow: hidden; }
-.workshop-page.workshop-board-page {
-    --todo-page-max-width: 1216px;
-    --todo-page-gutter: clamp(1rem, 1.25vw, 1.5rem);
+.workshop-page.workshop-board-page[data-board-open] {
+    --todo-page-max-width: var(--workshop-page-max-width);
+    --todo-page-gutter: var(--workshop-page-gutter);
     width: 100%;
     max-width: var(--todo-page-max-width);
     padding-inline: var(--todo-page-gutter);
-}
-@media (width > 1920px) {
-    .workshop-page.workshop-board-page { --todo-page-max-width: 1400px; }
 }
 .workshop-page.workshop-board-page:has(> .workshop-todo-board) {
     flex: 1;

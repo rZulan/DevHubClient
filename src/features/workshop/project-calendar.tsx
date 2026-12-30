@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState, type KeyboardEvent, type ReactNode} from "react"
-import {ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Plus, Search, X} from "lucide-react"
+import {ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Search, X} from "lucide-react"
 import {Button} from "@/components/ui/button"
 import {WorkshopEmptyState} from "./workshop-empty-state"
 import {CalendarMonthPicker} from "./calendar-month-picker"
@@ -117,7 +117,22 @@ export function ProjectCalendar({items, timeZone, linkedDate, canEdit, personal 
                 {canEdit && <Button size="sm" className="calendar-new-event" onClick={() => onAdd(selected)}><Plus/>New event</Button>}
             </div>
         </div>
-        <div className="calendar-filter-bar"><div className="calendar-type-filters" role="group" aria-label="Show on calendar"><span className="calendar-filter-label">Show</span><div className="calendar-type-options">{kinds.map(kind => <label className="calendar-type-option" key={kind} data-kind={kind} data-checked={visibleKinds.has(kind)}><input type="checkbox" aria-label={pluralKind(kind, personal)} checked={visibleKinds.has(kind)} onChange={() => setVisibleKinds(current => {const next = new Set(current); if (next.has(kind)) next.delete(kind); else next.add(kind); return next})}/><span>{pluralKind(kind, personal)}</span><span className="calendar-type-count" aria-hidden="true">{periodItems.filter(item => item.kind === kind).length}</span></label>)}</div></div><div className="calendar-search"><Search aria-hidden="true"/><input type="search" aria-label="Search schedule" placeholder="Search schedule…" value={query} onChange={event => setQuery(event.target.value)}/>{query && <button type="button" aria-label="Clear search" onClick={() => setQuery("")}><X/></button>}</div></div>
+        <div className="calendar-filter-bar"><div className="calendar-type-filters" role="group" aria-label="Show on calendar"><span className="calendar-filter-label">Show</span><div className="calendar-type-options">
+            {kinds.map(kind => <label className="calendar-type-option" key={kind} data-kind={kind} data-checked={visibleKinds.has(kind)}>
+                <input type="checkbox" className="sr-only" checked={visibleKinds.has(kind)} onChange={event => {
+                    const checked = event.currentTarget.checked
+                    setVisibleKinds(current => {
+                        const next = new Set(current)
+                        if (checked) next.add(kind)
+                        else next.delete(kind)
+                        return next
+                    })
+                }}/>
+                <span className="calendar-type-check" aria-hidden="true"><Check/></span>
+                <span>{pluralKind(kind, personal)}</span>
+                <span className="calendar-type-count" aria-hidden="true">{periodItems.filter(item => item.kind === kind).length}</span>
+            </label>)}
+        </div></div><div className="calendar-search"><Search aria-hidden="true"/><input type="search" aria-label="Search schedule" placeholder="Search schedule…" value={query} onChange={event => setQuery(event.target.value)}/>{query && <button type="button" aria-label="Clear search" onClick={() => setQuery("")}><X/></button>}</div></div>
 
         <div className="calendar-layout"><div className="calendar-main-panel">
             {view === "gantt" ? <CalendarGantt items={shownItems} start={monthStart} end={monthEnd} today={today} selected={selected} timeZone={timeZone} onSelect={setSelected} onOpen={onOpen} empty={emptyState()}/> : view !== "agenda" ? <div className="calendar-month-grid" role="grid" aria-label={view === "week" ? `Week of ${shortDate(firstDay)}` : dateLabel(selected, {month: "long", year: "numeric"})} ref={grid} style={view === "month" ? {gridTemplateRows: `34px ${calendarWeeks.map(week => `minmax(${week.minHeight}px, 1fr)`).join(" ")}`, height: 34 + calendarWeeks.reduce((height, week) => height + week.minHeight, 0)} : undefined}>

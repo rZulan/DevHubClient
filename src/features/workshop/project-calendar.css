@@ -35,10 +35,16 @@
 .calendar-filter-label { color: var(--muted-foreground); font-size: 11px; }
 .calendar-type-options { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .calendar-type-option { display: flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 9px; border-radius: 7px; font-size: 12px; cursor: pointer; color: var(--foreground); background: color-mix(in oklab, var(--secondary) 55%, var(--background)); transition: background .15s; }
-.calendar-type-option input { width: 13px; height: 13px; margin: 0; accent-color: var(--calendar-color); cursor: pointer; flex-shrink: 0; }
+.calendar-type-check { display: grid; place-items: center; flex: none; width: 14px; height: 14px; border: 1px solid var(--calendar-color); border-radius: 3px; }
+.calendar-type-check > svg { width: 11px; height: 11px; stroke-width: 2.5; visibility: hidden; }
+.calendar-type-option[data-checked=true] .calendar-type-check { background: var(--calendar-color); color: #111827; }
+.calendar-type-option[data-checked=true] .calendar-type-check > svg { visibility: visible; }
 .calendar-type-option[data-checked=false] { background: transparent; color: var(--muted-foreground); }
 .calendar-type-option:hover { background: var(--secondary); }
 .calendar-type-option:has(input:focus-visible) { box-shadow: var(--workshop-focus-fill); }
+@media (forced-colors: active) {
+    .calendar-type-option:has(input:focus-visible) { outline: 2px solid Highlight; }
+}
 .calendar-type-count { display: grid; place-items: center; min-width: 20px; height: 20px; padding-inline: 4px; border-radius: 5px; background: color-mix(in oklab, var(--background) 70%, transparent); color: var(--muted-foreground); font-size: 10px; font-variant-numeric: tabular-nums; }
 .calendar-type-option[data-checked=false] .calendar-type-count { background: var(--secondary); }
 .calendar-item-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--calendar-color, var(--primary)); flex-shrink: 0; }

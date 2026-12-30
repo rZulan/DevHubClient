@@ -5,8 +5,8 @@ export function avatarFileError(file: {size: number; type: string}) {
     return ""
 }
 
-/** Center-crop and downsize the image before upload. */
-export async function prepareAvatarImage(file: File): Promise<string> {
+/** Resize an upload to fit the requested dimensions, cropping by default. */
+export async function prepareAvatarImage(file: File, {width = 256, height = 256, preserveAspectRatio = false} = {}): Promise<string> {
     const error = avatarFileError(file)
     if (error) throw new Error(error)
     const url = URL.createObjectURL(file)
@@ -19,12 +19,18 @@ export async function prepareAvatarImage(file: File): Promise<string> {
         })
         if (!image.naturalWidth || !image.naturalHeight) throw new Error("This image has no usable dimensions.")
         const canvas = document.createElement("canvas")
-        canvas.width = canvas.height = 256
+        const scale = Math.min(1, width / image.naturalWidth, height / image.naturalHeight)
+        canvas.width = preserveAspectRatio ? Math.max(1, Math.round(image.naturalWidth * scale)) : width
+        canvas.height = preserveAspectRatio ? Math.max(1, Math.round(image.naturalHeight * scale)) : height
         const context = canvas.getContext("2d")
         if (!context) throw new Error("Your browser could not prepare the image.")
-        const side = Math.min(image.naturalWidth, image.naturalHeight)
-        context.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, 256, 256)
-        const result = canvas.toDataURL("image/webp", .85)
+        const cropScale = Math.min(image.naturalWidth / width, image.naturalHeight / height)
+        const cropWidth = preserveAspectRatio ? image.naturalWidth : width * cropScale
+        const cropHeight = preserveAspectRatio ? image.naturalHeight : height * cropScale
+        context.drawImage(image, (image.naturalWidth - cropWidth) / 2, (image.naturalHeight - cropHeight) / 2,
+            cropWidth, cropHeight, 0, 0, canvas.width, canvas.height)
+        let result = canvas.toDataURL("image/webp", .85)
+        if (result.length > 174800 && (width > 256 || height > 256)) result = canvas.toDataURL("image/jpeg", .7)
         if (result.length > 174800) throw new Error("This image is too complex to save. Choose a smaller or simpler image.")
         return result
     } finally {URL.revokeObjectURL(url)}

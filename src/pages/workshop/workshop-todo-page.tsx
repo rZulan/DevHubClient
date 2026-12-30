@@ -414,7 +414,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
     const boardConnection = selected && <ConnectionLightning node={{kind: "todo-board", id: selected.id, label: selected.name}}/>
 
     return (
-        <div className="workshop-page workshop-board-page" data-board-open={!!selectedId || undefined}
+        <div className={`workshop-page workshop-board-page${selectedId ? "" : " workshop-standard-page"}`} data-board-open={!!selectedId || undefined}
              style={{"--todo-column-count": columns.length} as CSSProperties}>
             <section className="workshop-page-heading workshop-todo-heading compact connection-node-anchor" ref={headingRef}
                 data-compact-board-header={compactBoardHeader || undefined}>

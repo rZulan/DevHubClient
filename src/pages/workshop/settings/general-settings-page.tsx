@@ -182,8 +182,7 @@ export function GeneralSettingsPage() {
 
             <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
                 {deleteOpen && (
-                    <DialogContent className="workshop-modal sm:max-w-md">
-                        <span className="workshop-modal-icon danger"><Trash2/></span>
+                    <DialogContent className="workshop-modal workshop-delete-organization-dialog sm:max-w-md">
                         <DialogHeader>
                             <DialogTitle>Delete {organization.name}?</DialogTitle>
                             <DialogDescription>This permanently deletes the organization for
@@ -196,7 +195,7 @@ export function GeneralSettingsPage() {
                             <DeleteConfirmationField name={organization.name} value={confirmation} onChange={setConfirmation} disabled={isDeleting}/>
                             <Button disabled={confirmation !== organization.name || isDeleting} type="submit"
                                     variant="destructive">
-                                {isDeleting ? <LoaderCircle className="animate-spin"/> : <Trash2/>} Delete organization
+                                {isDeleting && <LoaderCircle className="animate-spin" aria-hidden="true"/>} Delete organization
                             </Button>
                         </form>
                     </DialogContent>

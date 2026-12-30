@@ -21,6 +21,7 @@ import {NoteBodyEditor} from "@/features/workshop/note-body-editor"
 import {noteEmoji} from "@/features/workshop/note-emojis"
 import {NoteEmojiPicker} from "@/features/workshop/note-emoji-picker"
 import {NotePreview} from "@/features/workshop/note-preview"
+import {useWorkshopNotePins} from "@/features/workshop/workshop-note-pins-context"
 import {beginNoteHover, endNoteHover, claimNoteHover, clearNoteHovers, type NotePeel} from "@/features/workshop/note-preview-peel"
 import type {WorkshopOutletContext} from "@/layouts/workshop-layout"
 
@@ -39,6 +40,8 @@ function NotesBoard() {
     const canWrite = hasWorkshopPermission(organization, userId, "Manage notes")
     const editor = useToolDocument({organizationId: organization.id, projectId: project!.id, tool: "notes"}, userId, canWrite, isPersistedOrganization)
     const {document, setDocument, canEdit, status, error} = editor
+    const pins = useWorkshopNotePins()
+    const publishNotes = pins?.publishNotes
     const [draft, setDraft] = useState<StickyNote | null>(null)
     const [deleting, setDeleting] = useState<StickyNote | null>(null)
     const [creating, setCreating] = useState(false)
@@ -53,6 +56,10 @@ function NotesBoard() {
     const hasUnsavedEdits = mode !== "read" && !!draft && !!original && (draft.title !== original.title ||
         draft.body !== original.body || draft.color !== original.color || noteEmoji(draft) !== noteEmoji(original))
     const blocker = useBlocker(hasUnsavedEdits)
+    useEffect(() => {
+        publishNotes?.(status === "loading" || status === "load-error" ? null : document.notes)
+    }, [document.notes, publishNotes, status])
+    useEffect(() => () => publishNotes?.(null), [publishNotes])
     useEffect(() => () => {clearNoteHovers(); previewPeel.current?.remove(); if (previewSource.current) delete previewSource.current.dataset.noteHoverActive}, [])
     useEffect(() => {
         if (!hasUnsavedEdits) return
@@ -120,11 +127,21 @@ function NotesBoard() {
     function deleteNote() {
         if (!canEdit || !deleting) return
         setDocument(current => ({notes: current.notes.filter(note => note.id !== deleting.id)}))
+        pins?.unpin(deleting.id)
         setDeleting(null)
         setDraft(null)
     }
 
-    return <div className="workshop-page workshop-notes-page">
+    function togglePin(id: string) {
+        if (!pins) return
+        if (pins.ids.includes(id)) pins.unpin(id)
+        else {
+            pins.pin(id)
+            setDraft(null)
+        }
+    }
+
+    return <div className="workshop-page workshop-standard-page workshop-notes-page">
         <section className="workshop-page-heading compact">
             <div><h2>Notes</h2>{!editor.initialLoading && <p className="notes-board-status"><span>{document.notes.length} {document.notes.length === 1 ? "note" : "notes"}</span><span aria-hidden="true">·</span><span role="status">{status === "saving" && <LoaderCircle className="animate-spin"/>}{statusText}</span></p>}</div>
             {canWrite && <Button disabled={!canEdit || atLimit} onClick={createNote}><Plus/>Create note</Button>}
@@ -152,7 +169,9 @@ function NotesBoard() {
                 </article>)}
             </div> : <WorkshopEmptyState icon={StickyNoteIcon} title="No notes yet" description={canWrite ? "Create a note to capture ideas, reminders, and meeting takeaways." : "Notes shared by your team will appear here."} action={canWrite && <Button disabled={!canEdit} onClick={createNote}><Plus/>Create note</Button>}/>)}
 
-        {draft && mode === "read" && <NotePreview note={draft} checklistKey={checklistKey(draft.id)} source={previewSource.current} initialPeel={previewPeel.current} canEdit={canEdit} animateOpening={animatePreview} onEdit={canWrite ? () => setMode("write") : undefined} onClose={() => setDraft(null)}/>}
+        {draft && mode === "read" && <NotePreview note={draft} checklistKey={checklistKey(draft.id)} source={previewSource.current}
+            initialPeel={previewPeel.current} canEdit={canEdit} animateOpening={animatePreview} onEdit={canWrite ? () => setMode("write") : undefined}
+            onClose={() => setDraft(null)} pinned={pins?.ids.includes(draft.id)} onTogglePin={pins ? () => togglePin(draft.id) : undefined}/>}
         <Dialog open={!!draft && mode !== "read"} onOpenChange={open => {if (!open) closeEditor()}}>
             <DialogContent className="notes-editor-dialog w-[calc(100%-2rem)] sm:max-w-xl lg:max-w-5xl" overlayClassName="notes-modal-overlay" aria-describedby={undefined}>
                 <DialogHeader><DialogTitle>{creating ? "Create note" : "Edit note"}</DialogTitle></DialogHeader>

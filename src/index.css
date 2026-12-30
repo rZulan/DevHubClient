@@ -8,6 +8,7 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+    color-scheme: light;
     --dialog-footer-padding: 0.5rem;
     --background: oklch(0.93 0 0);
     --foreground: oklch(0.145 0 0);
@@ -157,6 +158,7 @@
 }
 
 .dark {
+    color-scheme: dark;
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);
@@ -5695,12 +5697,6 @@
     .workshop-minimap-center:focus-visible { outline: 1px solid var(--ring); outline-offset: 1px; color: var(--foreground); }
     .workshop-minimap-center svg { width: 14px; height: 14px; }
 
-    /* Lobby dashboard follows the supplied three-column Workshop layout. */
-    .workshop-dashboard-page {
-        width: min(92rem, 100%);
-        padding: clamp(1.5rem, 3vw, 3rem);
-    }
-
     .workshop-dashboard-heading {
         display: flex;
         align-items: flex-start;
@@ -8777,7 +8773,7 @@
     gap: 18px;
 }
 
-.workshop-page.workshop-notes-page { display: flex; flex-direction: column; gap: 20px; padding: clamp(.75rem, 2vw, 1.5rem); }
+.workshop-notes-page { display: flex; flex-direction: column; gap: 20px; }
 /* Use one theme-aware paper treatment for cards, dialogs, and picker swatches. */
 :is(.workshop-sticky-note, .notes-editor-paper, .note-color-picker button, .note-custom-color-swatch) {
     --note-color: var(--note-base-color);
@@ -9442,6 +9438,10 @@
 
 .workshop-settings-card.danger {
     border-color: color-mix(in oklab, var(--destructive) 35%, var(--border));
+}
+
+.workshop-delete-organization-dialog[data-slot="dialog-content"] {
+    border-color: var(--destructive);
 }
 
 .workshop-settings-card.danger > header h3 svg {
@@ -10467,7 +10467,8 @@
     .project-tool-option button { padding: 5px; border-radius: 5px; cursor: pointer; }
     .project-tool-option button:hover { background: var(--secondary); }
     .project-tool-option button:disabled { opacity: .25; cursor: default; }
-    .project-tools-reset { padding: 8px 4px; margin-top: 8px; color: var(--muted-foreground); font-size: 12px; cursor: pointer; }
+    .project-tools-reset { display: inline-flex; align-items: center; gap: 6px; padding: 8px 4px; margin-top: 8px; color: var(--muted-foreground); font-size: 12px; cursor: pointer; }
+    .project-tools-reset > svg { width: 14px; height: 14px; flex: none; }
     .project-tools-reset:hover { color: var(--primary); }
     .project-tool-workspace { height: 100%; min-height: 0; display: flex; flex-direction: column; color: var(--foreground); }
     .tool-editor-body { display: flex; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }

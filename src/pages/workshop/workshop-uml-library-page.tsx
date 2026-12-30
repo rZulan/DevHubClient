@@ -86,7 +86,7 @@ function UmlLibraryPage() {
                                   canEdit, status: editor.status, error: editor.error, save: editor.save, retry: editor.retry, reload: editor.reload,
                                   setItems: items => updateActiveDiagram({items}), setName: name => updateActiveDiagram({name})
                               }}/>
-        </div> : <div className="uml-directory">
+        </div> : <div className="workshop-standard-page uml-directory">
             <div className="uml-directory-heading">
                 <h1>UML diagrams</h1>
                 <div className="uml-directory-heading-actions">

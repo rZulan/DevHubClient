@@ -1,6 +1,6 @@
 import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
-import {type ChangeEvent, type FormEvent, type KeyboardEvent, type ReactNode, useId, useMemo, useState} from "react"
+import {type ChangeEvent, type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState} from "react"
 import {
     Check,
     ChevronLeft,
@@ -35,6 +35,9 @@ import "@/features/workshop/project-create.css"
 import "@/features/workshop/project-cards.css"
 import {GitHubRepositoriesField} from "@/features/workshop/github-repositories-field"
 import {readGitHubSelections} from "@/features/workshop/github-repository-selection"
+import {WorkshopProjectCard} from "@/features/workshop/project-card"
+import {ProjectCardAppearanceDialog} from "@/features/workshop/project-card-appearance-dialog"
+import {useListProjectCardsQuery} from "@/features/workshop/project-cards-api"
 
 const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const projectStatuses: ProjectStatus[] = [
@@ -64,11 +67,27 @@ export function WorkshopProjectsPage() {
     const {addProject} = useWorkshop()
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [wizardStep, setWizardStep] = useState(0)
+    const wizardHeading = useRef<HTMLHeadingElement>(null)
     const [selectedTeamId, setSelectedTeamId] = useState("")
     const [selectedLeadId, setSelectedLeadId] = useState("")
     const [projectError, setProjectError] = useState("")
+    const [appearanceEditor, setAppearanceEditor] = useState<{projectId: string; previewAspectRatio: number}>()
     const [createProject, {isLoading: isCreating}] = useCreateProjectMutation()
+    const finalStep = wizardStep === projectWizardSteps.length - 1
+
+    useEffect(() => {
+        if (wizardStep > 0) wizardHeading.current?.focus()
+    }, [wizardStep])
     const isPersistedOrganization = guidPattern.test(organization.id)
+    const {currentData: cardDetails, isLoading: cardsLoading, isError: cardsUnavailable} = useListProjectCardsQuery(organization.id, {
+        skip: !isPersistedOrganization || !organization.projects.length,
+        refetchOnMountOrArgChange: true,
+        refetchOnFocus: true,
+        refetchOnReconnect: true,
+    })
+    const cardsById = useMemo(() => new Map((cardDetails ?? []).map(card => [card.projectId, card])), [cardDetails])
+    const appearanceProject = organization.projects.find(project => project.id === appearanceEditor?.projectId)
+    const appearance = appearanceEditor ? cardsById.get(appearanceEditor.projectId)?.appearance : undefined
     const canManageProjects = hasWorkshopPermission(
         organization,
         user?.id ?? "current",
@@ -122,23 +141,33 @@ export function WorkshopProjectsPage() {
 
     async function handleCreateProject(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
+        if (isCreating) return
+        setProjectError("")
+        const formElement = event.currentTarget
+        const activePanel = formElement.querySelector<HTMLElement>(`[data-wizard-step="${wizardStep}"]`)
+        const fields = activePanel?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select") ?? []
+        for (const field of fields) {
+            if (!field.reportValidity()) return
+        }
 
-        if (wizardStep < projectWizardSteps.length - 1) {
-            advanceWizard(event.currentTarget)
+        const form = new FormData(formElement)
+        if (wizardStep >= 2) {
+            const startDate = String(form.get("startDate") ?? "")
+            const targetDate = String(form.get("targetDate") ?? "")
+            if (startDate && targetDate && targetDate < startDate) {
+                setProjectError("The target date cannot be earlier than the start date.")
+                return
+            }
+        }
+
+        if (!finalStep) {
+            setWizardStep(wizardStep + 1)
             return
         }
 
-        setProjectError("")
-        const form = new FormData(event.currentTarget)
         const project = readProjectInput(form, selectedTeamId, selectedLeadId)
-
         if (!project.name || !project.summary || !project.teamId || !project.leadUserId) {
             setProjectError("Add a name and summary, then choose the owning team and project lead.")
-            return
-        }
-
-        if (project.startDate && project.targetDate && project.targetDate < project.startDate) {
-            setProjectError("The target date cannot be earlier than the start date.")
             return
         }
 
@@ -179,32 +208,8 @@ export function WorkshopProjectsPage() {
         }
     }
 
-    function advanceWizard(form: HTMLFormElement) {
-        setProjectError("")
-        const activePanel = form.querySelector<HTMLElement>(`[data-wizard-step="${wizardStep}"]`)
-        const fields = activePanel?.querySelectorAll<
-            HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-        >("input, textarea, select") ?? []
-
-        for (const field of fields) {
-            if (!field.reportValidity()) return
-        }
-
-        if (wizardStep === 2) {
-            const values = new FormData(form)
-            const startDate = String(values.get("startDate") ?? "")
-            const targetDate = String(values.get("targetDate") ?? "")
-            if (startDate && targetDate && targetDate < startDate) {
-                setProjectError("The target date cannot be earlier than the start date.")
-                return
-            }
-        }
-
-        setWizardStep((current) => Math.min(projectWizardSteps.length - 1, current + 1))
-    }
-
     return (
-        <div className="workshop-page">
+        <div className="workshop-page workshop-standard-page">
             {organization.projects.length > 0 && <section className="workshop-page-heading compact">
                 <div>
 
@@ -223,25 +228,17 @@ export function WorkshopProjectsPage() {
             </section>}
 
             {projectsLoading && !organization.projects.length ? <WorkshopSkeleton layout="cards" label="Loading projects…"/> : organization.projects.length ? (
-                <div className="workshop-project-grid">
-                    {organization.projects.map(project => (
-                        <article className={`project-summary-card${currentProject?.id === project.id ? " current" : ""}`} key={project.id}>
-                            <header>
-                                <div className="project-summary-heading">
-                                    <span className="workshop-project-icon" aria-hidden="true"><FolderKanban/></span>
-                                    <h3><Link className="project-summary-link" to={project.id} aria-label={`Open project ${project.name}`}>{project.name}</Link></h3>
-                                </div>
-                                <span className="workshop-status-badge" data-status={project.status}>{project.status}</span>
-                            </header>
-                            <p>{project.summary}</p>
-                            <footer>
-                                {currentProject?.id === project.id && <span className="project-summary-current"><Check aria-hidden="true"/>Current project</span>}
-                                <Button className="project-summary-set-current" type="button" variant="outline" size="sm"
-                                    disabled={currentProject?.id === project.id} onClick={() => selectProject(project.id)}
-                                    aria-label={`Set ${project.name} as current project`}>Set as current</Button>
-                            </footer>
-                        </article>
-                    ))}
+                <div className="workshop-project-card-list">
+                    {organization.projects.map(project => {
+                        const team = organization.teams.find(candidate => project.teamIds.includes(candidate.id))
+                        const details = cardsById.get(project.id)
+                        const canEditAppearance = details && (canManageProjects || (user && team?.leaderId === user.id))
+                        return <WorkshopProjectCard key={project.id} project={project} organizationId={organization.id}
+                            current={currentProject?.id === project.id} team={team} members={organization.members}
+                            details={details} loading={cardsLoading} activityUnavailable={cardsUnavailable}
+                            onSelect={() => selectProject(project.id)}
+                            onEditAppearance={canEditAppearance ? previewAspectRatio => setAppearanceEditor({projectId: project.id, previewAspectRatio}) : undefined}/>
+                    })}
                 </div>
             ) : (
                 <WorkshopEmptyState icon={FolderKanban} title="No projects yet"
@@ -250,11 +247,14 @@ export function WorkshopProjectsPage() {
                         : organization.teams.length === 0 ? <Button asChild variant="outline"><Link to={`/workshop/${organization.id}/teams`}>View teams</Link></Button> : undefined}/>
             )}
 
+            {appearanceEditor && appearanceProject && appearance && <ProjectCardAppearanceDialog key={appearanceProject.id} organizationId={organization.id}
+                project={appearanceProject} appearance={appearance} previewAspectRatio={appearanceEditor.previewAspectRatio}
+                onClose={() => setAppearanceEditor(undefined)}/>}
+
             <Dialog open={isModalOpen} onOpenChange={open => {if (!isCreating) setIsModalOpen(open)}}>
                 {isModalOpen && (
                     <DialogContent className="workshop-modal project-create-dialog" aria-describedby={undefined} showCloseButton={!isCreating}>
                         <DialogHeader className="project-create-header">
-                            <span className="workshop-modal-icon" aria-hidden="true"><FolderKanban/></span>
                             <DialogTitle>Create project</DialogTitle>
                             <span className="project-create-step-count">{wizardStep + 1} / {projectWizardSteps.length}</span>
                         </DialogHeader>
@@ -266,9 +266,9 @@ export function WorkshopProjectsPage() {
                                 </li>
                             ))}</ol>
                         </nav>
-                        <form className="project-create-form" onSubmit={handleCreateProject}>
+                        <form className="project-create-form" noValidate onSubmit={handleCreateProject}>
                             <div className="project-create-body">
-                                <h3>{projectWizardSteps[wizardStep].title}</h3>
+                                <h3 ref={wizardHeading} tabIndex={-1}>{projectWizardSteps[wizardStep].title}</h3>
                                 <section className="project-create-step" data-wizard-step="0" hidden={wizardStep !== 0}>
                                     <div className="project-create-grid">
                                         <ProjectField id={`${wizardId}-name`} label="Project name">
@@ -334,8 +334,10 @@ export function WorkshopProjectsPage() {
                                 <Button disabled={isCreating} onClick={() => setIsModalOpen(false)} type="button" variant="ghost">Cancel</Button>
                                 <div>
                                     {wizardStep > 0 && <Button disabled={isCreating} onClick={() => {setProjectError(""); setWizardStep(current => current - 1)}} type="button" variant="outline"><ChevronLeft/>Back</Button>}
-                                    {wizardStep < projectWizardSteps.length - 1 ? <Button onClick={event => advanceWizard(event.currentTarget.form!)} type="button">Next<ChevronRight/></Button>
-                                        : <Button disabled={isCreating} type="submit">{isCreating ? <LoaderCircle className="animate-spin"/> : <Plus/>}{isCreating ? "Creating…" : "Create project"}</Button>}
+                                    <Button disabled={isCreating} type="submit">
+                                        {finalStep ? <>{isCreating && <LoaderCircle className="animate-spin" aria-hidden="true"/>}{isCreating ? "Creating…" : "Create project"}</>
+                                            : <>Next<ChevronRight aria-hidden="true"/></>}
+                                    </Button>
                                 </div>
                             </div>
                         </form>

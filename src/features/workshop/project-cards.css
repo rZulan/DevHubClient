@@ -1,32 +1,244 @@
-.workshop-project-grid > .project-summary-card {
+.workshop-project-card-list {
+    display: grid;
+    gap: 1rem;
+    margin-block-start: clamp(1rem, 2.5vw, 1.6rem);
+    container-type: inline-size;
+}
+
+.workshop-project-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--card);
+    color: var(--card-foreground);
+}
+
+.workshop-project-card[data-current] {
+    border-color: color-mix(in oklab, var(--foreground) 27%, var(--border));
+}
+
+.project-card-content {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: clamp(1rem, 3cqi, 1.85rem);
+}
+
+.project-card-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem .75rem;
+}
+
+.project-card-heading h3 {
+    min-width: 0;
+    font-size: clamp(1.15rem, 3cqi, 1.6rem);
+    font-weight: 650;
+    line-height: 1.23;
+    letter-spacing: -.035em;
+    overflow-wrap: anywhere;
+}
+
+.project-card-heading a {
+    border-radius: 4px;
+}
+
+.project-card-heading a:hover { text-decoration: underline; text-underline-offset: .16em; }
+.project-card-heading svg { display: inline-block; width: .7em; height: .7em; margin-inline-start: .35em; vertical-align: .03em; color: var(--muted-foreground); }
+.project-card-heading .workshop-status-badge { font-size: .68rem; }
+.project-card-summary { margin-top: .55rem; color: var(--muted-foreground); font-size: .85rem; line-height: 1.55; overflow-wrap: anywhere; }
+.project-card-activity { margin-block: 1.3rem 1.05rem; }
+.project-card-activity h4 { margin-bottom: .35rem; font-size: .76rem; font-weight: 650; }
+.project-card-activity > p { color: var(--muted-foreground); font-size: .78rem; line-height: 1.9; }
+.project-card-activity li + li { border-top: 1px solid color-mix(in oklab, var(--border) 60%, transparent); }
+.project-card-activity a {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .6rem;
+    min-height: 35px;
+    padding: .25rem .4rem;
+    border-radius: 5px;
+    font-size: .78rem;
+}
+.project-card-activity a:hover { background: var(--secondary); }
+.project-card-activity svg { width: .9rem; height: .9rem; color: var(--primary); }
+.project-card-activity-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .4rem; min-width: 0; }
+.project-card-activity-title > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-card-activity-title small, .project-card-activity time { color: var(--muted-foreground); font-size: .7rem; }
+.project-card-activity time { white-space: nowrap; }
+.project-card-content > footer { margin-top: auto; }
+.project-card-content > footer > button { min-height: 36px; }
+
+.project-card-team {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border-inline-start: 1px solid var(--border);
+}
+
+:is(.project-card-artwork, .project-card-tone-options label)[data-tone="violet"] { --card-tone-light: #544477; --card-tone-dark: #24213e; }
+:is(.project-card-artwork, .project-card-tone-options label)[data-tone="ocean"] { --card-tone-light: #255978; --card-tone-dark: #152d46; }
+:is(.project-card-artwork, .project-card-tone-options label)[data-tone="forest"] { --card-tone-light: #305e55; --card-tone-dark: #173630; }
+:is(.project-card-artwork, .project-card-tone-options label)[data-tone="ember"] { --card-tone-light: #81503c; --card-tone-dark: #3f2a27; }
+:is(.project-card-artwork, .project-card-tone-options label)[data-tone="rose"] { --card-tone-light: #834566; --card-tone-dark: #42263b; }
+:is(.project-card-artwork, .project-card-tone-options label)[data-tone="slate"] { --card-tone-light: #546577; --card-tone-dark: #232d3a; }
+
+.project-card-artwork {
     position: relative;
     isolation: isolate;
-    gap: 14px;
-    padding: 20px;
-    box-shadow: none;
+    display: grid;
+    flex: 1;
+    place-items: center;
+    min-height: 190px;
+    padding: 3rem .9rem 1.4rem;
+    overflow: hidden;
+    color: #fff;
+    background: radial-gradient(ellipse at 75% 14%, var(--card-tone-light), transparent 75%), var(--card-tone-dark);
 }
-.workshop-project-grid > .project-summary-card.current {
-    border-color: color-mix(in oklab, var(--foreground) 24%, var(--border));
-    box-shadow: none;
-}
-.workshop-project-grid > .project-summary-card > header { gap: 12px; align-items: flex-start; }
-.project-summary-heading { display: flex; min-width: 0; align-items: center; gap: 10px; }
-.project-summary-heading > .workshop-project-icon { width: 34px; height: 34px; flex-shrink: 0; border-radius: 9px; }
-.project-summary-heading > h3 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; letter-spacing: -.02em; overflow-wrap: anywhere; }
-.project-summary-link { color: inherit; text-decoration: none; }
-.project-summary-link::after { position: absolute; z-index: 1; inset: 0; border-radius: .8rem; content: ""; }
-.project-summary-link:focus-visible { outline: none; }
-.project-summary-link:focus-visible::after { box-shadow: var(--workshop-focus-fill); }
-.project-summary-card > header > .workshop-status-badge { flex-shrink: 0; margin-top: 5px; font-size: 11px; }
-.workshop-project-grid > .project-summary-card > p { display: -webkit-box; min-height: 42px; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 13px; line-height: 1.6; color: var(--muted-foreground); }
-.workshop-project-grid > .project-summary-card > footer { flex-direction: row; margin: 0; padding-top: 14px; gap: 12px; }
-.workshop-project-grid > .project-summary-card > footer > .project-summary-set-current { position: relative; z-index: 2; flex-shrink: 0; min-height: 32px; margin-left: auto; font-size: 12px; }
-.project-summary-set-current:disabled { pointer-events: auto; cursor: default; }
-.workshop-project-grid > .project-summary-card > footer > .project-summary-current { min-width: 0; gap: 5px; font-size: 12px; color: var(--muted-foreground); }
-.workshop-project-grid > .project-summary-card > footer svg { width: 14px; height: 14px; }
 
-@media (max-width: 420px) {
-    .workshop-project-grid > .project-summary-card { padding: 16px; }
-    .workshop-project-grid > .project-summary-card > header { flex-wrap: wrap; gap: 8px; }
-    .project-summary-card > header > .workshop-status-badge { margin-top: 0; }
+.project-card-artwork > img {
+    position: absolute;
+    z-index: -2;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.project-card-artwork[data-cover-fit="fit"] > img { object-fit: contain; }
+.project-card-artwork[data-cover-fit="stretch"] > img { object-fit: fill; }
+
+.project-card-artwork[data-cover]::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    content: "";
+    background: linear-gradient(to bottom, rgb(0 0 0 / .72), rgb(0 0 0 / .2) 60%, rgb(0 0 0 / .54));
+}
+
+.project-card-team .project-card-artwork {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(190px, 1fr) auto;
+    padding: 0;
+}
+
+.project-card-team .project-card-emblem { margin-block-start: 1.6rem; }
+
+.project-card-team-heading {
+    position: absolute;
+    top: .8rem;
+    inset-inline: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6rem;
+}
+.project-card-team-heading strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .83rem; }
+.project-card-team-heading button { background: rgb(0 0 0 / .28); color: #fff; }
+.project-card-team-heading button:hover { background: rgb(0 0 0 / .58); color: #fff; }
+.project-card-emblem {
+    display: grid;
+    place-items: center;
+    width: 68px;
+    height: 68px;
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / .25);
+    border-radius: 19px;
+    background: rgb(0 0 0 / .30);
+    box-shadow: 0 8px 22px rgb(0 0 0 / .16);
+}
+.project-card-emblem svg { width: 32px; height: 32px; }
+.project-card-emblem > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.project-card-roster {
+    justify-self: stretch;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .4rem;
+    min-height: 52px;
+    padding: .45rem .85rem;
+}
+.project-card-roster small { color: #fff; font-size: .72rem; text-shadow: 0 1px 3px rgb(0 0 0 / .65); }
+.project-card-roster > button { background: rgb(0 0 0 / .36); color: #fff; }
+.project-card-roster > button:hover { background: rgb(0 0 0 / .58); color: #fff; }
+.project-card-roster .workshop-task-assignees { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.project-card-roster .workshop-named-assignee { --assignee-size: 38px; }
+.project-card-roster .workshop-assignee-avatar [data-slot="avatar"] { box-shadow: 0 0 0 1px rgb(255 255 255 / .28), 0 2px 5px rgb(0 0 0 / .3); }
+.project-card-roster .workshop-assignee-avatar [data-slot="avatar-fallback"] { font-size: 11px; }
+
+.project-card-appearance-dialog[data-slot="dialog-content"] {
+    width: min(28rem, calc(100% - 2rem));
+    max-width: 28rem;
+    gap: .625rem;
+}
+.project-card-appearance-dialog > [data-slot="dialog-header"] {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+}
+.project-card-appearance-dialog [data-slot="dialog-title"] { margin: 0; line-height: 1.25; overflow-wrap: anywhere; }
+.project-card-appearance-dialog [data-slot="dialog-close"] { flex: none; }
+.project-card-appearance-dialog > form { margin: 0; gap: .75rem; }
+.project-card-appearance-preview p { margin-block-start: .45rem; color: var(--muted-foreground); font-size: .75rem; }
+.project-card-appearance-preview .project-card-artwork {
+    width: 100%;
+    min-height: 0;
+    aspect-ratio: var(--project-card-preview-ratio);
+    padding: 0;
+    border-radius: 9px;
+}
+.project-card-appearance-dialog .project-card-emblem { width: 55px; height: 55px; border-radius: 15px; }
+.project-card-appearance-dialog .project-card-emblem svg { width: 26px; height: 26px; }
+.project-card-cover-control, .project-card-emblem-control { cursor: pointer; }
+.project-card-cover-control { position: absolute; inset: 0; border-radius: inherit; }
+.project-card-emblem-control { position: relative; }
+:is(.project-card-cover-control, .project-card-emblem-control):is(:focus-visible, [aria-expanded="true"]) { outline: 2px solid #fff; outline-offset: -3px; }
+@media (hover: hover) {
+    :is(.project-card-cover-control, .project-card-emblem-control):enabled:hover::after {
+        position: absolute;
+        inset: 0;
+        border: 2px solid rgb(255 255 255 / .55);
+        border-radius: inherit;
+        pointer-events: none;
+        content: "";
+    }
+}
+.project-card-image-progress {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgb(0 0 0 / .4);
+}
+.project-card-image-progress svg { width: 20px; height: 20px; }
+.project-card-appearance-options { display: flex; flex-wrap: wrap; gap: .4rem; }
+.project-card-appearance-options legend { display: block; margin-bottom: .4rem; font-size: .8rem; font-weight: 600; }
+.project-card-appearance-dialog .project-card-appearance-options > label {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 37px;
+    height: 35px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--secondary);
+    cursor: pointer;
+}
+.project-card-appearance-options label:has(:checked) { box-shadow: 0 0 0 1px var(--foreground); }
+.project-card-appearance-options label:has(:focus-visible) { outline: 2px solid var(--ring); outline-offset: 3px; }
+.project-card-appearance-options label > svg { width: 17px; height: 17px; }
+.project-card-appearance-dialog .project-card-tone-options [data-tone] { background: var(--card-tone-light); color: #fff; }
+.project-card-tone-options label:not(:has(:checked)) > svg { visibility: hidden; }
+.project-card-appearance-actions { display: flex; justify-content: end; flex-wrap: wrap; gap: .5rem; }
+
+@container (max-width: 535px) {
+    .workshop-project-card { grid-template-columns: minmax(0, 1fr); }
+    .project-card-team { border-inline-start: 0; border-top: 1px solid var(--border); }
+    .project-card-team .project-card-artwork { grid-template-rows: 156px auto; min-height: 0; }
 }

@@ -3,6 +3,22 @@
     container: workshop-main / inline-size;
 }
 
+.workshop-shell {
+    --workshop-page-max-width: 76rem;
+    --workshop-page-gutter: clamp(1rem, 1.25vw, 1.5rem);
+}
+
+.workshop-shell .workshop-standard-page {
+    width: 100%;
+    max-width: var(--workshop-page-max-width);
+    margin-inline: auto;
+    padding: clamp(1.25rem, 2.2vw, 2rem) var(--workshop-page-gutter);
+}
+
+@media (width > 1920px) {
+    .workshop-shell { --workshop-page-max-width: 87.5rem; }
+}
+
 .workshop-shell .workshop-topbar {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -221,7 +237,8 @@
 }
 
 @container workshop-main (max-width: 700px) {
-    .workshop-shell .workshop-page:not(.wiki-page, .workshop-notes-page) { padding: 24px 16px; }
+    .workshop-shell .workshop-standard-page { padding-block: 24px; }
+    .workshop-shell .workshop-page:not(.wiki-page, .workshop-standard-page) { padding: 24px 16px; }
     .workshop-shell .workshop-page-heading { flex-wrap: wrap; gap: 16px; }
     .workshop-shell .workshop-project-grid { grid-template-columns: minmax(0, 1fr); }
     .workshop-shell .workshop-project-detail-layout { grid-template-columns: minmax(0, 1fr); }

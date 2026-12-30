@@ -62,11 +62,18 @@ export function WorkshopProvider({children}: { children: ReactNode }) {
 
     // Successful create/join responses may update the cache, but local storage must never grant access.
     const addLocalOrganization = useCallback((organization: ApiOrganization) => {
-        dispatch(api.util.updateQueryData("listOrganizations", undefined, (draft) => {
-            const index = draft.findIndex(candidate => candidate.id === organization.id)
-            if (index < 0) draft.push(organization)
-            else draft[index] = organization
-        }))
+        dispatch((dispatch, getState) => {
+            const cached = api.endpoints.listOrganizations.select()(getState()).data
+            if (!cached) {
+                dispatch(api.util.upsertQueryEntries([{endpointName: "listOrganizations", arg: undefined, value: [organization]}]))
+                return
+            }
+            dispatch(api.util.updateQueryData("listOrganizations", undefined, draft => {
+                const index = draft.findIndex(candidate => candidate.id === organization.id)
+                if (index < 0) draft.push(organization)
+                else draft[index] = organization
+            }))
+        })
         return createWorkshopOrganization(organization, user)
     }, [dispatch, user])
 

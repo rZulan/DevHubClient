@@ -176,7 +176,7 @@ function BugReportsInbox({projectId, userId}: {projectId: string; userId: string
         </div>
     )
 
-    return <Tabs.Root className="workshop-page bug-page" value={archived ? "archives" : "active"} onValueChange={selectView} activationMode="manual">
+    return <Tabs.Root className="workshop-page workshop-standard-page bug-page" value={archived ? "archives" : "active"} onValueChange={selectView} activationMode="manual">
         <header className="workshop-page-heading compact bug-page-heading">
             <div className="bug-heading-view">
                 <h2>Issues</h2>

@@ -34,7 +34,7 @@ export function WorkshopOrgChartPage() {
         (!search || group.name.toLowerCase().includes(search) || directoryMemberMatches(member, search) || directoryMemberTeams(organization, member.id).some(team => team.name.toLowerCase().includes(search))))
     })).filter(group => group.members.length)
 
-    return <div className="workshop-page organization-directory directory-chart-page">
+    return <div className="workshop-page workshop-standard-page organization-directory directory-chart-page">
         <DirectoryHeading organization={organization} chart/>
         <div className="directory-chart-controls">
             <div className="directory-segment directory-chart-grouping" aria-label="Chart grouping">

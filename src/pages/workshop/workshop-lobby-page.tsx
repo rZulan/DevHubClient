@@ -963,7 +963,7 @@ function DashboardContent({personal}: {personal: boolean}) {
     const savingDashboardLabel = personal ? "Saving…" : "Publishing…"
 
     return (
-        <div className="workshop-page workshop-dashboard-page" onPointerDown={(event) => {
+        <div className="workshop-page workshop-standard-page workshop-dashboard-page" onPointerDown={(event) => {
             const target = event.target as HTMLElement
             if (target.ownerDocument === event.currentTarget.ownerDocument && !target.closest('[data-widget-id], [data-dashboard-text-editor], [role="listbox"]')) setFocusedWidgetId(undefined)
         }}>

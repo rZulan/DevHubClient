@@ -1,6 +1,6 @@
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {useId, useState, type FormEvent} from "react"
-import {ArrowRight, Building2, Link2, LoaderCircle, Plus} from "lucide-react"
+import {ArrowRight, Link2, LoaderCircle} from "lucide-react"
 
 import {Button} from "@/components/ui/button"
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,} from "@/components/ui/dialog"
@@ -36,7 +36,7 @@ export function OrganizationSetupDialog({
             {mode && (
                 <DialogContent className="workshop-modal gap-6 p-6 sm:max-w-md">
                     <div className="flex items-start gap-3 pr-4">
-                        <span className="workshop-modal-icon shrink-0" aria-hidden="true">{mode === "create" ? <Building2/> : <Link2/>}</span>
+                        {mode === "join" && <span className="workshop-modal-icon shrink-0" aria-hidden="true"><Link2/></span>}
                         <DialogHeader className="gap-1">
                             <DialogTitle className="mt-0 text-lg leading-6 font-semibold"
                                 id="workshop-modal-title">{mode === "create" ? "Create an organization" : "Join an organization"}</DialogTitle>
@@ -66,8 +66,7 @@ export function OrganizationSetupDialog({
                         )}
                         {error && <WorkshopToast variant="error">{error}</WorkshopToast>}
                         <Button className="workshop-primary-action h-11 w-full" disabled={busy} type="submit">
-                            {busy ? <LoaderCircle className="animate-spin"/> : mode === "create" ? <Plus/> :
-                                <ArrowRight/>}
+                            {busy ? <LoaderCircle className="animate-spin" aria-hidden="true"/> : mode === "join" && <ArrowRight aria-hidden="true"/>}
                             {mode === "create" ? "Create organization" : "Join organization"}
                         </Button>
                     </form>

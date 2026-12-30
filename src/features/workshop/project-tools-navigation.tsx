@@ -1,7 +1,7 @@
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent} from "react"
 import {NavLink} from "react-router-dom"
-import {ChevronRight, GripVertical, Settings2} from "lucide-react"
+import {ChevronRight, GripVertical, RefreshCw, Settings2} from "lucide-react"
 import {Popover} from "radix-ui"
 import {moveTool, normalizeToolPreferences, projectToolLabels, readToolPreferences, reorderTool, type ProjectToolId, type ToolPreferences} from "./project-tools"
 import {cn} from "@/lib/utils"
@@ -159,7 +159,9 @@ export function ProjectToolsNavigation({userId, organizationId, projectId, isPer
                     })}
                     </div>
                     <div className="sr-only" role="status" aria-live="polite">{announcement}</div>
-                    <button className="project-tools-reset" type="button" onClick={() => update(defaults())}>Restore default order and visibility</button>
+                    <button className="project-tools-reset" type="button" onClick={() => update(defaults())}>
+                        <RefreshCw aria-hidden="true"/> Restore default order and visibility
+                    </button>
                     {storageError && <WorkshopToast variant="warning">Settings apply for this session. Browser storage is unavailable.</WorkshopToast>}
                 </Popover.Content></Popover.Portal>
             </Popover.Root>

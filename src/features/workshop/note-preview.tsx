@@ -1,5 +1,5 @@
 import {useCallback, useRef, useState} from "react"
-import {Pencil, X} from "lucide-react"
+import {Pencil, Pin, PinOff, X} from "lucide-react"
 import {Button} from "@/components/ui/button"
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from "@/components/ui/dialog"
 import {NoteMarkdown} from "./note-markdown"
@@ -9,9 +9,11 @@ import {claimNoteHover, createNotePeel, type NotePeel, type NotePreviewMotion} f
 import type {StickyNote} from "./tool-documents"
 import "./note-preview.css"
 
-export function NotePreview({note, source, canEdit, animateOpening = true, initialPeel, onEdit, onClose, checklistKey}: {
+export function NotePreview({note, source, canEdit, animateOpening = true, initialPeel, onEdit, onClose, checklistKey, pinned, onTogglePin}: {
     note: StickyNote; source: HTMLElement | null; canEdit: boolean; animateOpening?: boolean; initialPeel?: NotePeel | null; onEdit?: () => void; onClose: () => void
     checklistKey?: string
+    pinned?: boolean
+    onTogglePin?: () => void
 }) {
     const paper = useRef<HTMLDivElement>(null)
     const motion = useRef<NotePreviewMotion | null>(null)
@@ -104,6 +106,9 @@ export function NotePreview({note, source, canEdit, animateOpening = true, initi
             <DialogDescription className="sr-only">Note preview</DialogDescription>
             <div className="note-preview-actions" data-closing={isClosing} data-ready={ready} data-animate={animateOpening}>
                 <Button ref={closeButton} type="button" variant="outline" onClick={close}><X/>Close</Button>
+                {onTogglePin && <Button type="button" variant="outline" disabled={isClosing} onClick={onTogglePin}>
+                    {pinned ? <><PinOff aria-hidden="true"/>Unpin note</> : <><Pin aria-hidden="true"/>Pin note</>}
+                </Button>}
                 {onEdit && <Button type="button" disabled={!canEdit || isClosing} onClick={() => {editing.current = true; onEdit()}}><Pencil/>Edit note</Button>}
             </div>
             <div ref={attachPaper} className="notes-editor-paper notes-reader-paper note-preview-paper" data-closing={isClosing}

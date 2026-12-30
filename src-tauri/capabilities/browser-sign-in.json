@@ -1,7 +1,7 @@
 {
   "identifier": "browser-sign-in",
   "windows": ["main"],
-  "remote": { "urls": ["https://dev-hub.site/*", "http://localhost:5173/*"] },
+  "remote": { "urls": ["https://zphiro.com/*", "http://localhost:5173/*"] },
   "permissions": [
     "allow-open-workshop-sign-in",
     "allow-take-workshop-sign-in",

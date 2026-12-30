@@ -35,6 +35,12 @@ export const router = createBrowserRouter([
                         }),
                     },
                     {
+                        path: "downloads",
+                        lazy: async () => ({
+                            Component: (await import("@/pages/general/downloads-page")).DownloadsPage,
+                        }),
+                    },
+                    {
                         path: "desktop/authorize",
                         lazy: async () => ({Component: (await import("@/pages/auth/desktop-authorize-page")).DesktopAuthorizePage}),
                     },

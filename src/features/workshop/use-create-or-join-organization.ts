@@ -1,4 +1,4 @@
-import {type FormEvent, useCallback, useState} from "react"
+import {type FormEvent, useCallback, useEffect, useState} from "react"
 
 import {useWorkshop} from "@/features/workshop/workshop-context"
 import {useAcceptOrganizationInviteMutation, useCreateOrganizationMutation} from "@/services/api"
@@ -7,11 +7,19 @@ import {extractInviteToken} from "./organization-invite-code"
 export type OrganizationSetupMode = "create" | "join" | null
 
 export function useCreateOrJoinOrganization(onReady: (organizationId: string) => void) {
-    const {addLocalOrganization} = useWorkshop()
+    const {addLocalOrganization, organizationById} = useWorkshop()
     const [mode, setMode] = useState<OrganizationSetupMode>(null)
     const [error, setError] = useState("")
+    const [readyOrganizationId, setReadyOrganizationId] = useState<string>()
     const [createOrganization, {isLoading: isCreating}] = useCreateOrganizationMutation()
     const [acceptOrganizationInvite, {isLoading: isJoining}] = useAcceptOrganizationInviteMutation()
+
+    useEffect(() => {
+        if (!readyOrganizationId || !organizationById(readyOrganizationId)) return
+        setReadyOrganizationId(undefined)
+        setMode(null)
+        onReady(readyOrganizationId)
+    }, [onReady, organizationById, readyOrganizationId])
 
     const openCreate = useCallback(() => {
         setError("")
@@ -42,8 +50,7 @@ export function useCreateOrJoinOrganization(onReady: (organizationId: string) =>
         try {
             const organization = await createOrganization({name, description}).unwrap()
             addLocalOrganization(organization)
-            setMode(null)
-            onReady(organization.id)
+            setReadyOrganizationId(organization.id)
         } catch {
             setError("The organization could not be created. Make sure the API is running and try again.")
         }
@@ -64,12 +71,13 @@ export function useCreateOrJoinOrganization(onReady: (organizationId: string) =>
         try {
             const joined = await acceptOrganizationInvite(inviteToken).unwrap()
             addLocalOrganization(joined)
-            setMode(null)
-            onReady(joined.id)
+            setReadyOrganizationId(joined.id)
         } catch {
             setError("This invite code is invalid or has expired.")
         }
     }
 
-    return {close, error, handleCreate, handleJoin, isCreating, isJoining, mode, openCreate, openJoin}
+    const isOpening = readyOrganizationId !== undefined
+    return {close, error, handleCreate, handleJoin, isCreating: isCreating || (isOpening && mode === "create"),
+        isJoining: isJoining || (isOpening && mode === "join"), mode, openCreate, openJoin}
 }

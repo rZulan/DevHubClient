@@ -1,5 +1,5 @@
 import {useEffect, useId, useRef, useState, type CSSProperties, type FormEvent} from "react"
-import {Check, ChevronDown, ChevronLeft, ChevronRight, ListChecks, ListTodo, LoaderCircle, Plus, Stars, Trash2} from "lucide-react"
+import {Check, ChevronDown, ChevronLeft, ChevronRight, ListChecks, ListTodo, LoaderCircle, Plus, Trash2} from "lucide-react"
 import {Button} from "@/components/ui/button"
 import {Dialog, DialogContent, DialogHeader, DialogTitle} from "@/components/ui/dialog"
 import {Input} from "@/components/ui/input"
@@ -166,7 +166,6 @@ export function SdlcSetupDialog({projectName, replacing, opener, defaultConnectT
         <DialogContent className="workshop-modal project-create-dialog sdlc-setup-dialog" aria-describedby={undefined} showCloseButton={!saving}
             onCloseAutoFocus={event => {if (opener?.isConnected) {event.preventDefault(); opener.focus({preventScroll: true})}}}>
             <DialogHeader className="project-create-header">
-                <span className="workshop-modal-icon" aria-hidden="true"><Stars/></span>
                 <DialogTitle>{action}</DialogTitle>
             </DialogHeader>
             <nav className="project-create-progress" aria-label="Roadmap setup progress">
@@ -228,7 +227,7 @@ export function SdlcSetupDialog({projectName, replacing, opener, defaultConnectT
                     <div>
                         {step > 0 && <Button disabled={saving} onClick={() => {setError(""); setStep(step - 1)}} type="button" variant="outline"><ChevronLeft/>Back</Button>}
                         <Button type="submit" disabled={!model || saving || step > 0 && invalid || lastStep && replacing && !confirmed} variant={lastStep && replacing ? "destructive" : "default"}>
-                            {lastStep ? <>{saving ? <LoaderCircle className="animate-spin"/> : <Check/>}{saving ? "Initializing…" : action}</> : <>Next<ChevronRight/></>}
+                            {lastStep ? <>{saving && <LoaderCircle className="animate-spin" aria-hidden="true"/>}{saving ? "Initializing…" : action}</> : <>Next<ChevronRight/></>}
                         </Button>
                     </div>
                 </div>

@@ -26,7 +26,7 @@ fn workshop_origin(app: &AppHandle) -> Url {
     let origin = if app.config().identifier == LOCAL_APP {
         "http://localhost:5173"
     } else {
-        "https://dev-hub.site"
+        "https://zphiro.com"
     };
     Url::parse(origin).expect("valid Workshop origin")
 }

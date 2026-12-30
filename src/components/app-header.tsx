@@ -1,4 +1,5 @@
 import {memo} from "react"
+import {Download} from "lucide-react"
 import {Link, NavLink} from "react-router-dom"
 
 import {useAppSelector} from "@/app/hooks"
@@ -20,8 +21,8 @@ export const AppHeader = memo(function AppHeader() {
         <header className="border-b bg-background/95 backdrop-blur">
             <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-3 sm:px-4">
                 <Link aria-label="Zphiro home" className="shrink-0" to="/">
-                    <BrandMark className="size-9 min-[360px]:hidden"/>
-                    <BrandWordmark alt="" className="hidden w-28 min-[360px]:block sm:w-36"/>
+                    <BrandMark className="size-9 min-[420px]:hidden"/>
+                    <BrandWordmark alt="" className="hidden w-28 min-[420px]:block sm:w-36"/>
                 </Link>
                 <div className="flex items-center gap-1 sm:gap-2">
                     <nav aria-label="Main navigation" className="flex items-center gap-1">
@@ -40,6 +41,11 @@ export const AppHeader = memo(function AppHeader() {
                         ))}
                         <Button asChild size="sm" variant="ghost">
                             <a href="https://docs.zphiro.com/">Docs</a>
+                        </Button>
+                        <Button asChild size="sm" variant="ghost">
+                            <NavLink to="/downloads" aria-label="Download" className={({isActive}) => cn(isActive && "bg-muted text-foreground")}>
+                                <Download aria-hidden="true" className="sm:hidden"/><span className="hidden sm:inline">Download</span>
+                            </NavLink>
                         </Button>
                     </nav>
                     {user ? (

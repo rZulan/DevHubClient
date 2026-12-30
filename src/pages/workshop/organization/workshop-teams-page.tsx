@@ -47,7 +47,7 @@ export function WorkshopTeamsPage() {
     const editing = organization.teams.find(team => team.id === editingId)
     const clearFilters = () => {setQuery(""); setScope("all")}
 
-    return <div className="workshop-page organization-directory">
+    return <div className="workshop-page workshop-standard-page organization-directory">
         <DirectoryHeading organization={organization}>{canManage && <Button onClick={() => setIsCreating(true)}><Plus/> Create team</Button>}</DirectoryHeading>
         <div className="directory-toolbar">
             <div className="directory-segment directory-team-filter" aria-label="Filter teams">

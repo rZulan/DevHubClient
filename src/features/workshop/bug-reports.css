@@ -1,4 +1,4 @@
-.bug-page { display: flex; flex-direction: column; gap: 16px; max-width: 1500px; margin-inline: auto; container: issue-page / inline-size; }
+.bug-page { display: flex; flex-direction: column; gap: 16px; container: issue-page / inline-size; }
 .bug-page > .bug-page-heading { flex-direction: row; flex-wrap: wrap; gap: 12px; align-items: center; }
 .bug-heading-view { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .bug-heading-view > h2 { margin: 0; line-height: 1.125; }

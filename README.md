@@ -36,7 +36,9 @@ Push the source changes and the repository instructions to the branch you use on
 
 ## Workshop desktop app
 
-Install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform. The desktop app opens sign-in in the system browser from a bundled launch screen. After sign-in, it loads Workshop from `https://dev-hub.site`. Apply the `AddDesktopSignInCodes` migration and deploy the client and API together for hosted sign-in.
+Install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform. The desktop app opens sign-in in the system browser from a bundled launch screen. After sign-in, it loads Workshop from `https://zphiro.com`. Apply the `AddDesktopSignInCodes` migration and deploy the client and API together for hosted sign-in.
+
+The website’s Downloads page serves the production Windows installer at `/downloads/zphiro-workshop-windows-x64.exe`. Include the production x64 NSIS installer at that path in the published client output.
 
 For local development, start the API and the Vite client at `http://localhost:5173`, then run `npm run desktop:dev` from this folder. Use `npm run desktop:build:local` to package a local installer. Both use the separate `zhimera-workshop-dev` URL scheme and the local client and API.
 

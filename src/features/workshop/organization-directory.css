@@ -1,4 +1,4 @@
-.organization-directory { max-width: 1500px; margin-inline: auto; padding: 32px clamp(20px, 3vw, 48px) 48px; color: var(--foreground); }
+.organization-directory { color: var(--foreground); }
 .directory-heading { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 24px; }
 .directory-heading h2 { font-family: var(--workshop-font-heading); font-size: clamp(25px, 2.5vw, 32px); font-weight: 750; letter-spacing: -.045em; line-height: 1.25; }
 .directory-heading-actions { display: flex; align-items: center; gap: 20px; flex-shrink: 0; }
@@ -158,7 +158,6 @@
     .directory-heading-actions { width: 100%; justify-content: space-between; }
 }
 @media (max-width: 640px) {
-    .organization-directory { padding: 24px 16px; }
     .directory-heading { margin-bottom: 24px; }
     .directory-toolbar, .directory-chart-controls { flex-wrap: wrap; gap: 10px; }
     .directory-segment { min-height: 42px; }
