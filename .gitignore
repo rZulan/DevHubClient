@@ -7,7 +7,7 @@ dist-ssr/
 .vite/
 coverage/
 *.tsbuildinfo
-/public/downloads/*.exe
+/public/installers/*.exe
 
 # Environment files (keep the safe template)
 .env

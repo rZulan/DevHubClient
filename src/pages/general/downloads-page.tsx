@@ -2,7 +2,7 @@ import {Download, Monitor} from "lucide-react"
 import {BrandMark} from "@/components/brand-mark"
 import {Button} from "@/components/ui/button"
 
-const windowsInstaller = "/downloads/zphiro-workshop-windows-x64.exe"
+const windowsInstaller = "/installers/zphiro-workshop-windows-x64.exe"
 
 export function DownloadsPage() {
     return (
