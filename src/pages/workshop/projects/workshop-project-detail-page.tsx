@@ -1,5 +1,4 @@
 import {WorkshopSkeleton} from "@/features/workshop/workshop-skeleton"
-import {workshopQueryPending} from "@/features/workshop/workshop-query-pending"
 import {type FormEvent, type ReactNode, useState} from "react"
 import {Tabs as TabsPrimitive} from "radix-ui"
 import {
@@ -18,7 +17,6 @@ import {useAppSelector} from "@/app/hooks"
 import {Badge} from "@/components/ui/badge"
 import {Button} from "@/components/ui/button"
 import {WorkshopEmptyState} from "@/features/workshop/workshop-empty-state"
-import {Progress} from "@/components/ui/progress"
 import {getApiErrorMessage} from "@/features/auth/api-error"
 import {useWorkshop} from "@/features/workshop/workshop-context"
 import {mapApiProject} from "@/features/workshop/workshop-data"
@@ -26,17 +24,15 @@ import {ProjectEditDialog, type ProjectEditSection} from "@/features/workshop/pr
 import {readGitHubSelections} from "@/features/workshop/github-repository-selection"
 import {connectionNodeLink} from "@/features/workshop/connections/connections-model"
 import {isSdlcModel, sdlcModels} from "@/features/workshop/sdlc-models"
-import {toolDocumentStorageKey, useGetToolDocumentQuery, type ToolKey} from "@/features/workshop/tool-documents-api"
+import {ProjectToolPreviews, useProjectPreviewDocument} from "@/features/workshop/project-tool-previews"
 import type {ProjectStatus, SaveProjectInput, WorkshopProject,} from "@/features/workshop/workshop-types"
 import type {WorkshopOutletContext} from "@/layouts/workshop-layout"
 import {useUpdateProjectMutation} from "@/services/api"
 import "@/features/workshop/project-detail.css"
 
-const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-
 export function WorkshopProjectDetailPage() {
     const {projectId} = useParams()
-    const {organization, project: currentProject, projectsLoading, selectProject} = useOutletContext<WorkshopOutletContext>()
+    const {organization, project: currentProject, projectsLoading, selectProject, isPersistedOrganization} = useOutletContext<WorkshopOutletContext>()
     const user = useAppSelector((state) => state.auth.user)
     const {updateProject: updateLocalProject} = useWorkshop()
     const [isEditing, setIsEditing] = useState(false)
@@ -44,9 +40,6 @@ export function WorkshopProjectDetailPage() {
     const [saveError, setSaveError] = useState("")
     const [updateProject, {isLoading: isSaving}] = useUpdateProjectMutation()
     const matchingProject = organization.projects.find((candidate) => candidate.id === projectId)
-    const isPersistedOrganization = guidPattern.test(organization.id)
-    const roadmapKey = {organizationId: organization.id, projectId: matchingProject?.id ?? "", tool: "sdlc"} as const
-    const roadmap = useGetToolDocumentQuery(roadmapKey, {skip: !matchingProject || !isPersistedOrganization, refetchOnMountOrArgChange: true})
 
     if (!matchingProject && projectsLoading) return <div className="workshop-page"><WorkshopSkeleton layout="split" label="Loading project details…"/></div>
 
@@ -65,14 +58,8 @@ export function WorkshopProjectDetailPage() {
     const team = organization.teams.find((candidate) => project.teamIds.includes(candidate.id))
     const lead = organization.members.find((member) => member.id === project.leadUserId)
     const projectTasks = organization.tasks.filter((task) => task.projectId === project.id)
-    const completedTasks = projectTasks.filter((task) => task.status === "done").length
-    const progress = projectTasks.length > 0
-        ? Math.round((completedTasks / projectTasks.length) * 100)
-        : 0
-    const savedRoadmap = roadmap.currentData?.document
-    const model = isPersistedOrganization
-        ? savedRoadmap && "model" in savedRoadmap ? savedRoadmap.model : null
-        : localRoadmapModel(roadmapKey, user?.id ?? "current")
+    const scope = {organizationId: organization.id, projectId: project.id}
+    const previewContext = {scope, persisted: isPersistedOrganization, userId: user?.id ?? "current"}
     const canManage = organization.ownerUserId === user?.id
         || (!isPersistedOrganization && organization.ownerUserId === "current")
         || team?.leaderId === user?.id
@@ -166,7 +153,7 @@ export function WorkshopProjectDetailPage() {
 
     return (
         <div className="workshop-page project-detail-view">
-            <Link className="project-detail-back" to="../projects"><ArrowLeft/>Back to projects</Link>
+            <Link className="project-detail-back" to="../projects"><ArrowLeft/>Projects</Link>
             <header className="project-detail-header">
                 <div className="project-detail-title">
                     <div className="project-detail-title-row">
@@ -174,6 +161,7 @@ export function WorkshopProjectDetailPage() {
                         <span className="workshop-status-badge" data-status={project.status}>{project.status}</span>
                         {isCurrent && <span className="project-detail-current"><CheckCircle2 aria-hidden="true"/>Current project</span>}
                     </div>
+                    {project.summary && <p className="project-detail-summary">{project.summary}</p>}
                 </div>
                 <div className="project-detail-actions">
                     {!isCurrent && <Button size="sm" variant="outline" onClick={() => selectProject(project.id)}>Set as current</Button>}
@@ -188,41 +176,22 @@ export function WorkshopProjectDetailPage() {
                     <TabsPrimitive.Trigger value="links">Links</TabsPrimitive.Trigger>
                 </TabsPrimitive.List>
                 <TabsPrimitive.Content value="overview">
-                    <section className="project-detail-section" aria-labelledby="project-info-title">
-                        <h2 id="project-info-title">Project info</h2>
-                        <dl className="project-detail-facts">
-                            <ProjectFact label="Team" value={team?.name ?? "Team unavailable"}/>
-                            <ProjectFact label="Project lead" value={lead?.name ?? "Not assigned"}/>
-                            <ProjectFact label="Start date" value={formatDate(project.startDate)}/>
-                            <ProjectFact label="Target release" value={formatDate(project.targetDate)}/>
-                        </dl>
-                        <p className="project-detail-updated">Updated {project.updatedAt}</p>
-                    </section>
-                    <section className="project-detail-section" aria-labelledby="project-tasks-title">
-                        <div className="project-detail-section-heading">
-                            <h2 id="project-tasks-title">Tasks</h2>
-                            <Link to={`/workshop/${organization.id}/todo?project=${project.id}`} onClick={() => selectProject(project.id)}>View To-Do<ArrowUpRight/></Link>
-                        </div>
-                        {projectTasks.length > 0 ? <>
-                            <div className="project-detail-task-progress">
-                                <Progress value={progress} aria-label="Task completion" aria-valuenow={progress}/>
-                                <span>{completedTasks} of {projectTasks.length} complete</span>
-                            </div>
-                            <ul className="project-detail-task-list">{projectTasks.slice(0, 5).map(task => <li key={task.id}>
-                                <strong>{task.title}</strong>
-                                <Badge variant={task.status === "done" ? "secondary" : "outline"}>{task.status === "progress" ? "In progress" : task.status === "done" ? "Done" : "Pending"}</Badge>
-                            </li>)}</ul>
-                        </> : <p className="project-detail-empty-copy">No tasks yet.</p>}
-                    </section>
+                    <dl className="project-detail-facts project-overview-facts">
+                        <ProjectFact label="Team" value={team?.name ?? "Team unavailable"}/>
+                        <ProjectFact label="Project lead" value={lead?.name ?? "Not assigned"}/>
+                        <ProjectFact label="Start date" value={formatDate(project.startDate)}/>
+                        <ProjectFact label="Target release" value={formatDate(project.targetDate)}/>
+                    </dl>
+                    <ProjectToolPreviews key={project.id} {...previewContext} localTasks={projectTasks}/>
                 </TabsPrimitive.Content>
                 <TabsPrimitive.Content value="technical">
                     <section className="project-detail-section" aria-labelledby="project-technical-title">
                         <h2 id="project-technical-title">Technical setup</h2>
                         <dl className="project-detail-facts">
-                            <ProjectFact label="SDLC roadmap" value={workshopQueryPending(roadmap) ? "Loading…" : !roadmap.currentData && roadmap.isError ? "Unavailable" :
-                                <Link to={connectionNodeLink(roadmapKey, {kind: "sdlc"})}>{isSdlcModel(model) ? sdlcModels[model].title : "Not initialized"}</Link>}/>
+                            <RoadmapFact context={previewContext}/>
                             <ProjectFact label="Database & storage" value={project.database}/>
                             <ProjectFact label="Environments" value={project.environments.join(" · ") || "Not specified"}/>
+                            {project.updatedAt && <ProjectFact label="Last updated" value={project.updatedAt}/>}
                         </dl>
                         <div className="project-detail-stack">
                             <h3>Tech stack</h3>
@@ -255,9 +224,11 @@ function optionalValue(form: FormData, name: string) {
     return String(form.get(name) ?? "").trim() || undefined
 }
 
-function localRoadmapModel(key: ToolKey, userId: string): unknown {
-    try {return JSON.parse(localStorage.getItem(toolDocumentStorageKey(key, userId)) ?? "null")?.document?.model}
-    catch {return null}
+function RoadmapFact({context}: {context: Parameters<typeof useProjectPreviewDocument>[0]}) {
+    const {document, pending, failed} = useProjectPreviewDocument(context, "sdlc")
+    const model = document?.model
+    return <ProjectFact label="SDLC roadmap" value={pending ? "Loading…" : failed ? "Unavailable" :
+        <Link to={connectionNodeLink(context.scope, {kind: "sdlc"})}>{isSdlcModel(model) ? sdlcModels[model].title : "Not initialized"}</Link>}/>
 }
 
 function splitTags(value: FormDataEntryValue | null) {
