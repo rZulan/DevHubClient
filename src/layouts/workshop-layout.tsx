@@ -15,11 +15,13 @@ import {
     Plus,
     Settings,
     Workflow,
+    X,
 } from "lucide-react"
 import {ArrowSquareOutIcon} from "@phosphor-icons/react/dist/csr/ArrowSquareOut"
 import {CaretLeftIcon} from "@phosphor-icons/react/dist/csr/CaretLeft"
 import {CaretRightIcon} from "@phosphor-icons/react/dist/csr/CaretRight"
 import {FolderSimpleIcon} from "@phosphor-icons/react/dist/csr/FolderSimple"
+import {QRCodeCanvas} from "qrcode.react"
 import {Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useParams,} from "react-router-dom"
 
 import {useAppSelector} from "@/app/hooks"
@@ -33,7 +35,7 @@ import {UserAvatar} from "@/components/user-avatar"
 import {WorkspaceAvatar} from "@/features/workshop/workspace-avatar"
 import {Avatar, AvatarFallback, AvatarImage} from "@/components/ui/avatar"
 import {Button} from "@/components/ui/button"
-import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,} from "@/components/ui/dialog"
+import {Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle,} from "@/components/ui/dialog"
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -752,10 +754,14 @@ export function WorkshopLayout() {
             <aside aria-label="Widget picker" className="workshop-dashboard-picker-slot" ref={setDashboardPickerDock}/>
 
             <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
-                <DialogContent className="workshop-modal sm:max-w-md">
-                    <span className="workshop-modal-icon"><Link2/></span>
+                <DialogContent className="workshop-modal max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain sm:max-w-md" showCloseButton={false}>
                     <DialogHeader>
-                        <DialogTitle>Invite members</DialogTitle>
+                        <div className="flex items-center justify-between gap-3">
+                            <DialogTitle className="mt-0">Invite members</DialogTitle>
+                            <DialogClose asChild>
+                                <Button type="button" size="icon-sm" variant="ghost" aria-label="Close"><X aria-hidden="true"/></Button>
+                            </DialogClose>
+                        </div>
                         <DialogDescription>Anyone with this code or its invite link can join {organization.name}. It expires after 7
                             days.</DialogDescription>
                     </DialogHeader>
@@ -765,6 +771,10 @@ export function WorkshopLayout() {
                                 link…</div>
                         ) : inviteLink ? (
                             <>
+                                <figure className="grid justify-items-center gap-2 pb-3">
+                                    <QRCodeCanvas value={inviteLink} size={168} marginSize={4} level="M" role="img" aria-label="Organization invite QR code"/>
+                                    <figcaption className="text-center text-xs text-muted-foreground">Scan to join {organization.name}.</figcaption>
+                                </figure>
                                 <Label>Invite code</Label>
                                 <div className="workshop-invite-copy-row">
                                     <Input aria-label="Invite code" readOnly value={inviteCode}/>
