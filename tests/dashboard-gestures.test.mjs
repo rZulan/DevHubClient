@@ -21,6 +21,8 @@ function dashboard(saved, options = {}) {
   let params = new URLSearchParams(options.personal ? 'view=personal' : '')
   let mountedKey
   let nextId = 0
+  let nextFrame = 0
+  const frames = new Map()
   const react = {
     useState(initial) {
       const index = cursor++
@@ -32,7 +34,7 @@ function dashboard(saved, options = {}) {
       if (!(index in values)) values[index] = { current: initial }
       return values[index]
     },
-    useMemo: fn => fn(), useEffect: () => {},
+    useMemo: fn => fn(), useCallback: fn => fn, useEffect: () => {}, memo: component => component,
   }
   const mocks = {
     '@/features/workshop/dashboard-widget-catalog': widgetCatalog,
@@ -63,6 +65,8 @@ function dashboard(saved, options = {}) {
   vm.runInNewContext(source, {
     module, exports: module.exports,
     URLSearchParams,
+    requestAnimationFrame: callback => { frames.set(++nextFrame, callback); return nextFrame },
+    cancelAnimationFrame: id => { frames.delete(id) },
     require: name => mocks[name] ?? (name.startsWith('@/') ? new Proxy({}, { get: (_, key) => key }) : require(name)),
     document: {
       elementFromPoint: () => hit ? { closest: () => hit } : null,
@@ -91,9 +95,15 @@ function dashboard(saved, options = {}) {
   const widget = id => widgets().find(node => node.props['data-widget-id'] === id)
   const event = (x, y, options = {}) => ({ button: 0, isPrimary: true, pointerId: 1, clientX: x, clientY: y,
     preventDefault() {}, stopPropagation() {}, target: { closest: () => null },
-    currentTarget: { setPointerCapture() {}, hasPointerCapture: () => true, releasePointerCapture() {}, closest: () => ({ clientWidth: 980 }) }, ...options,
+    currentTarget: { style: { removeProperty(name) { delete this[name] } }, setPointerCapture() {}, hasPointerCapture: () => true, releasePointerCapture() {}, closest: () => ({ clientWidth: 980 }) }, ...options,
   })
-  return { all, widget, widgets, event, switchView: view => params.set('view', view), hit: value => { hit = value }, published: () => published, personalSaves: () => personalSaves, payload: () => payload, cached: () => cached, personalCached: () => personalCached, paletteRefocuses: () => paletteRefocuses }
+  const flushFrame = () => {
+    const callbacks = [...frames.values()]
+    frames.clear()
+    callbacks.forEach(callback => callback())
+    return callbacks.length
+  }
+  return { all, widget, widgets, event, flushFrame, switchView: view => params.set('view', view), hit: value => { hit = value }, published: () => published, personalSaves: () => personalSaves, payload: () => payload, cached: () => cached, personalCached: () => personalCached, paletteRefocuses: () => paletteRefocuses }
 }
 
 test('regular members can save their personal layout without publishing the organization dashboard', async () => {
@@ -101,7 +111,7 @@ test('regular members can save their personal layout without publishing the orga
   const d = dashboard(saved, {personal: true, canManage: false})
   assert.ok(d.widget('default-info-personal-tasks'))
   assert.equal(d.widget('org-note'), undefined)
-  d.all().find(node => node.props.children === 'Save personal dashboard').props.onClick()
+  d.all().find(node => node.props['aria-label'] === 'Save personal dashboard').props.onClick()
   await new Promise(setImmediate)
   assert.equal(d.personalSaves(), 1)
   assert.equal(d.published(), 0)
@@ -127,7 +137,7 @@ test('two copies of a fixed widget save independently and expose no resize handl
   assert.notEqual(widgets[0].props['data-widget-id'], widgets[1].props['data-widget-id'])
   assert.ok(widgets.every(widget => widget.props['data-widget-scope'] === 'Global'))
   assert.ok(!d.all().some(node => node.props.className?.includes('workshop-widget-resize')))
-  d.all().find(node => node.props.children === 'Save personal dashboard').props.onClick()
+  d.all().find(node => node.props['aria-label'] === 'Save personal dashboard').props.onClick()
   await new Promise(setImmediate)
   assert.equal(d.payload().widgets.length, 2)
   assert.ok(d.payload().widgets.every(widget => widget.type === 'link-teams-chip' && widget.width === 1 && widget.height === .5))
@@ -144,7 +154,7 @@ test('clicking palette widgets fills the top rows from left to right and respect
   for (let i = 0; i < 4; i++) picker().props.onAdd(item)
   d.all().find(node => node.props['data-widget-space'] === 'lower:0:0').props.onClick()
   picker().props.onAdd(item)
-  d.all().find(node => node.props.children === 'Publish for everyone').props.onClick()
+  d.all().find(node => node.props['aria-label'] === 'Publish for everyone').props.onClick()
   await new Promise(setImmediate)
   const placements = Array.from(d.payload().widgets.filter(widget => widget.type === item.type),
     ({sectionId, column, row}) => [sectionId, column, row])
@@ -162,7 +172,7 @@ test('four Quick Link cards and five chips fit across the 5-unit grid', async ()
   const row = ['1 / span 5', '6 / span 5', '11 / span 5', '16 / span 5']
   assert.deepEqual(d.widgets().map(widget => widget.props.style.gridColumn), row)
   assert.ok(d.widgets().every(widget => widget.props.style.gridRow === '1 / span 2'))
-  d.all().find(node => node.props.children === 'Publish for everyone').props.onClick()
+  d.all().find(node => node.props['aria-label'] === 'Publish for everyone').props.onClick()
   await new Promise(setImmediate)
   assert.deepEqual(Array.from(d.payload().widgets, widget => widget.column), [0, 2.5, 5, 7.5])
   assert.ok(d.payload().widgets.every(widget => widget.width === 1.25 && widget.height === 1))
@@ -186,7 +196,7 @@ test('a palette drop inserts the preview size and leaves the palette open for an
   picker().props.onDrop(item, 100, 100)
   assert.equal(d.widgets().length, 1)
   assert.equal(picker().props.open, true)
-  d.all().find(node => node.props.children === 'Save personal dashboard').props.onClick()
+  d.all().find(node => node.props['aria-label'] === 'Save personal dashboard').props.onClick()
   await new Promise(setImmediate)
   assert.equal(d.payload().widgets[0].type, 'graph-tasks')
   assert.equal(d.payload().widgets[0].width, item.defaultWidth)
@@ -206,7 +216,7 @@ test('older graphs reflow to two per row without shifting unchanged widgets', as
   assert.equal(d.widget('note').props.style.gridColumn, '17 / span 4')
   assert.equal(d.widget('note').props.style.gridRow, '4 / span 1')
   assert.equal(d.widget('activity').props.style.gridRow, '4 / span 2')
-  d.all().find(node => node.props.children === 'Publish for everyone').props.onClick()
+  d.all().find(node => node.props['aria-label'] === 'Publish for everyone').props.onClick()
   await new Promise(setImmediate)
   const dimensions = Array.from(d.payload().widgets, ({width, height}) => [width, height])
   assert.deepEqual(dimensions, [[2.5, 1], [2.5, 1.5], [2.5, 1], [1, .5]])
@@ -255,7 +265,7 @@ test('saved dashboards omit retired widgets while keeping the placement and cont
   const d = dashboard(saved)
   assert.deepEqual(d.widgets().map(widget => widget.props['data-widget-id']), ['custom'])
   assert.equal(d.widget('custom').props.style.gridColumn, '9 / span 8')
-  d.all().find(node => node.props.children === 'Publish for everyone').props.onClick()
+  d.all().find(node => node.props['aria-label'] === 'Publish for everyone').props.onClick()
   await new Promise(setImmediate)
   assert.equal(d.payload().widgets.length, 1)
   assert.equal(d.payload().widgets[0].content, content)
@@ -268,7 +278,7 @@ test('a failed personal load cannot be overwritten with the default layout', () 
   const manage = d.all().find(node => node.props['aria-label'] === 'Manage Dashboard')
   assert.equal(manage.props.disabled, true)
   manage.props.onClick()
-  assert.equal(d.all().some(node => node.props.children === 'Save personal dashboard'), false)
+  assert.equal(d.all().some(node => node.props['aria-label'] === 'Save personal dashboard'), false)
 })
 
 const gestureLayout = {
@@ -287,6 +297,7 @@ test('dragging a widget body reorders within a row and across sections without p
   d.widget(source).props.onPointerDown(d.event(100, 100))
   d.hit({ dataset: { widgetId: target } })
   d.widget(source).props.onPointerMove(d.event(300, 100))
+  d.flushFrame()
   assert.match(d.widget(source).props.className, /is-dragging/)
   assert.match(d.widget(target).props.className, /is-drop-target/)
   d.widget(source).props.onPointerUp(d.event(300, 100))
@@ -317,6 +328,22 @@ test('clicks, cancelled gestures, and releases outside a target do not reorder',
   d.widget(id).props.onPointerMove(d.event(300, 300))
   d.widget(id).props.onPointerUp(d.event(300, 300))
   assert.equal(order(), original)
+})
+
+test('widget dragging paints the latest position once per frame and cancels queued work on release', () => {
+  const d = dashboard(gestureLayout), id = 'fixture-alpha'
+  const start = d.event(100, 100)
+  d.widget(id).props.onPointerDown(start)
+  d.widget(id).props.onPointerMove(d.event(130, 100))
+  d.widget(id).props.onPointerMove(d.event(150, 110))
+  assert.equal(d.flushFrame(), 1)
+  assert.equal(start.currentTarget.style.transform, 'translate3d(50px, 10px, 0)')
+
+  d.widget(id).props.onPointerMove(d.event(160, 120))
+  d.widget(id).props.onPointerCancel(d.event(160, 120))
+  assert.equal(d.flushFrame(), 0)
+  assert.equal(start.currentTarget.style.transform, undefined)
+  assert.doesNotMatch(d.widget(id).props.className, /is-dragging/)
 })
 
 test('eight text-widget handles resize the correct axis, snap to the grid, and respect minimum size', () => {
@@ -357,7 +384,7 @@ test('left resize keeps the right edge fixed and stops at the neighboring widget
   assert.equal(d.widget('image').props.style.gridColumn, '9 / span 6')
   handle('nw').props.onKeyDown({...d.event(0, 0), key: 'ArrowUp'})
   assert.equal(d.widget('image').props.style.gridRow, '1 / span 3')
-  d.all().find(node => node.props.children === 'Publish for everyone').props.onClick()
+  d.all().find(node => node.props['aria-label'] === 'Publish for everyone').props.onClick()
   await new Promise(setImmediate)
   const restored = dashboard(d.cached())
   assert.equal(restored.widget('image').props.style.gridColumn, '9 / span 6')
@@ -380,7 +407,7 @@ test('image handles resize width and height independently and keep the new size 
   handle('s').props.onPointerUp()
   assert.equal(d.widget('image').props.style.gridColumn, '1 / span 20')
   assert.equal(d.widget('image').props.style.gridRow, '1 / span 1')
-  d.all().find(node => node.props.children === 'Publish for everyone').props.onClick()
+  d.all().find(node => node.props['aria-label'] === 'Publish for everyone').props.onClick()
   await new Promise(setImmediate)
   assert.equal(d.payload().widgets[0].width, 5)
   assert.equal(d.payload().widgets[0].height, .5)
@@ -404,7 +431,7 @@ test('widening a widget pushes both rows of neighbors into free space and restor
   assert.deepEqual(positions(), initial)
   handle().props.onPointerMove(d.event(600, 100))
   handle().props.onPointerUp()
-  d.all().find(node => node.props.children === 'Publish for everyone').props.onClick()
+  d.all().find(node => node.props['aria-label'] === 'Publish for everyone').props.onClick()
   await new Promise(setImmediate)
   assert.equal(dashboard(d.cached()).widget('bottom-b').props.style.gridColumn, '17 / span 4')
 })
@@ -428,7 +455,7 @@ test('a previously saved quarter-height widget snaps to the half-unit grid', asy
     {id: 'text', type: 'text-rows-2', sectionId: 'row', column: 0, row: 1.5, width: 2, height: .25},
   ]})
   assert.equal(d.widget('text').props.style.gridRow, '3 / span 1')
-  d.all().find(node => node.props.children === 'Publish for everyone').props.onClick()
+  d.all().find(node => node.props['aria-label'] === 'Publish for everyone').props.onClick()
   await new Promise(setImmediate)
   assert.equal(d.payload().widgets[0].height, .5)
   assert.equal(d.payload().widgets[0].row, 2)
@@ -442,6 +469,7 @@ test('a widget can slide left into an adjacent half-width gap without shrinking'
   d.widget('image').props.onPointerDown(d.event(430, 100))
   d.hit({dataset: {widgetSpace: 'row:0:2', widgetSection: 'row'}})
   d.widget('image').props.onPointerMove(d.event(245, 100))
+  d.flushFrame()
   assert.match(d.all().find(node => node.props['data-widget-space'] === 'row:0:2').props.className, /is-drop-target/)
   d.widget('image').props.onPointerUp(d.event(245, 100))
   assert.equal(d.widget('image').props.style.gridColumn, '5 / span 8')
@@ -464,12 +492,13 @@ test('a fixed chip can slide to the right edge using part of its previous footpr
   d.widget('bottom-chip').props.onPointerDown(d.event(825, 140))
   d.hit({dataset: {widgetSpace: gapId, widgetSection: 'row'}})
   d.widget('bottom-chip').props.onPointerMove(d.event(975, 140))
+  d.flushFrame()
   assert.match(d.all().find(node => node.props['data-widget-space'] === gapId).props.className, /is-drop-target/)
   d.widget('bottom-chip').props.onPointerUp(d.event(975, 140))
   assert.equal(d.widget('bottom-chip').props.style.gridColumn, '17 / span 4')
   assert.equal(d.widget('bottom-chip').props.style.gridRow, '2 / span 1')
   assert.equal(d.widget('top-chip').props.style.gridColumn, '15 / span 4')
-  d.all().find(node => node.props.children === 'Publish for everyone').props.onClick()
+  d.all().find(node => node.props['aria-label'] === 'Publish for everyone').props.onClick()
   await new Promise(setImmediate)
   assert.equal(dashboard(d.cached()).widget('bottom-chip').props.style.gridColumn, '17 / span 4')
 })
@@ -491,7 +520,7 @@ test('empty spaces exchange positions with widgets, and the layout survives publ
   assert.equal(vacated.props.style.gridRow, original.gridRow)
   // The remainder of the larger target is still a usable gap.
   assert.ok(d.all().filter(node => node.props['data-widget-space']).length >= 2)
-  const publish = d.all().find(node => node.props.children === 'Publish for everyone')
+  const publish = d.all().find(node => node.props['aria-label'] === 'Publish for everyone')
   publish.props.onClick()
   await new Promise(setImmediate)
   const restored = dashboard({ widgets: d.payload().widgets, publishedAtUtc: '2026-09-28T00:00:00Z' })
@@ -520,7 +549,7 @@ test('publishing slot four immediately updates the view while the old query is s
   d.widget('three').props.onPointerMove(d.event(300, 100))
   d.widget('three').props.onPointerUp(d.event(300, 100))
   assert.equal(d.widget('three').props.style.gridColumn, '13 / span 4')
-  d.all().find(node => node.props.children === 'Publish for everyone').props.onClick()
+  d.all().find(node => node.props['aria-label'] === 'Publish for everyone').props.onClick()
   await new Promise(setImmediate)
   assert.ok(!d.widget('three').props.className.includes('is-editing'))
   assert.equal(d.widget('three').props.style.gridColumn, '13 / span 4')
@@ -537,7 +566,7 @@ test('a saved compact members widget grows without moving neighboring custom wid
   assert.equal(d.widget('note').props.style.gridRow, '2 / span 1')
   assert.equal(d.widget('presence').props.style.gridColumn, '9 / span 6')
   assert.equal(d.widget('presence').props.style.gridRow, '1 / span 2')
-  d.all().find(node => node.props.children === 'Publish for everyone').props.onClick()
+  d.all().find(node => node.props['aria-label'] === 'Publish for everyone').props.onClick()
   await new Promise(setImmediate)
   assert.equal(d.payload().widgets.find(widget => widget.id === 'presence').height, 1)
 })
@@ -555,7 +584,7 @@ test('changing the widget gap previews it, and only save updates the active dash
   assert.equal(gap(), '12px')
   d.all().find(node => node.props['aria-label'] === 'Manage Dashboard').props.onClick()
   slider().props.onChange({currentTarget: {valueAsNumber: 10}})
-  d.all().find(node => node.props.children === 'Save personal dashboard').props.onClick()
+  d.all().find(node => node.props['aria-label'] === 'Save personal dashboard').props.onClick()
   await new Promise(setImmediate)
   assert.equal(d.payload().widgetGap, 10)
   assert.equal(gap(), '10px')
@@ -570,7 +599,7 @@ test('reset restores the standard draft without publishing and discard keeps the
   }
   const d = dashboard(saved)
   assert.ok(d.widget('custom-note'))
-  const reset = d.all().find(node => [node.props.children].flat().some(child => typeof child === 'string' && child.trim() === 'Reset to default'))
+  const reset = d.all().find(node => node.props['aria-label'] === 'Reset to default')
   assert.ok(reset)
   reset.props.onClick()
   assert.equal(d.all().find(node => node.props.type === 'range').props.value, 20)

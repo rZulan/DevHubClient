@@ -3,7 +3,7 @@ import {useBuiltInConnectionQuery} from "./connections/connections-api"
 import {workshopQueryPending} from "@/features/workshop/workshop-query-pending"
 import {useEffect, useRef, useState, type ReactNode, type Ref} from "react"
 import {Link} from "react-router-dom"
-import {Pie, PieChart} from "recharts"
+import {Bar, BarChart, Pie, PieChart, XAxis, YAxis, type BarShapeProps} from "recharts"
 import {ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig} from "@/components/ui/chart"
 import {DashboardMemberPresence} from "./dashboard-member-presence"
 import {dashboardMemberTeams, dashboardWidgetTeam, type DashboardDataContext} from "./dashboard-placeholders"
@@ -28,19 +28,21 @@ function comparisonMetrics(pending: number, finished: number, finishedLabel = "F
     return [{name: "Pending", value: pending, color: "pending"}, {name: finishedLabel, value: finished, color: "finished"}]
 }
 
+function ComparisonBar({background, x, y, width, height, fill, payload}: BarShapeProps) {
+    const metric: Metric | undefined = payload
+    if (!background || background.x === null || !metric) return null
+
+    return <g aria-hidden="true">
+        <rect className="dashboard-comparison-track" x={background.x} y={y} width={background.width} height={height} rx={height / 2}/>
+        {width > 0 && <rect x={x} y={y} width={width} height={height} rx={height / 2} fill={fill}/>}
+        <text className="dashboard-comparison-label" x={background.x} y={y - 6}>{metric.name}</text>
+        <text className="dashboard-comparison-value" x={background.x + background.width} y={y - 6} textAnchor="end">{metric.value.toLocaleString()}</text>
+    </g>
+}
+
 function MetricChart({items, pie = false}: {items: Metric[]; pie?: boolean}) {
     const total = items.reduce((sum, item) => sum + item.value, 0)
     if (!total) return <p className="dashboard-widget-empty">No records to chart.</p>
-    if (!pie) {
-        const max = Math.max(...items.map(item => item.value))
-        return <ul className="dashboard-comparison" aria-label="Chart values">{items.map(item => <li key={item.name}>
-            <div className="dashboard-comparison-label"><span>{item.name}</span><strong>{item.value.toLocaleString()}</strong></div>
-            <div className="dashboard-comparison-track" aria-hidden="true">
-                {item.value > 0 && <span style={{inlineSize: `${item.value / max * 100}%`, background: `var(--dashboard-chart-${item.color})`}}/>}
-            </div>
-        </li>)}</ul>
-    }
-
     const config: ChartConfig = {value: {label: "Count"}}
     const chart = items.map((item, index) => {
         const key = `status${index}`
@@ -48,6 +50,22 @@ function MetricChart({items, pie = false}: {items: Metric[]; pie?: boolean}) {
         config[key] = {label: item.name, color}
         return {...item, key, color, fill: `var(--color-${key})`}
     })
+
+    if (!pie) {
+        const max = Math.max(...items.map(item => item.value))
+        return <>
+            <ChartContainer config={config} className="dashboard-comparison-chart">
+                <BarChart accessibilityLayer data={chart} layout="vertical" margin={{top: 14, right: 0, bottom: 0, left: 0}}>
+                    <XAxis type="number" hide domain={[0, max]}/>
+                    <YAxis type="category" dataKey="name" hide/>
+                    <ChartTooltip cursor={false} content={<ChartTooltipContent nameKey="key" hideLabel/>}/>
+                    <Bar dataKey="value" shape={ComparisonBar} maxBarSize={9} isAnimationActive={false}/>
+                </BarChart>
+            </ChartContainer>
+            <ul className="sr-only" aria-label="Chart values">{items.map(item => <li key={item.name}>{item.name} {item.value.toLocaleString()}</li>)}</ul>
+        </>
+    }
+
     return <div className="dashboard-metrics">
         <div className="dashboard-chart-ring">
             <ChartContainer config={config} className="dashboard-chart">

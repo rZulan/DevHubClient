@@ -5727,22 +5727,6 @@
         font-size: 0.8125rem;
     }
 
-    .workshop-dashboard-heading > [data-slot="badge"] {
-        display: inline-flex;
-        align-items: center;
-        gap: .4rem;
-        border-color: var(--border);
-        color: var(--muted-foreground);
-    }
-
-    .workshop-dashboard-heading > [data-slot="badge"] i {
-        width: .4rem;
-        height: .4rem;
-        border-radius: 999px;
-        background: #22c55e;
-        box-shadow: 0 0 0 3px color-mix(in oklab, #22c55e 15%, transparent);
-    }
-
     .workshop-dashboard-layout {
         display: grid;
         margin-top: 2.25rem;
@@ -6206,56 +6190,30 @@
         width: .82rem;
     }
 
-    .workshop-dashboard-editor-bar {
+    .workshop-dashboard-heading.is-editing {
         position: sticky;
+        top: 0;
         z-index: 10;
-        top: -.1rem;
-        display: flex;
-        margin-top: 1.3rem;
         align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        border: 1px solid color-mix(in oklab, var(--primary) 30%, var(--border));
-        border-radius: .75rem;
+        flex-wrap: wrap;
+        gap: .55rem 1rem;
         background: color-mix(in oklab, var(--background) 90%, transparent);
-        padding: .65rem .75rem;
-        box-shadow: 0 8px 24px color-mix(in oklab, black 10%, transparent);
         backdrop-filter: blur(14px);
     }
 
-    .workshop-dashboard-editor-bar > div {
+    .workshop-dashboard-heading.is-editing .workshop-dashboard-heading-actions {
+        min-width: 0;
+        flex-wrap: wrap;
+        margin-inline-start: auto;
+    }
+
+    .workshop-dashboard-editor-bar {
         display: flex;
+        min-width: 0;
+        flex-wrap: wrap;
         align-items: center;
+        justify-content: flex-end;
         gap: .55rem;
-    }
-
-    .workshop-dashboard-editor-bar > div:first-child > svg {
-        width: 1rem;
-        color: var(--primary);
-    }
-
-    .workshop-dashboard-editor-bar > div:first-child > span {
-        display: flex;
-        flex-direction: column;
-    }
-
-    .workshop-dashboard-editor-bar strong {
-        font-size: 0.875rem;
-    }
-
-    .workshop-dashboard-editor-bar small {
-        color: var(--muted-foreground);
-        font-size: 0.75rem;
-    }
-
-    .workshop-dashboard-editor-bar [data-slot="button"] {
-        gap: .35rem;
-        cursor: pointer;
-        font-size: 0.8125rem;
-    }
-
-    .workshop-dashboard-editor-bar [data-slot="button"] svg {
-        width: .72rem;
     }
 
     .workshop-dashboard-publish-error {
@@ -6408,21 +6366,31 @@
         opacity: .65;
         z-index: 10;
         pointer-events: none;
+        will-change: transform;
     }
 
     .workshop-widget.is-dragging * {
         pointer-events: none;
     }
 
-    .workshop-widget.is-drop-target, .workshop-widget-add-space.is-drop-target {
+    .workshop-widget-add-space.is-drop-target {
         outline: 2px solid var(--primary);
         outline-offset: 4px;
         border-radius: .85rem;
     }
 
-    .workshop-widget.is-focused, .workshop-widget.is-resizing {
-        outline: 1px solid var(--primary);
-        border-radius: .85rem;
+    .workshop-widget.is-editing:focus-visible {
+        outline: none;
+    }
+
+    .workshop-widget:is(.is-drop-target, .is-editing:focus-visible)::after {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        border-radius: var(--dashboard-widget-radius, 5px);
+        background: color-mix(in oklab, var(--primary) 12%, transparent);
+        pointer-events: none;
+        content: "";
     }
 
     .workshop-widget-add-space {
@@ -7572,14 +7540,6 @@
             display: none;
         }
 
-        .workshop-dashboard-editor-bar {
-            align-items: stretch;
-            flex-direction: column;
-        }
-
-        .workshop-dashboard-editor-bar > div:last-child {
-            justify-content: flex-end;
-        }
     }
 
     @media (max-width: 560px) {
@@ -7677,15 +7637,6 @@
         .workshop-dashboard-heading-actions {
             width: 100%;
             justify-content: space-between;
-        }
-
-        .workshop-dashboard-editor-bar > div:last-child {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-        }
-
-        .workshop-dashboard-editor-bar > div:last-child > [data-slot="button"]:last-child {
-            grid-column: 1 / -1;
         }
 
         .workshop-widget-library-content section > div {

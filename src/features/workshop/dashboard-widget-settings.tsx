@@ -6,13 +6,13 @@ import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Dia
 import {Input} from "@/components/ui/input"
 import {Textarea} from "@/components/ui/textarea"
 import {WorkshopSelect} from "./workshop-select"
-import {ensureGoogleFont, googleFonts, isShapeFont, systemFonts} from "./shape-fonts"
+import {ensureGoogleFont, googleFonts, isGoogleFont, isShapeFont, systemFonts} from "./shape-fonts"
 import {importDashboardFont, useDashboardFontLibrary} from "./dashboard-font-library"
 import {dashboardImageFit, dashboardImageFits, dashboardImageSource, prepareDashboardImage, type DashboardImageFit} from "./dashboard-image"
 import {dashboardWidgetAppearanceStyle} from "./dashboard-widget-appearance"
 import {dashboardEditorSelection, readDashboardEditor, selectDashboardEditorText, writeDashboardEditor} from "./dashboard-rich-text-dom"
-import {cleanDashboardTextStyle, dashboardFontSizes, dashboardFormattingRange, dashboardTextRuns, dashboardTextStyle, editDashboardRowText, extraDashboardFonts, replaceDashboardRuns, resolveDashboardTextRuns, sliceDashboardRuns, type DashboardTextRow as TextRow, type DashboardTextStyle, type TextRange} from "./dashboard-text-format"
-import {dashboardMemberTeams, dashboardPlaceholderValues, type DashboardDataContext} from "./dashboard-placeholders"
+import {cleanDashboardTextStyle, dashboardFontSizes, dashboardFontStack, dashboardFormattingRange, dashboardTextRuns, dashboardTextStyle, editDashboardRowText, extraDashboardFonts, replaceDashboardRuns, resolveDashboardTextRuns, sliceDashboardRuns, type DashboardTextRow as TextRow, type DashboardTextStyle, type TextRange} from "./dashboard-text-format"
+import {dashboardMemberTeams, dashboardPlaceholderSuggestions, dashboardPlaceholderValues, type DashboardDataContext} from "./dashboard-placeholders"
 import {useListDashboardTodosQuery, type Todo} from "./todo-api"
 import {todoTaskAssignedTo} from "./todo-assignment"
 import type {DashboardWidget, DashboardWidgetAppearance} from "./workshop-types"
@@ -111,6 +111,26 @@ const characterControls = [
     {key: "strikethrough", label: "Strikethrough", icon: Strikethrough},
 ] as const
 
+function DashboardFontPreview({font, children}: {font: string; children: ReactNode}) {
+    const label = useRef<HTMLSpanElement>(null)
+    useEffect(() => {
+        if (!isShapeFont(font) || !isGoogleFont(font) || !label.current) return
+        if (typeof IntersectionObserver === "undefined") {
+            ensureGoogleFont(font)
+            return
+        }
+        // The dropdown keeps its closed options detached from the page.
+        const observer = new IntersectionObserver(([entry]) => {
+            if (!entry?.isIntersecting) return
+            ensureGoogleFont(font)
+            observer.disconnect()
+        })
+        observer.observe(label.current)
+        return () => observer.disconnect()
+    }, [font])
+    return <span ref={label} style={{fontFamily: dashboardFontStack(font)}}>{children}</span>
+}
+
 function InlineDashboardTextRow({row, label, displayRow, active, openOnDoubleClick, onOpen, onClose, onChange, maxLength, teamControl, importedFonts}: {
     row: TextRow; label: string; displayRow: TextRow; active: boolean; openOnDoubleClick?: boolean
     onOpen: () => void; onClose: () => void; onChange: (changes: Partial<TextRow>) => void
@@ -125,6 +145,9 @@ function InlineDashboardTextRow({row, label, displayRow, active, openOnDoubleCli
     const restoreFocus = useRef(false)
     const lastSelection = useRef<TextRange | undefined>(undefined)
     const [selection, setSelection] = useState<TextRange>()
+    const suggestionsId = useId()
+    const [suggestionIndex, setSuggestionIndex] = useState(0)
+    const [suggestionsDismissed, setSuggestionsDismissed] = useState(false)
     const [fontNotice, setFontNotice] = useState("")
     const [importing, setImporting] = useState(false)
 
@@ -174,6 +197,8 @@ function InlineDashboardTextRow({row, label, displayRow, active, openOnDoubleCli
     function saveInput() {
         const edit = readEdit()
         if (!edit) return
+        setSuggestionIndex(0)
+        setSuggestionsDismissed(false)
         if (edit.text.length <= maxLength) {
             onChange({text: edit.text, runs: edit.runs})
             if (edit.range) rememberSelection(edit.range)
@@ -186,11 +211,12 @@ function InlineDashboardTextRow({row, label, displayRow, active, openOnDoubleCli
         onChange({text: runs.map(run => run.text).join(""), runs})
     }
 
-    function insertText(value: string) {
+    function insertText(value: string, replacement?: TextRange) {
         const edit = readEdit()
         if (!edit) return
-        const range = edit.range ?? {start: edit.text.length, end: edit.text.length}
+        const range = replacement ?? edit.range ?? {start: edit.text.length, end: edit.text.length}
         const available = maxLength - (edit.text.length - range.end + range.start)
+        if (replacement && value.length > available) return
         const text = value.replaceAll("\r\n", "\n").replaceAll("\r", "\n").slice(0, Math.max(0, available)).replace(/[\uD800-\uDBFF]$/, "")
         if (!text) return
         const [previous] = sliceDashboardRuns(edit.runs, Math.max(0, range.start - 1), Math.max(1, range.start))
@@ -241,12 +267,23 @@ function InlineDashboardTextRow({row, label, displayRow, active, openOnDoubleCli
     const common = <Key extends keyof DashboardTextStyle>(key: Key) => styles.every(style => style[key] === styles[0][key]) ? styles[0][key] : undefined
     const fontValue = common("font")
     const fontUnavailable = fontValue?.startsWith("dashboard-font-") && !importedFonts.some(font => font.id === fontValue)
+    const suggestions = active && !suggestionsDismissed && selection && selection.start === selection.end
+        ? dashboardPlaceholderSuggestions(row.text, selection.start) : undefined
+    const visibleOptions = suggestions?.options.filter(([key]) => row.text.length - (suggestions.range.end - suggestions.range.start) + key.length + 2 <= maxLength) ?? []
+    const activeOption = Math.min(suggestionIndex, visibleOptions.length - 1)
+    function choosePlaceholder(key: string) {
+        if (!suggestions) return
+        insertText(`%${key}%`, suggestions.range)
+        setSuggestionIndex(0)
+    }
     const anchor = active && <Popover.Anchor className="dashboard-text-toolbar-anchor" aria-hidden="true"/>
     return <Popover.Root open={active} onOpenChange={open => {if (!open) onClose()}}>
         {!openOnDoubleClick && anchor}
         <div ref={rowElement} className="dashboard-text-inline" data-dashboard-text-editor style={{textAlign: alignment}}>
             {openOnDoubleClick && anchor}
             {active ? <div ref={editor} contentEditable="plaintext-only" role="textbox" aria-multiline="true" aria-label={`${label} text`}
+                           aria-autocomplete="list" aria-controls={visibleOptions.length ? suggestionsId : undefined}
+                           aria-activedescendant={activeOption >= 0 ? `${suggestionsId}-${activeOption}` : undefined}
                            className="dashboard-text-editable" data-empty={!row.text || undefined} data-placeholder={`Enter ${label.toLowerCase()} text`}
                            onInput={event => { if (!(event.nativeEvent as InputEvent).isComposing) saveInput() }}
                            onCompositionEnd={saveInput}
@@ -254,6 +291,14 @@ function InlineDashboardTextRow({row, label, displayRow, active, openOnDoubleCli
                            onDrop={event => {event.preventDefault(); insertText(event.dataTransfer.getData("text/plain"))}}
                            onKeyDown={event => {
                                if (event.nativeEvent.isComposing) return
+                               if (visibleOptions.length && ["ArrowDown", "ArrowUp", "Enter", "Escape"].includes(event.key)) {
+                                   event.preventDefault()
+                                   event.stopPropagation()
+                                   if (event.key === "Enter") choosePlaceholder(visibleOptions[activeOption][0])
+                                   else if (event.key === "Escape") setSuggestionsDismissed(true)
+                                   else setSuggestionIndex((activeOption + (event.key === "ArrowDown" ? 1 : -1) + visibleOptions.length) % visibleOptions.length)
+                                   return
+                               }
                                if (event.key === "Tab" && !event.shiftKey && firstControl.current) {
                                    event.preventDefault()
                                    firstControl.current.focus()
@@ -277,8 +322,16 @@ function InlineDashboardTextRow({row, label, displayRow, active, openOnDoubleCli
                                  if (event.target instanceof Node && rowElement.current?.contains(event.target)) event.preventDefault()
                              }} onEscapeKeyDown={event => {
                                  event.preventDefault()
-                                 finish()
+                                 if (visibleOptions.length) setSuggestionsDismissed(true)
+                                 else finish()
                              }}>
+                {visibleOptions.length > 0 && <div id={suggestionsId} className="dashboard-placeholder-suggestions" role="listbox" aria-label="Placeholders">
+                    {visibleOptions.map(([key, description], index) => <button key={key} id={`${suggestionsId}-${index}`} type="button"
+                        role="option" aria-selected={index === activeOption} tabIndex={-1}
+                        onMouseDown={event => event.preventDefault()} onClick={() => choosePlaceholder(key)}>
+                        <code>%{key}%</code><span>{description}</span>
+                    </button>)}
+                </div>}
                 <div className="dashboard-text-toolbar-buttons" role="group" aria-label="Text style">
                     {characterControls.map(({key, label, icon: Icon}) =>
                         <Button key={key} ref={key === "bold" ? firstControl : undefined} type="button" size="icon-xs" variant="ghost"
@@ -300,9 +353,15 @@ function InlineDashboardTextRow({row, label, displayRow, active, openOnDoubleCli
                     {dashboardFontSizes.map(size => <option key={size} value={size}>{size} px</option>)}
                 </WorkshopSelect>
                 <WorkshopSelect aria-label="Font family" value={fontValue ?? "default"} onValueChange={value => format({font: value === "default" ? undefined : value})}>
-                    <option value="default">Default</option><option value="serif">Serif</option><option value="mono">Monospace</option>
-                    {[...systemFonts, ...Object.keys(extraDashboardFonts), ...googleFonts].map(font => <option key={font} value={font}>{font}</option>)}
-                    {importedFonts.map(font => <option key={font.id} value={font.id}>{font.name} (imported)</option>)}
+                    <option value="default">Default</option>
+                    <option value="serif"><DashboardFontPreview font="serif">Serif</DashboardFontPreview></option>
+                    <option value="mono"><DashboardFontPreview font="mono">Monospace</DashboardFontPreview></option>
+                    {[...systemFonts, ...Object.keys(extraDashboardFonts), ...googleFonts].map(font => <option key={font} value={font}>
+                        <DashboardFontPreview font={font}>{font}</DashboardFontPreview>
+                    </option>)}
+                    {importedFonts.map(font => <option key={font.id} value={font.id}>
+                        <DashboardFontPreview font={font.id}>{font.name} (imported)</DashboardFontPreview>
+                    </option>)}
                     {fontUnavailable && <option value={fontValue} disabled>Imported font unavailable</option>}
                 </WorkshopSelect>
                 <div className="dashboard-text-toolbar-buttons" role="group" aria-label="Text color">
@@ -468,7 +527,7 @@ function DashboardImageEditor({variant, settings, context, appearance, onApply, 
                     <DashboardImageFrame key={url} variant={variant} url={url} fit={fit} alt={alt}
                         caption={<DashboardCaptionText row={displayDashboardRow(caption, values, "Add caption")}/>}/>
                 </div>
-                <input ref={input} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={event => {
+                <input ref={input} hidden type="file" accept="image/png,image/jpeg,image/webp,image/gif,.gif" onChange={event => {
                     void chooseFile(event.currentTarget.files?.[0])
                     event.currentTarget.value = ""
                 }}/>
@@ -479,7 +538,7 @@ function DashboardImageEditor({variant, settings, context, appearance, onApply, 
                         void chooseFile(event.dataTransfer.files[0])
                     }}>
                     <Upload aria-hidden="true"/>
-                    <span><strong>Drop an image or browse</strong><small>PNG, JPEG or WebP · up to 10 MB</small></span>
+                    <span><strong>Drop an image or browse</strong><small>PNG, JPEG or WebP up to 10 MB · GIF up to 128 KiB</small></span>
                 </button>
                 {reading && <small role="status">Preparing image…</small>}
                 {uploaded && !reading && <small className="dashboard-image-editor-filename" data-tooltip={filename}>{filename || "Uploaded image"}</small>}

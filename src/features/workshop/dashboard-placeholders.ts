@@ -45,6 +45,19 @@ export const dashboardPlaceholders = {
     },
 } as const
 
+const placeholderOptions = Object.values(dashboardPlaceholders).flatMap(group => Object.entries(group))
+
+export function dashboardPlaceholderSuggestions(text: string, caret: number) {
+    const matches = text.slice(0, caret).matchAll(/%[a-z_]+%|%([a-z_]*)$/gi)
+    const partial = [...matches].at(-1)
+    if (!partial || partial[1] === undefined) return
+    const prefix = partial[1].toLowerCase()
+    const options = placeholderOptions.filter(([key]) => key.startsWith(prefix)).slice(0, 8)
+    if (!options.length) return
+    const suffix = /^[a-z_]*%/i.exec(text.slice(caret))?.[0] ?? ""
+    return {options, range: {start: partial.index, end: caret + suffix.length}}
+}
+
 export function dashboardMemberTeams({organization, userId}: DashboardDataContext) {
     const member = organization.members.find(item => item.id === userId)
     return organization.teams.filter(team => team.memberIds.includes(userId) || member?.teamIds.includes(team.id))

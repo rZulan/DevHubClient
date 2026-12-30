@@ -3,7 +3,7 @@ import {workshopQueryPending} from "@/features/workshop/workshop-query-pending"
 import {WorkshopToast} from "@/features/workshop/workshop-toast"
 import {WorkshopEmptyState} from "@/features/workshop/workshop-empty-state"
 import {getDashboardView, setDashboardView} from "@/features/workshop/dashboard-view"
-import {type CSSProperties, type DragEvent, type PointerEvent, useEffect, useMemo, useRef, useState} from "react"
+import {type CSSProperties, type DragEvent, type PointerEvent, memo, useCallback, useEffect, useMemo, useRef, useState} from "react"
 import {
     LayoutDashboard,
     Plus,
@@ -64,9 +64,13 @@ type WidgetLayout = {
 }
 type WidgetMoveGesture = {
     id: string
+    element: HTMLElement
     pointerId: number
     x: number
     y: number
+    clientX: number
+    clientY: number
+    frame: number | null
     active: boolean
     columnStep: number
     rowStep: number
@@ -497,7 +501,6 @@ function DashboardContent({personal}: {personal: boolean}) {
     const [dropTargetId, setDropTargetId] = useState<string>()
     const nativePaletteItem = useRef<DashboardCatalogItem | null>(null)
     const paletteWindow = useDashboardPaletteWindow(isEditing, closeWidgetLibrary)
-    const [dragOffset, setDragOffset] = useState({x: 0, y: 0})
     const resizeGesture = useRef<{
         id: string;
         pointerId: number;
@@ -509,6 +512,8 @@ function DashboardContent({personal}: {personal: boolean}) {
         columnStep: number;
         rowStep: number;
         corner: string
+        dx?: number
+        dy?: number
     } | null>(null)
     const [resizingWidgetId, setResizingWidgetId] = useState<string>()
     const [publishError, setPublishError] = useState("")
@@ -533,6 +538,17 @@ function DashboardContent({personal}: {personal: boolean}) {
         setDashboardEditing?.(isEditing || isPublishing)
         return () => setDashboardEditing?.(false)
     }, [isEditing, isPublishing, setDashboardEditing])
+    useEffect(() => {
+        if (!isEditing) return
+        return () => {
+            const gesture = moveGesture.current
+            if (!gesture) return
+            moveGesture.current = null
+            if (gesture.frame !== null) cancelAnimationFrame(gesture.frame)
+            gesture.element.style.removeProperty("transform")
+            if (gesture.element.hasPointerCapture(gesture.pointerId)) gesture.element.releasePointerCapture(gesture.pointerId)
+        }
+    }, [isEditing])
     const defaults = personal ? defaultPersonalWidgets : defaultDashboardWidgets
 
     useEffect(() => {
@@ -562,6 +578,7 @@ function DashboardContent({personal}: {personal: boolean}) {
         if (!canManageDashboard || dashboardLoading || dashboardError) return
         setLibraryOpen(false)
         setWidgetInsertTarget(undefined)
+        setDraggedWidgetId(undefined)
         setDropTargetId(undefined)
         setDraftWidgets(captureWidgetPositions(publishedWidgets).map(normalizeWidget))
         setDraftWidgetGap(savedWidgetGap)
@@ -717,9 +734,13 @@ function DashboardContent({personal}: {personal: boolean}) {
         suppressWidgetClick.current = false
         moveGesture.current = {
             id: widgetId,
+            element: event.currentTarget,
             pointerId: event.pointerId,
             x: event.clientX,
             y: event.clientY,
+            clientX: event.clientX,
+            clientY: event.clientY,
+            frame: null,
             active: false,
             ...gridStep(event.currentTarget.closest<HTMLElement>('.workshop-widget-grid')!),
         }
@@ -823,28 +844,38 @@ function DashboardContent({personal}: {personal: boolean}) {
     function moveWidgetPointer(event: PointerEvent<HTMLElement>) {
         const gesture = moveGesture.current
         if (!gesture || gesture.pointerId !== event.pointerId) return
-        const x = event.clientX - gesture.x
-        const y = event.clientY - gesture.y
-        if (!gesture.active && Math.hypot(x, y) < 5) return
-        gesture.active = true
-        suppressWidgetClick.current = true
-        setDraggedWidgetId(gesture.id)
-        setDragOffset({x, y})
-        setDropTargetId(widgetMoveTarget(gesture, event.clientX, event.clientY)?.id)
+        if (!gesture.active) {
+            if (Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < 5) return
+            gesture.active = true
+            suppressWidgetClick.current = true
+            setDraggedWidgetId(gesture.id)
+        }
+        gesture.clientX = event.clientX
+        gesture.clientY = event.clientY
+        if (gesture.frame !== null) return
+        // The moving card only changes position. Keep that update out of React's render cycle.
+        gesture.frame = requestAnimationFrame(() => {
+            gesture.frame = null
+            const {clientX, clientY, x, y} = gesture
+            const target = widgetMoveTarget(gesture, clientX, clientY)
+            gesture.element.style.transform = `translate3d(${clientX - x}px, ${clientY - y}px, 0)`
+            setDropTargetId(target?.id)
+        })
     }
 
     function finishWidgetMove(event: PointerEvent<HTMLElement>, cancelled = false) {
         const gesture = moveGesture.current
         if (!gesture || gesture.pointerId !== event.pointerId) return
         moveGesture.current = null
+        if (gesture.frame !== null) cancelAnimationFrame(gesture.frame)
         if (gesture.active && !cancelled) {
             const target = widgetMoveTarget(gesture, event.clientX, event.clientY)
             if (target?.space) dropWidgetIntoSpace(gesture.id, target.space)
             else if (target?.id) dropWidget(gesture.id, target.id)
         }
+        gesture.element.style.removeProperty("transform")
         setDraggedWidgetId(undefined)
         setDropTargetId(undefined)
-        setDragOffset({x: 0, y: 0})
         if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
     }
 
@@ -870,8 +901,11 @@ function DashboardContent({personal}: {personal: boolean}) {
         const gesture = resizeGesture.current
         if (!gesture || gesture.pointerId !== event.pointerId) return
         event.stopPropagation()
-        const dx = Math.round((event.clientX - gesture.x) / (gesture.columnStep * columnsPerResizeStep)) * columnsPerResizeStep
-        const dy = Math.round((event.clientY - gesture.y) / gesture.rowStep)
+        const dx = /[ew]/.test(gesture.corner) ? Math.round((event.clientX - gesture.x) / (gesture.columnStep * columnsPerResizeStep)) * columnsPerResizeStep : 0
+        const dy = /[ns]/.test(gesture.corner) ? Math.round((event.clientY - gesture.y) / gesture.rowStep) : 0
+        if (dx === gesture.dx && dy === gesture.dy) return
+        gesture.dx = dx
+        gesture.dy = dy
         applyWidgetPlacements(resizeWidgetPlacements(gesture.layout, gesture.id, gesture.placement, gesture.template, gesture.corner, dx, dy))
     }
 
@@ -917,20 +951,48 @@ function DashboardContent({personal}: {personal: boolean}) {
         }
     }
 
-    const dashboardOrganization = presencePreview ? {...organization, members: [...members, ...presencePreview.items.map(member =>
-        mapWorkshopMember(member, organization.roles, presenceByUserId?.get(member.id.toLowerCase())))]} : organization
-    const widgetContext: DashboardDataContext = {organization: dashboardOrganization, project, user, userId: currentUserId, displayName,
-        persisted: isPersistedOrganization, now, onlineCount}
+    const widgetContext = useMemo<DashboardDataContext>(() => {
+        const dashboardOrganization = presencePreview ? {...organization, members: [...members, ...presencePreview.items.map(member =>
+            mapWorkshopMember(member, organization.roles, presenceByUserId?.get(member.id.toLowerCase())))]} : organization
+        return {organization: dashboardOrganization, project, user, userId: currentUserId, displayName, persisted: isPersistedOrganization, now, onlineCount}
+    }, [organization, members, presencePreview, presenceByUserId, project, user, currentUserId, displayName, isPersistedOrganization, now, onlineCount])
+    const changeWidgetContent = useCallback((widgetId: string, content: string) => {
+        setDraftWidgets(current => current.map(widget => widget.id === widgetId ? {...widget, content} : widget))
+    }, [])
+    const saveDashboardLabel = personal ? "Save personal dashboard" : "Publish for everyone"
+    const savingDashboardLabel = personal ? "Saving…" : "Publishing…"
 
     return (
         <div className="workshop-page workshop-dashboard-page" onPointerDown={(event) => {
             const target = event.target as HTMLElement
             if (target.ownerDocument === event.currentTarget.ownerDocument && !target.closest('[data-widget-id], [data-dashboard-text-editor], [role="listbox"]')) setFocusedWidgetId(undefined)
         }}>
-            <section className="workshop-dashboard-heading">
-                <div><h2>{personal ? "Personal Dashboard" : "Org Dashboard"}</h2>
-                </div>
+            <section className={cn("workshop-dashboard-heading", isEditing && "is-editing")}>
+                <h2>{personal ? "Personal Dashboard" : "Org Dashboard"}</h2>
                 <div className="workshop-dashboard-heading-actions">
+                    {isEditing && <div className="workshop-dashboard-editor-bar">
+                        <label className="dashboard-widget-gap-control">Widget gap
+                            <input type="range" min={minWidgetGap} max={maxWidgetGap} value={draftWidgetGap} disabled={isPublishing}
+                                   aria-valuetext={`${draftWidgetGap} pixels`} onChange={event => setDraftWidgetGap(event.currentTarget.valueAsNumber)}/>
+                            <span aria-hidden="true">{draftWidgetGap} px</span>
+                        </label>
+                        <Button ref={pickerTrigger} aria-label="Add widget" aria-expanded={libraryOpen} onClick={() => openWidgetLibrary()} disabled={isPublishing} type="button" variant="outline">
+                            <Plus/> <span>Add<span className="dashboard-editor-label-detail"> widget</span></span>
+                        </Button>
+                        <Button aria-label="Reset to default" onClick={resetToDefault} type="button" variant="outline">
+                            <RotateCcw/> <span>Reset<span className="dashboard-editor-label-detail"> to default</span></span>
+                        </Button>
+                        <Button onClick={() => {
+                            setDraftWidgets([])
+                            setPublishError("")
+                            setIsEditing(false)
+                        }} disabled={isPublishing} type="button" variant="ghost">Discard</Button>
+                        <Button aria-label={isPublishing ? savingDashboardLabel : saveDashboardLabel} disabled={isPublishing} onClick={() => void publishChanges()} type="button">
+                            {isPublishing ? savingDashboardLabel : <span>
+                                {personal ? "Save" : "Publish"}<span className="dashboard-editor-label-detail">{personal ? " personal dashboard" : " for everyone"}</span>
+                            </span>}
+                        </Button>
+                    </div>}
                     <Badge variant="outline"><i/> {onlineCount} online</Badge>
                     {canManageDashboard && !isEditing && (
                         <Button aria-label="Manage Dashboard" onClick={beginEditing} disabled={dashboardLoading || !!dashboardError}
@@ -943,25 +1005,6 @@ function DashboardContent({personal}: {personal: boolean}) {
                 </div>
             </section>
 
-            {isEditing && <div className="workshop-dashboard-editor-bar">
-                <div>
-                    <LayoutDashboard/><span><strong>Edit mode</strong><small>{personal ? "Only you can see this layout. Save or discard to switch dashboards." : "Publish or discard to switch dashboards."}</small></span>
-                </div>
-                <div><label className="dashboard-widget-gap-control">Widget gap
-                    <input type="range" min={minWidgetGap} max={maxWidgetGap} value={draftWidgetGap} disabled={isPublishing}
-                           aria-valuetext={`${draftWidgetGap} pixels`} onChange={event => setDraftWidgetGap(event.currentTarget.valueAsNumber)}/>
-                    <span aria-hidden="true">{draftWidgetGap} px</span>
-                </label><Button ref={pickerTrigger} aria-expanded={libraryOpen} onClick={() => openWidgetLibrary()} disabled={isPublishing} type="button" variant="outline"><Plus/> Add
-                    widget</Button><Button onClick={resetToDefault} type="button" variant="outline"><RotateCcw/> Reset
-                    to default</Button><Button onClick={() => {
-                    setDraftWidgets([]);
-                    setPublishError("");
-                    setIsEditing(false)
-                }} disabled={isPublishing} type="button" variant="ghost">Discard</Button><Button disabled={isPublishing}
-                                                                         onClick={() => void publishChanges()}
-                                                                         type="button">{personal ? isPublishing ? "Saving…" : "Save personal dashboard" : isPublishing ? "Publishing…" : "Publish for everyone"}</Button>
-                </div>
-            </div>}
             {publishError && <WorkshopToast variant="error" onDismiss={() => setPublishError("")}>{publishError}</WorkshopToast>}
 
             {dashboardError && !isEditing ? <WorkshopEmptyState icon={LayoutDashboard} title="Could not load dashboard" description="Try again to load your saved layout." action={<Button onClick={() => void dashboardQuery.refetch()}>Retry</Button>}/> : dashboardLoading && !isEditing ? <WorkshopSkeleton layout="cards" label="Loading dashboard…"/> : (
@@ -991,7 +1034,7 @@ function DashboardContent({personal}: {personal: boolean}) {
                                     const height = widgetHeight(widget)
                                     const width = widgetWidth(widget)
                                     return <section
-                                        className={cn("workshop-widget", `workshop-widget-width-${String(width).replace(".", "-")}`, `workshop-widget-height-${String(height).replace(".", "-")}`, isEditing && "is-editing", draggedWidgetId === widget.id && "is-dragging", dropTargetId === widget.id && draggedWidgetId !== widget.id && "is-drop-target", resizingWidgetId === widget.id && "is-resizing", focusedWidgetId === widget.id && "is-focused")}
+                                        className={cn("workshop-widget", `workshop-widget-width-${String(width).replace(".", "-")}`, `workshop-widget-height-${String(height).replace(".", "-")}`, isEditing && "is-editing", isEditing && draggedWidgetId === widget.id && "is-dragging", isEditing && dropTargetId === widget.id && draggedWidgetId !== widget.id && "is-drop-target", resizingWidgetId === widget.id && "is-resizing", focusedWidgetId === widget.id && "is-focused")}
                                         data-widget-id={widget.id} data-widget-scope={template.scope} key={widget.id} tabIndex={isEditing ? 0 : undefined}
                                         onFocus={() => setFocusedWidgetId(widget.id)}
                                         onPointerDown={(event) => beginWidgetMove(event, widget.id)}
@@ -1013,7 +1056,7 @@ function DashboardContent({personal}: {personal: boolean}) {
                                             ...dashboardWidgetAppearanceStyle(widget.appearance),
                                             "--widget-height-rows": placement.heightRows,
                                             gridColumn: `${placement.column + 1} / span ${placement.width}`,
-                                            gridRow: `${placement.row + 1} / span ${placement.heightRows}`, ...(draggedWidgetId === widget.id ? {transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)`} : {})
+                                            gridRow: `${placement.row + 1} / span ${placement.heightRows}`,
                                         } as CSSProperties}>
                                         {isEditing && <>
                                             <span className="dashboard-widget-scope">{template.scope}</span>
@@ -1042,10 +1085,9 @@ function DashboardContent({personal}: {personal: boolean}) {
                                                 }} data-tooltip="Drag to resize; arrow keys adjust size" type="button"/>)}
                                         </>}
                                         <DashboardWidgetContent context={widgetContext} editing={isEditing}
-                                                                onContentChange={(content) => setDraftWidgets((current) => current.map((candidate) => candidate.id === widget.id ? {
-                                                                    ...candidate,
-                                                                    content
-                                                                } : candidate))} widget={widget}/>
+                                                                id={widget.id} type={widget.type} content={widget.content}
+                                                                appearance={template.category === "Image Containers" ? widget.appearance : undefined}
+                                                                onContentChange={changeWidgetContent}/>
                                     </section>
                                 })}
                                 {isEditing && section.layout.slots.map((slot) => {
@@ -1103,22 +1145,23 @@ function DashboardContent({personal}: {personal: boolean}) {
     )
 }
 
-function DashboardWidgetContent({context, editing, onContentChange, widget}: {
+const DashboardWidgetContent = memo(function DashboardWidgetContent({context, editing, id, type, content, appearance, onContentChange}: Pick<DashboardWidget, "id" | "type" | "content" | "appearance"> & {
     context: DashboardDataContext;
     editing: boolean;
-    onContentChange: (content: string) => void;
-    widget: DashboardWidget
+    onContentChange: (id: string, content: string) => void;
 }) {
+    const widget = {id, type, content, appearance}
+    const updateContent = (value: string) => onContentChange(id, value)
     if (widget.type === "info-org-members") {
         const {members, memberCount} = context.organization
         return <DashboardMemberPresence members={members} memberCount={memberCount} onlineCount={context.onlineCount}/>
     }
     switch (dashboardWidgetByType.get(widget.type)?.category) {
         case "Quick Links": return <DashboardWidgetLink type={widget.type} project={context.project}/>
-        case "Image Containers": return <DashboardImageWidget {...{widget, context, editing, onContentChange}}/>
-        case "Text Containers": return <DashboardTextWidget {...{widget, context, editing, onContentChange}}/>
+        case "Image Containers": return <DashboardImageWidget {...{widget, context, editing}} onContentChange={updateContent}/>
+        case "Text Containers": return <DashboardTextWidget {...{widget, context, editing}} onContentChange={updateContent}/>
         case "Graphs":
-        case "Info": return <DashboardDataWidget {...{widget, context, editing, onContentChange}}/>
+        case "Info": return <DashboardDataWidget {...{widget, context, editing}} onContentChange={updateContent}/>
         default: return null
     }
-}
+})
