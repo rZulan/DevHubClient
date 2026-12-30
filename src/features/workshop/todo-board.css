@@ -185,8 +185,35 @@
 .todo-date-fields input { width: 100%; min-width: 0; }
 .todo-schedule-fields { border: 0; padding: 0; display: grid; gap: 12px; }
 .todo-schedule-hint { color: var(--muted-foreground); font-size: 12px; line-height: 1.6; }
-.workshop-task-dates { display: block; color: var(--muted-foreground); font-size: 11px; margin: 0 0 12px; }
+.workshop-task-description { white-space: pre-wrap; }
+.workshop-task-dates {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: .3rem;
+    max-inline-size: 50%;
+    padding-block-start: max(0px, calc((var(--connection-trigger-size) - 1lh) / 2));
+    color: var(--muted-foreground);
+    font-size: 11px;
+    line-height: 1.4;
+    text-align: end;
+}
+.workshop-task-dates > svg { width: .85rem; height: .85rem; margin-block-start: calc((1lh - .85rem) / 2); flex: none; }
+.workshop-task-dates > span { min-inline-size: 0; overflow-wrap: anywhere; }
 .workshop-task-dates[data-completed="true"] { text-decoration: line-through; }
+.todo-attachments-dialog { width: min(36rem, calc(100% - 1.5rem)); }
+.todo-attachments-content { min-height: 0; display: grid; gap: .875rem; overflow-y: auto; max-height: min(70dvh, 42rem); }
+.todo-attachments-list { display: grid; gap: .35rem; }
+.todo-attachments-list > li { display: flex; min-width: 0; align-items: center; gap: .4rem; padding: .4rem .5rem; border-radius: .5rem; background: var(--secondary); }
+.todo-attachments-list > li > svg { flex: none; width: .875rem; height: .875rem; }
+.todo-attachments-list > li > div { flex: 1; min-width: 0; display: grid; font-size: .8rem; overflow-wrap: anywhere; }
+.todo-attachments-list small, .todo-attachments-upload small, .todo-attachment-preview small { font-size: .7rem; color: var(--muted-foreground); }
+.todo-attachments-upload { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.todo-attachments-upload > span { min-width: 0; flex: 1; overflow-wrap: anywhere; font-size: .8rem; }
+.todo-attachments-upload > small { flex-basis: 100%; }
+.todo-attachment-preview { min-width: 0; padding: .6rem; border-radius: .5rem; background: var(--background); }
+.todo-attachment-preview > header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-block-end: .35rem; overflow-wrap: anywhere; }
+.todo-attachment-preview > :is(img, video) { width: 100%; max-height: 42dvh; object-fit: contain; }
+.todo-attachment-preview > pre { max-height: 42dvh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .75rem; }
 @media (max-width: 380px) { .todo-date-fields { grid-template-columns: minmax(0, 1fr); } }
 
 .workshop-task-create-dialog[data-slot="dialog-content"] {
@@ -241,7 +268,7 @@
 .workshop-task-create-dialog .task-edit-footer {
     flex-shrink: 0;
     flex-wrap: wrap;
-    padding: 14px var(--task-create-inset);
+    padding-inline: var(--task-create-inset);
 }
 @media (max-width: 480px) {
     .workshop-task-create-dialog[data-slot="dialog-content"] { --task-create-inset: 20px; }

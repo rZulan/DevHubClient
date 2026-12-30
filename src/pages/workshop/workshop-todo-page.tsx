@@ -7,9 +7,6 @@ import {
     ArrowLeft,
     CalendarDays,
     CheckCircle2,
-    Circle,
-    ClipboardList,
-    Clock3,
     LoaderCircle,
     Plus,
     Settings2
@@ -20,12 +17,13 @@ import {useAppDispatch, useAppSelector} from "@/app/hooks"
 import {useCompactWorkshop, useWorkshopTouchLandscape} from "@/hooks/use-compact-workshop"
 import {useProjectToolUpdates} from "@/features/workshop/use-project-tool-updates"
 import {Button} from "@/components/ui/button"
-import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from "@/components/ui/dialog"
+import {Dialog, DialogContent, DialogHeader, DialogTitle} from "@/components/ui/dialog"
 import {ConnectionLightning} from "@/features/workshop/connections/connection-lightning"
 import {Input} from "@/components/ui/input"
 import {Label} from "@/components/ui/label"
 import {Textarea} from "@/components/ui/textarea"
 import {WorkshopAssignees} from "@/features/workshop/workshop-assignees"
+import {WorkshopSelect} from "@/features/workshop/workshop-select"
 import {TodoBoardSettings} from "@/features/workshop/todo-board-settings"
 import {TodoQueueLayout} from "@/features/workshop/todo-queue-layout"
 import {TodoListCard, TodoTargetDate} from "@/features/workshop/todo-list-card"
@@ -34,6 +32,7 @@ import {useTodoBoardMoves} from "@/features/workshop/use-todo-board-moves"
 import {getTodoBoardProgress, TodoBoardProgress, TodoBoardProgressSummary} from "@/features/workshop/todo-board-progress"
 import {TodoTaskCard} from "@/features/workshop/todo-task-card"
 import {TodoTaskEditDialog, TodoTaskDeleteDialog} from "@/features/workshop/todo-task-dialogs"
+import {TodoAttachmentsDialog} from "@/features/workshop/todo-attachments-dialog"
 import {TodoDatesDialog} from "@/features/workshop/todo-dates-dialog"
 import {TodoDateFields} from "@/features/workshop/todo-dates"
 import {readTodoDates, todoDateError} from "@/features/workshop/todo-schedule"
@@ -73,11 +72,12 @@ type TodoBoardTaskActions = {
 type TodoBoardTaskCardProps = Pick<ComponentProps<typeof TodoTaskCard>,
     "task" | "columns" | "members" | "userId" | "canManage" | "disabled" | "onError"> & {
     actions: RefObject<TodoBoardTaskActions | null>
+    openAttachments: (task: TodoTask) => void
     canMoveUp: boolean
     canMoveDown: boolean
 }
 
-const TodoBoardTaskCard = memo(function TodoBoardTaskCard({task, actions, canMoveUp, canMoveDown, ...props}: TodoBoardTaskCardProps) {
+const TodoBoardTaskCard = memo(function TodoBoardTaskCard({task, actions, openAttachments, canMoveUp, canMoveDown, ...props}: TodoBoardTaskCardProps) {
     function openTaskDialog(action: "edit" | "remove") {
         const current = actions.current
         if (!current) return false
@@ -88,6 +88,7 @@ const TodoBoardTaskCard = memo(function TodoBoardTaskCard({task, actions, canMov
         onEdit={() => openTaskDialog("edit")}
         onDelete={() => openTaskDialog("remove")}
         onDuplicate={() => actions.current?.duplicate(task)}
+        onAttachments={() => openAttachments(task)}
         onMove={status => actions.current?.move(task, status)}
         onMoveUp={canMoveUp ? () => actions.current?.moveWithinColumn(task, -1) : undefined}
         onMoveDown={canMoveDown ? () => actions.current?.moveWithinColumn(task, 1) : undefined}
@@ -214,7 +215,8 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
     const creationFormId = useId()
     const [customizing, setCustomizing] = useState(false)
     const [draftAssignees, setDraftAssignees] = useState<string[]>([])
-    const [addingTo, setAddingTo] = useState<string | null>(null)
+    const [addingTo, setAddingTo] = useState<{columnId: string; chooseColumn?: boolean} | null>(null)
+    const [attachmentTask, setAttachmentTask] = useState<TodoTask | null>(null)
     const saving = useRef(false)
     const canManage = hasWorkshopPermission(organization, userId ?? "current", "Manage tasks")
     const busy = creatingTodo || creatingTask || assigningTask || updatingTask || deletingTask || updatingDates
@@ -346,7 +348,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                 todoId: selected.id,
                 title,
                 description: String(form.get("description") ?? "").trim(),
-                status: addingTo,
+                status: addingTo.chooseColumn ? String(form.get("column") ?? addingTo.columnId) : addingTo.columnId,
                 assigneeIds: draftAssignees,
                 ...dates
             }).unwrap()
@@ -451,7 +453,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                             setError("")
                             if (selected) {
                                 setDraftAssignees([])
-                                setAddingTo(columns[0].id)
+                                setAddingTo({columnId: columns[0].id, chooseColumn: true})
                             } else setCreating(true)
                             }}><Plus/><span>{selected ? "Add task" : "Create To-Do"}</span></Button>}
                         {compactBoardHeader && boardConnection}
@@ -480,11 +482,10 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                                  aria-busy={boardWriteBusy || isFetching}>
                                 {columns.map(({id, name}, columnIndex) => {
                                     const isComplete = columnIndex === columns.length - 1
-                                    const Icon = isComplete ? CheckCircle2 : columnIndex === 0 ? Circle : Clock3
                                     const tasks = tasksByColumn.get(id) ?? []
                                     return <section className="workshop-board-column" data-todo-column-id={id} key={id}>
                                         <header id={`todo-column-${id}`} tabIndex={-1} className="connection-node-anchor">
-                                            <span><Icon/><strong>{name}</strong><b>{tasks.length}</b></span>{isComplete &&
+                                            <span><strong>{name}</strong><b>{tasks.length}</b></span>{isComplete &&
                                             <small className="workshop-column-complete"
                                                    data-tooltip="Tasks in this column count as complete">Complete</small>}
                                             <ConnectionLightning node={{kind: "todo-column", id: id, parentId: selected.id, label: name}}/>
@@ -494,7 +495,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                                                 <TodoBoardTaskCard key={task.id} task={task} columns={columns} members={members} userId={userId}
                                                     canManage={canManage} disabled={busy}
                                                     canMoveUp={index > 0} canMoveDown={index < tasks.length - 1}
-                                                    actions={taskActions} onError={setError}/>)}
+                                                    actions={taskActions} openAttachments={setAttachmentTask} onError={setError}/>)}
                                             {!tasks.length && <p className="workshop-todo-empty-column">No tasks yet</p>}
                                         </div>
                                         {canManage &&
@@ -503,7 +504,7 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                                                     onClick={() => {
                                                         setError("");
                                                         setDraftAssignees([]);
-                                                        setAddingTo(id)
+                                                        setAddingTo({columnId: id})
                                                     }}><Plus/><span>Add a task</span></Button>}
                                     </section>
                                 })}
@@ -535,17 +536,14 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                 onClose={() => setEditing(null)} onSave={saveTask}/>}
             {deleting && <TodoTaskDeleteDialog key={deleting.task.id} task={deleting.task} disabled={!canManage || boardWriteBusy}
                 onClose={() => setDeleting(null)} onDelete={removeTask}/>}
+            {attachmentTask && <TodoAttachmentsDialog key={attachmentTask.id} scope={{...scope, todoId: attachmentTask.todoId, taskId: attachmentTask.id}}
+                title={attachmentTask.title} canManage={canManage} onClose={() => setAttachmentTask(null)}/>}
 
             {dating && <TodoDatesDialog key={dating.id} todo={dating} disabled={!canManage || boardWriteBusy} onSave={saveDates} onClose={() => setDating(null)}/>}
             <Dialog open={creating || addingTo !== null} onOpenChange={open => {if (!open) closeCreationDialog()}}>
-                <DialogContent className="workshop-task-edit-dialog workshop-task-create-dialog" showCloseButton={!busy}
-                    {...(!creating && {"aria-describedby": undefined})}>
+                <DialogContent className="workshop-task-edit-dialog workshop-task-create-dialog" showCloseButton={!busy} aria-describedby={undefined}>
                     <DialogHeader className="task-edit-header">
-                        {creating && <span className="task-edit-icon" aria-hidden="true"><ClipboardList/></span>}
-                        <div>
-                            <DialogTitle>{creating ? "Create a To-Do" : "Add a task"}</DialogTitle>
-                            {creating && <DialogDescription>Give this To-Do a name. You can add individual tasks on the next screen.</DialogDescription>}
-                        </div>
+                        <DialogTitle>{creating ? "Create a To-Do" : "Add a task"}</DialogTitle>
                     </DialogHeader>
                     <form className="task-edit-form" onSubmit={creating ? submitTodo : submitTask}>
                         <fieldset className="task-edit-fields" disabled={busy}>
@@ -563,12 +561,20 @@ function TodoPageContent({organization, project, isPersistedOrganization}: Works
                                           placeholder="Add useful context for the team" rows={3}/>
                             </div>
                             <TodoDateFields key={creating ? "todo-dates" : "task-dates"}/>
-                            {!creating && <div className="task-edit-field">
-                                <div className="task-edit-label"><span className="task-create-assignees-label">Assignees</span><span>Optional</span></div>
-                                <WorkshopAssignees ids={draftAssignees} members={members} editable disabled={busy} subject="new task"
-                                                   addLabel="Add assignee"
-                                                   onAdd={id => setDraftAssignees(current => [...new Set([...current, id])])}
-                                                   onRemove={id => setDraftAssignees(current => current.filter(value => value !== id))}/>
+                            {!creating && <div className={addingTo?.chooseColumn ? "task-edit-metadata" : undefined}>
+                                {addingTo?.chooseColumn && <div className="task-edit-field">
+                                    <Label htmlFor={`${creationFormId}-column`}>Column</Label>
+                                    <WorkshopSelect id={`${creationFormId}-column`} name="column" defaultValue={addingTo.columnId}>
+                                        {columns.map(column => <option key={column.id} value={column.id}>{column.name}</option>)}
+                                    </WorkshopSelect>
+                                </div>}
+                                <div className="task-edit-field">
+                                    <div className="task-edit-label"><span className="task-create-assignees-label">Assignees</span><span>Optional</span></div>
+                                    <WorkshopAssignees ids={draftAssignees} members={members} editable disabled={busy} subject="new task"
+                                                       addLabel="Add assignee"
+                                                       onAdd={id => setDraftAssignees(current => [...new Set([...current, id])])}
+                                                       onRemove={id => setDraftAssignees(current => current.filter(value => value !== id))}/>
+                                </div>
                             </div>}
                             {error && <WorkshopToast variant="error" onDismiss={() => setError("")}>{error}</WorkshopToast>}
                         </fieldset>

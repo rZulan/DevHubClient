@@ -82,11 +82,11 @@ export function TodoBoardSettings({todo, organizationId, movesPending, onClose}:
                                         ...item,
                                         name: event.target.value
                                     } : item))}/>
-                            {index === columns.length - 1 && <small>Complete · rightmost column</small>}
                         </div>
                         <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${column.name}`}
                                 data-tooltip="Remove column" disabled={isLoading || columns.length === 1}
                                 onClick={() => setColumns(current => current.filter(item => item.id !== column.id))}><Trash2/></Button>
+                        {index === columns.length - 1 && <small>Complete · rightmost column</small>}
                     </li>)}
                 </ol>
                 <Button type="button" variant="outline" disabled={isLoading} onClick={addColumn}>

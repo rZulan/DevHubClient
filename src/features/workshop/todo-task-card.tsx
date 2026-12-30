@@ -1,5 +1,5 @@
 import {useRef} from "react"
-import {Copy, Pencil, Trash2, UserRound, CheckCircle2, GripHorizontal, Ellipsis} from "lucide-react"
+import {CalendarDays, Copy, Paperclip, Pencil, Trash2, UserRound, CheckCircle2, GripHorizontal, Ellipsis} from "lucide-react"
 import {Card} from "@/components/ui/card"
 import {Button} from "@/components/ui/button"
 import {ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuSub, ContextMenuSubTrigger, ContextMenuSubContent} from "@/components/ui/context-menu"
@@ -10,10 +10,11 @@ import {todoDateLabel} from "./todo-schedule"
 import type {TodoTask, TodoColumn} from "./todo-api"
 import type {WorkshopMember} from "./workshop-types"
 
-export function TodoTaskCard({task, columns, members, userId, canManage, disabled, onEdit, onDuplicate, onDelete, onMove, onMoveUp, onMoveDown, onAssign, onError}: {
+export function TodoTaskCard({task, columns, members, userId, canManage, disabled, onEdit, onDuplicate, onDelete, onMove, onMoveUp, onMoveDown, onAssign, onAttachments, onError}: {
     task: TodoTask; columns: TodoColumn[]; members: WorkshopMember[]; userId?: string; canManage: boolean; disabled: boolean
     onEdit: () => void | false; onDuplicate: () => void; onDelete: () => void | false; onMove: (status: string) => void
     onMoveUp?: () => void; onMoveDown?: () => void
+    onAttachments?: () => void
     onAssign: (id: string, remove: boolean) => void; onError: (message: string) => void
 }) {
     const ids = task.assigneeIds ?? (task.assigneeId ? [task.assigneeId] : [])
@@ -47,6 +48,7 @@ export function TodoTaskCard({task, columns, members, userId, canManage, disable
                 {userId && members.some(member => member.id === userId) && <Item disabled={disabled} onSelect={() => onAssign(userId, ids.includes(userId))}><UserRound className="size-4"/>{ids.includes(userId) ? "Unassign me" : "Assign to me"}</Item>}
                 <Separator/>
             </>}
+            {onAttachments && <Item onSelect={() => openDialog(onAttachments)}><Paperclip className="size-4"/> Attachments</Item>}
             <Item onSelect={() => void copy()}><Copy className="size-4"/> Copy task text</Item>
             {canManage && <><Separator/><Item variant="destructive" disabled={disabled} onSelect={() => openDialog(onDelete)}><Trash2 className="size-4"/> Delete task</Item></>}
         </>
@@ -62,9 +64,11 @@ export function TodoTaskCard({task, columns, members, userId, canManage, disable
             <DropdownMenu><DropdownMenuTrigger asChild><Button className="workshop-task-actions-trigger" variant="ghost" size="icon-sm" aria-label={`Actions for ${task.title}`}><Ellipsis/></Button></DropdownMenuTrigger>
                 <DropdownMenuContent align="end" onCloseAutoFocus={closeMenu}>{items(true)}</DropdownMenuContent>
             </DropdownMenu>
+            {task.targetDate && <span className="workshop-task-dates" data-completed={task.status === complete?.id}>
+                <CalendarDays aria-hidden="true"/><span>{todoDateLabel(task)}</span>
+            </span>}
         </div>
-        {task.description && <p>{task.description}</p>}
-        {task.targetDate && <span className="workshop-task-dates" data-completed={task.status === complete?.id}>{todoDateLabel(task)}</span>}
+        {task.description && <p className="workshop-task-description">{task.description}</p>}
         <WorkshopAssignees ids={ids} members={members} editable={canManage} disabled={disabled} subject={task.title}
             onAdd={id => onAssign(id, false)} onRemove={id => onAssign(id, true)}/>
         {canManage && <span className="workshop-task-drag-handle" data-tooltip="Drag to reorder or move to another column" aria-hidden="true"><GripHorizontal/></span>}

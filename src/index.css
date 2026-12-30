@@ -436,18 +436,17 @@
 }
 
 .workshop-board-settings li {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
     align-items: center;
     gap: .25rem;
 }
 
 .workshop-board-settings li > div {
-    flex: 1;
     min-width: 0;
 }
 
 .workshop-board-settings li > button {
-    flex: none;
     width: 1.8rem;
     height: 1.8rem;
 }
@@ -458,8 +457,7 @@
 }
 
 .workshop-board-settings small {
-    display: block;
-    margin-top: .25rem;
+    grid-column: 3 / -1;
     font-size: 0.75rem;
     color: var(--muted-foreground);
 }

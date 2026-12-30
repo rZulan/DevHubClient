@@ -16,10 +16,12 @@ export type TodoTask = {
     finishedAtUtc?: string | null;
 }
 export type TodoColumn = { id: string; name: string }
-export const defaultTodoColumns: TodoColumn[] = [{id: "pending", name: "Pending"}, {
-    id: "progress",
-    name: "In progress"
-}, {id: "done", name: "Done"}]
+export const defaultTodoColumns: TodoColumn[] = [
+    {id: "pending", name: "Pending"},
+    {id: "progress", name: "In-Progress"},
+    {id: "review", name: "In-Review"},
+    {id: "done", name: "Completed"},
+]
 export type Todo = {
     id: string;
     projectId: string;
@@ -42,12 +44,15 @@ export function placeTodoTask(board: Todo, task: TodoTask, status: string, posit
 }
 
 type Scope = { organizationId: string; projectId: string }
+export type TodoAttachmentScope = Scope & {todoId: string; taskId: string}
+export type TodoAttachment = {id: string; fileName: string; contentType: string; size: number}
 export type TodoQueueSection = "queued" | "unqueued" | "finished"
 export type TodoQueueDrop = {section: TodoQueueSection; beforeId?: string}
 export type TodoQueue = {revision: number; order: {queuedIds: string[]; finishedIds: string[]}}
 export type TodoDates = {startDate: string | null; targetDate: string | null}
 export type TodoTaskDetails = {title: string; description: string; status: string; assigneeIds: string[]} & TodoDates
 const path = ({organizationId, projectId}: Scope) => `/organizations/${organizationId}/projects/${projectId}/todos`
+export const todoAttachmentsPath = ({todoId, taskId, ...scope}: TodoAttachmentScope) => `${path(scope)}/${todoId}/tasks/${taskId}/attachments`
 type TodoPageResult = QueryReturnValue<unknown, FetchBaseQueryError>
 async function readTodos(scope: Scope, read: (url: string) => TodoPageResult | PromiseLike<TodoPageResult>) {
     const items: Todo[] = []
@@ -61,6 +66,18 @@ async function readTodos(scope: Scope, read: (url: string) => TodoPageResult | P
 }
 export const todoApi = api.enhanceEndpoints({addTagTypes: ["Todos"]}).injectEndpoints({
     endpoints: (builder) => ({
+        listTodoAttachments: builder.query<TodoAttachment[], TodoAttachmentScope>({
+            query: todoAttachmentsPath,
+            providesTags: (_data, _error, scope) => [{type: "Todos", id: todoAttachmentsPath(scope)}],
+        }),
+        uploadTodoAttachment: builder.mutation<TodoAttachment, TodoAttachmentScope & {attachmentId: string; form: FormData}>({
+            query: ({attachmentId, form, ...scope}) => ({url: `${todoAttachmentsPath(scope)}/${attachmentId}`, method: "PUT", body: form}),
+            invalidatesTags: (_data, _error, scope) => [{type: "Todos", id: todoAttachmentsPath(scope)}],
+        }),
+        removeTodoAttachment: builder.mutation<void, TodoAttachmentScope & {attachmentId: string}>({
+            query: ({attachmentId, ...scope}) => ({url: `${todoAttachmentsPath(scope)}/${attachmentId}`, method: "DELETE"}),
+            invalidatesTags: (_data, _error, scope) => [{type: "Todos", id: todoAttachmentsPath(scope)}],
+        }),
         getTodoQueue: builder.query<TodoQueue, Scope>({
             query: scope => `${path(scope)}/queue`,
             merge(queue, incoming) {
@@ -215,6 +232,9 @@ export const todoApi = api.enhanceEndpoints({addTagTypes: ["Todos"]}).injectEndp
     }),
 })
 export const {
+    useListTodoAttachmentsQuery,
+    useUploadTodoAttachmentMutation,
+    useRemoveTodoAttachmentMutation,
     useGetTodoQueueQuery,
     useMoveTodoInQueueMutation,
     useUpdateTodoDatesMutation,
