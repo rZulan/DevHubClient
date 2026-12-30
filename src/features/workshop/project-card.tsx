@@ -22,7 +22,7 @@ const activityTypes = {
 const activityDate = new Intl.DateTimeFormat(undefined, {month: "short", day: "numeric"})
 const memberPreviewCount = 5
 
-export function WorkshopProjectCard({project, organizationId, current, team, members, details, loading, activityUnavailable, onSelect, onEditAppearance}: {
+export function WorkshopProjectCard({project, organizationId, current, team, members, details, loading, showActivity, activityUnavailable, onSelect, onEditAppearance}: {
     project: WorkshopProject
     organizationId: string
     current: boolean
@@ -30,6 +30,7 @@ export function WorkshopProjectCard({project, organizationId, current, team, mem
     members: WorkshopMember[]
     details?: ProjectCardDetails
     loading: boolean
+    showActivity: boolean
     activityUnavailable: boolean
     onSelect: () => void
     onEditAppearance?: (previewAspectRatio: number) => void
@@ -48,7 +49,7 @@ export function WorkshopProjectCard({project, organizationId, current, team, mem
                 <span className="workshop-status-badge" data-status={project.status}>{project.status}</span>
             </header>
             <p className="project-card-summary">{project.summary}</p>
-            <section className="project-card-activity" aria-label="Recent activity" aria-busy={loading}>
+            {showActivity && <section className="project-card-activity" aria-label="Recent activity" aria-busy={loading}>
                 <h4>Recent activity</h4>
                 {activity.length ? <ul>{activity.map(item => {
                     const {label, Icon} = activityTypes[item.kind]
@@ -62,7 +63,7 @@ export function WorkshopProjectCard({project, organizationId, current, team, mem
                         </Link>
                     </li>
                 })}</ul> : <p>{loading ? "Loading activity…" : activityUnavailable ? "Activity is unavailable." : "No tool activity yet."}</p>}
-            </section>
+            </section>}
             <footer>
                 <Button type="button" variant="outline" disabled={current} onClick={onSelect}
                     aria-label={current ? `${project.name} is the current project` : `Select ${project.name} as current project`}>

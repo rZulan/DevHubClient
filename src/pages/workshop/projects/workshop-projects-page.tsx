@@ -79,12 +79,13 @@ export function WorkshopProjectsPage() {
         if (wizardStep > 0) wizardHeading.current?.focus()
     }, [wizardStep])
     const isPersistedOrganization = guidPattern.test(organization.id)
-    const {currentData: cardDetails, isLoading: cardsLoading, isError: cardsUnavailable} = useListProjectCardsQuery(organization.id, {
+    const {currentData: cardDetails, isLoading: cardsLoading, error: cardError} = useListProjectCardsQuery(organization.id, {
         skip: !isPersistedOrganization || !organization.projects.length,
         refetchOnMountOrArgChange: true,
         refetchOnFocus: true,
         refetchOnReconnect: true,
     })
+    const supportsCardDetails = !cardError || !("status" in cardError) || cardError.status !== 404
     const cardsById = useMemo(() => new Map((cardDetails ?? []).map(card => [card.projectId, card])), [cardDetails])
     const appearanceProject = organization.projects.find(project => project.id === appearanceEditor?.projectId)
     const appearance = appearanceEditor ? cardsById.get(appearanceEditor.projectId)?.appearance : undefined
@@ -232,10 +233,10 @@ export function WorkshopProjectsPage() {
                     {organization.projects.map(project => {
                         const team = organization.teams.find(candidate => project.teamIds.includes(candidate.id))
                         const details = cardsById.get(project.id)
-                        const canEditAppearance = details && (canManageProjects || (user && team?.leaderId === user.id))
+                        const canEditAppearance = supportsCardDetails && details && (canManageProjects || (user && team?.leaderId === user.id))
                         return <WorkshopProjectCard key={project.id} project={project} organizationId={organization.id}
                             current={currentProject?.id === project.id} team={team} members={organization.members}
-                            details={details} loading={cardsLoading} activityUnavailable={cardsUnavailable}
+                            details={details} loading={cardsLoading} showActivity={supportsCardDetails} activityUnavailable={!!cardError}
                             onSelect={() => selectProject(project.id)}
                             onEditAppearance={canEditAppearance ? previewAspectRatio => setAppearanceEditor({projectId: project.id, previewAspectRatio}) : undefined}/>
                     })}
