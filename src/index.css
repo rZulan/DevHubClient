@@ -11135,8 +11135,8 @@ body:has(.workshop-shell) :is([data-slot="dropdown-menu-content"], [data-slot="s
 .workshop-entry-header, .workshop-entry-main, .workshop-entry-footer { width: min(1160px, calc(100% - 64px)); margin-inline: auto; }
 .workshop-entry-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 80px; border-bottom: 1px solid var(--border); }
 .workshop-entry-brand { display: flex; align-items: center; gap: 11px; color: var(--foreground); font-size: 15px; font-weight: 650; }
-.workshop-entry-brand > img { width: 34px; height: 34px; }
-.workshop-entry-brand b { margin-left: 7px; padding-left: 10px; border-left: 1px solid var(--border); font-weight: 500; color: var(--muted-foreground); }
+.workshop-entry-brand > .zphiro-wordmark { width: 136px; }
+.workshop-entry-brand b { padding-inline-start: 10px; border-inline-start: 1px solid var(--border); font-weight: 500; color: var(--muted-foreground); }
 .workshop-entry-header-actions { display: flex; align-items: center; gap: 22px; }
 .workshop-entry-header-actions > a { display: inline-flex; align-items: center; gap: 7px; color: var(--muted-foreground); font-size: 12px; }
 .workshop-entry-header-actions > a:hover { color: var(--foreground); }
@@ -11247,8 +11247,8 @@ body:has(.workshop-shell) :is([data-slot="dropdown-menu-content"], [data-slot="s
 }
 @media (max-width: 400px) {
     .workshop-entry-brand { gap: 7px; font-size: 13px; }
-    .workshop-entry-brand > img { width: 28px; height: 28px; }
-    .workshop-entry-brand b { margin-left: 4px; padding-left: 7px; }
+    .workshop-entry-brand > .zphiro-wordmark { width: 104px; }
+    .workshop-entry-brand b { padding-inline-start: 7px; }
     .workshop-entry-header-actions > a { font-size: 0; gap: 0; }
     .workshop-entry-header-actions > a > svg { width: 17px; height: 17px; }
     .workshop-entry-intro > h1 { font-size: 38px; }

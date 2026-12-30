@@ -33,7 +33,9 @@
     padding-inline: 14px;
 }
 
-.workshop-window-drag > img { width: 15px; height: 15px; flex: none; }
+.workshop-window-brand { display: inline-flex; align-items: center; gap: 4px; flex: none; font: 900 15px/1 system-ui, sans-serif; letter-spacing: .03em; }
+.workshop-window-symbol { position: relative; width: 19px; height: 19px; overflow: hidden; }
+.workshop-window-symbol img { position: absolute; top: -5.49%; left: -2.44%; height: 109.76%; width: auto; max-width: none; }
 .workshop-window-drag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 #workshop-window-bar > button {

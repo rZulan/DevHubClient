@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "Zhimera Workshop",
+    "name": "Zphiro Workshop",
     "slug": "zhimera-workshop-mobile",
     "version": "0.1.0",
     "scheme": "site.dev-hub.workshop.mobile",
-    "icon": "./assets/mark.png",
+    "icon": "./assets/app-icon.png",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#15121f",
     "ios": {
@@ -14,8 +14,8 @@
     "android": {
       "package": "site.devhub.workshop.mobile",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/mark.png",
-        "backgroundColor": "#15121f"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#000000"
       }
     },
     "plugins": ["expo-web-browser", "expo-router"]

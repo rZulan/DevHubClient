@@ -1,4 +1,4 @@
-# Zhimera
+# Zphiro
 
 A Vite + React + TypeScript application configured with:
 
@@ -6,11 +6,11 @@ A Vite + React + TypeScript application configured with:
 - Redux Toolkit with typed React Redux hooks
 - RTK Query with a shared base API
 - React Router with nested routes and a 404 page
-- Cookie and bearer authentication against the Zhimera .NET API
+- Cookie and bearer authentication against the Zphiro .NET API
 - Automatic rotating refresh-token handling in RTK Query
 - Nested user settings for profile, account connections, display, and billing
 
-Profile editing and social authentication are backed by the Zhimera .NET API.
+Profile editing and social authentication are backed by the Zphiro .NET API.
 
 Start the local API and web client, then open [Workshop on this PC](http://localhost:5173/workshop).
 
@@ -44,7 +44,7 @@ Run `npm run desktop:build` to package the app. On Windows the NSIS setup execut
 
 For Windows builds using Rust’s x64 LLVM toolchain, compile with `npm run desktop:build -- --no-bundle`, then run `npx tauri bundle --config src-tauri/tauri.windows-llvm.conf.json` to include the WebView2 loader in the installer. For the local installer, compile with `npm run desktop:build:local -- --no-bundle` and add `--config src-tauri/tauri.dev.conf.json` to the bundle command.
 
-On first launch, sign in to Zhimera in your browser and choose **Open Workshop**. The app returns to the same window. For a signed-out session inside the app, choose **Sign in with your browser**.
+On first launch, sign in to Zphiro in your browser and choose **Open Workshop**. The app returns to the same window. For a signed-out session inside the app, choose **Sign in with your browser**.
 
 ## Workshop mobile app
 
@@ -66,7 +66,7 @@ VITE_OAUTH_ENABLED=true
 ```
 
 During local development, Vite proxies `/api` to `https://localhost:7116`. Start
-the Zhimera API's HTTPS profile before starting the frontend. The proxy keeps the
+the Zphiro API's HTTPS profile before starting the frontend. The proxy keeps the
 browser requests same-origin and accepts the local ASP.NET development certificate.
 
 Usernames use X-style handle syntax: 5-15 ASCII letters, numbers, or underscores.
@@ -82,9 +82,9 @@ them Frontend, Backend, API, or another name. Up to ten GitHub repositories can 
 saved per project. The manual Repository URL field is also available.
 
 Authorization opens a separate window so unsaved project fields stay in place.
-Allow pop-ups for Zhimera. The connected repositories appear on the project's
+Allow pop-ups for Zphiro. The connected repositories appear on the project's
 Links tab after saving. Choosing a repository shares its name and URL with people
-who can view the Zhimera project; it does not give them GitHub repository access.
+who can view the Zphiro project; it does not give them GitHub repository access.
 
 ## Dashboard views
 

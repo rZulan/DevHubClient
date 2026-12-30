@@ -24,7 +24,7 @@ const previewTodoColumns = [
 export function WorkshopScene({hero = false, preview = false, tool = "todo"}: {hero?: boolean, preview?: boolean, tool?: WorkshopTool}) {
     return <div className={`landing-workshop-scene ${hero ? "landing-workshop-hero" : ""} ${preview ? "landing-workshop-playing" : ""}`} data-tool={tool} aria-hidden="true">
         <div className="landing-app-window">
-            <div className="landing-window-bar"><span/><span/><span/><small>Zhimera Workshop</small><LayoutGrid/></div>
+            <div className="landing-window-bar"><span/><span/><span/><small>Zphiro Workshop</small><LayoutGrid/></div>
             <div className="landing-app-layout">
                 <div className="landing-app-sidebar"><strong><span>N</span>Northstar</strong><span><LayoutDashboard/>Dashboard</span><span><Users/>Teams</span><small>WEBSITE LAUNCH</small><span className={tool === "todo" ? "active" : ""}><ListTodo/>{projectToolLabels.todo}</span><span className={tool === "erd" ? "active" : ""}><Database/>{projectToolLabels.erd}</span>{preview && <span className={tool === "notes" ? "active" : ""}><StickyNote/>{projectToolLabels.notes}</span>}<div className="landing-app-members"><i>A</i><i>K</i><i>M</i></div></div>
                 <div className="landing-app-main"><div className="landing-app-heading"><span><small>{preview ? `0${tourTools.indexOf(tool) + 1} / ${projectToolLabels[tool]}` : "PROJECT"}</small><strong>Website launch</strong></span><Plus/></div><div className="landing-tour-panel" key={tool}><WorkshopToolPreview tool={tool} playing={preview}/></div></div>

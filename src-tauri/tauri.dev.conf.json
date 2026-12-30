@@ -1,6 +1,6 @@
 {
   "identifier": "site.dev-hub.workshop.dev",
-  "productName": "Zhimera Workshop Local",
+  "productName": "Zphiro Workshop Local",
   "build": { "devUrl": "http://localhost:5173" },
   "plugins": {
     "deep-link": { "desktop": { "schemes": ["zhimera-workshop-dev"] } }

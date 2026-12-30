@@ -447,7 +447,7 @@ export default function WorkshopScreen({path, onWorkshopRoute, openDrawer, close
 
   const covered = screen !== 'workshop';
   const working = opening || pasting || screen === 'loading' || screen === 'finishing';
-  const heading = screen === 'offline' ? 'Workshop is unavailable' : 'Zhimera Workshop';
+  const heading = screen === 'offline' ? 'Workshop is unavailable' : 'Zphiro Workshop';
   const description = screen === 'offline' ? (showingPreview
     ? 'Start the Workshop preview server on your computer and try again.'
     : localOrigin ? 'Keep Workshop running on your PC and connect your phone to the same Wi-Fi.' : 'Check your connection and try again.')
@@ -458,7 +458,7 @@ export default function WorkshopScreen({path, onWorkshopRoute, openDrawer, close
     : githubAttempt ? 'Paste this code in GitHub, then return here after you approve Workshop.'
     : pairing ? `On your PC, open 127.0.0.1:${mobilePairingPort} and enter this code.`
     : !origin ? 'Set the Workshop HTTPS address in your app configuration, or open this app from the PC’s Expo QR code.'
-    : 'Sign in with your Zhimera account.';
+    : 'Sign in with your Zphiro account.';
 
   return <SafeAreaView style={[styles.surface, {backgroundColor: background}]}>
     <StatusBar style={useNativeHeader ? (theme.dark ? 'light' : 'dark') : (light ? 'dark' : 'light')}/>
@@ -522,10 +522,19 @@ export default function WorkshopScreen({path, onWorkshopRoute, openDrawer, close
     </View>
     {covered && <ScrollView style={[styles.overlay, {backgroundColor: colors.background}]} contentContainerStyle={styles.overlayContent}>
       <View style={styles.content}>
-        <View style={[styles.mark, {backgroundColor: colors.surface}]}>
-          <Image source={require('./assets/mark.png')} style={styles.image}/>
-        </View>
-        <Text accessibilityRole="header" style={[styles.title, {color: colors.text}]}>{heading}</Text>
+        {screen === 'offline'
+          ? <View style={[styles.mark, {backgroundColor: colors.surface}]}>
+            <Image source={require('./assets/mark.png')} style={styles.image}/>
+          </View>
+          : <View style={styles.wordmark} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <View style={styles.wordmarkSymbol}>
+              <Image source={light ? require('./assets/wordmark-light.png') : require('./assets/wordmark.png')} style={styles.wordmarkArtwork}/>
+            </View>
+            <Text style={[styles.wordmarkName, {color: light ? '#282828' : '#fcfcfc'}]}>PHIRO</Text>
+          </View>}
+        <Text accessibilityRole="header" accessibilityLabel={heading} style={[styles.title, {color: colors.text}]}>
+          {screen === 'offline' ? heading : 'Workshop'}
+        </Text>
         <Text accessibilityLiveRegion="polite" lineHeight="21px" style={[styles.description, {color: colors.muted}]}>{description}</Text>
         {error !== '' && screen === 'sign-in' && <Text accessibilityRole="alert" lineHeight="21px" style={[styles.description, {color: colors.error}]}>{error}</Text>}
         {working && <ActivityIndicator color={colors.accent} style={styles.activity}/>}
@@ -583,6 +592,8 @@ function SignInButton({colors, label, onPress, primary = false}: {
   </Button>;
 }
 
+const wordmarkSymbolSize = 44;
+
 const styles = StyleSheet.create({
   surface: {flex: 1},
   overlay: {...StyleSheet.absoluteFill},
@@ -590,6 +601,11 @@ const styles = StyleSheet.create({
   content: {width: '100%', maxWidth: 360, alignItems: 'center', gap: 12},
   mark: {width: 80, height: 80, borderRadius: 25, alignItems: 'center', justifyContent: 'center', marginBottom: 8},
   image: {width: 55, height: 55},
+  wordmark: {flexDirection: 'row', alignItems: 'center', gap: 10},
+  wordmarkSymbol: {width: wordmarkSymbolSize, height: wordmarkSymbolSize, overflow: 'hidden'},
+  wordmarkArtwork: {position: 'absolute', width: wordmarkSymbolSize * 760 / 164, height: wordmarkSymbolSize * 180 / 164,
+    left: -wordmarkSymbolSize * 4 / 164, top: -wordmarkSymbolSize * 9 / 164},
+  wordmarkName: {fontSize: 39, fontWeight: '900', lineHeight: 44, letterSpacing: 0.95},
   title: {fontSize: 28, fontWeight: '700', textAlign: 'center', letterSpacing: -0.75},
   description: {fontSize: 15, textAlign: 'center'},
   activity: {marginTop: 12},

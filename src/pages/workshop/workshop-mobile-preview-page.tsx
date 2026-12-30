@@ -1,5 +1,6 @@
 import {useState} from "react"
 
+import {BrandMark} from "@/components/brand-mark"
 import {WorkshopToolPreview} from "@/components/home-product-previews"
 import {Button} from "@/components/ui/button"
 import "../general/home-page.css"
@@ -17,7 +18,7 @@ export function WorkshopMobilePreviewPage() {
     return <main className="devhub-landing workshop-mobile-preview">
         <div className="workshop-mobile-preview-content">
             <header className="flex items-center gap-3">
-                <img src="/brand/devhub-mark-64.png" alt="" className="size-9 shrink-0"/>
+                <BrandMark className="size-9"/>
                 <h1 className="text-xl font-semibold tracking-tight">Workshop preview</h1>
             </header>
             <div className="grid grid-cols-3 gap-2" role="group" aria-label="Preview tools">

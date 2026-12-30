@@ -1,6 +1,7 @@
 import {ArrowRight, BookOpen, LayoutGrid} from "lucide-react"
 import {memo, useEffect, useRef, useState} from "react"
 import {Link} from "react-router-dom"
+import {BrandWordmark} from "@/components/brand-mark"
 import {WorkshopTour} from "@/components/home-product-previews"
 
 export const WelcomeHero = memo(function WelcomeHero() {
@@ -32,11 +33,13 @@ export const WelcomeHero = memo(function WelcomeHero() {
 
     return <section className="landing-hero" aria-labelledby="landing-title">
         <div className="landing-hero-copy">
-            <h1 id="landing-title">Zhimera<br/><span>Workshop</span></h1>
-            <p>Plan projects, track tasks and issues, and design systems with your team.</p>
+            <h1 id="landing-title" aria-label="Zphiro Workshop">
+                <BrandWordmark withTagline alt="" className="w-full max-w-[25rem]"/>
+            </h1>
+            <span className="sr-only">The Swiss Army Knife for Programmers.</span>
             <div className="landing-actions">
                 <Link className="landing-button landing-button-primary" to="/workshop"><LayoutGrid aria-hidden="true"/><span>Open Workshop</span><ArrowRight aria-hidden="true"/></Link>
-                <a className="landing-button landing-button-secondary" href="https://docs.dev-hub.site/"><BookOpen aria-hidden="true"/><span>Workshop docs</span></a>
+                <a className="landing-button landing-button-secondary" href="https://docs.zphiro.com/"><BookOpen aria-hidden="true"/><span>Workshop docs</span></a>
             </div>
         </div>
         <div className="landing-hero-preview" data-playing={playing} ref={previewRef}>

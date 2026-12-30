@@ -1,4 +1,4 @@
-# Zhimera Workshop for mobile
+# Zphiro Workshop for mobile
 
 Workshop uses Expo Router and Tamagui for its iOS and Android header, sign-in screens, and navigation drawer. The drawer uses your real organizations, projects, and Workshop color scheme. Swipe in from the left or tap the menu button on a phone. Wide tablets can keep the sidebar visible. The existing Workshop tools open inside that native shell and use the same data as the website.
 

@@ -1,4 +1,4 @@
-function mountWorkshopFrame(workshopOrigin, title, css, icon) {
+function mountWorkshopFrame(workshopOrigin, title, css, darkWordmark, lightWordmark) {
     const bundled = location.origin === "http://tauri.localhost"
     if (window.top !== window || (!bundled && location.origin !== workshopOrigin)) return
 
@@ -22,14 +22,35 @@ function mountWorkshopFrame(workshopOrigin, title, css, icon) {
         dragArea.className = "workshop-window-drag"
         dragArea.setAttribute("data-tauri-drag-region", "deep")
 
+        const wordmark = document.createElement("div")
+        wordmark.className = "workshop-window-brand"
+        wordmark.setAttribute("aria-label", "Zphiro")
+        wordmark.setAttribute("role", "img")
+        const symbol = document.createElement("span")
+        symbol.className = "workshop-window-symbol"
         const mark = document.createElement("img")
         mark.alt = ""
         mark.draggable = false
-        mark.src = `data:image/png;base64,${icon}`
-        mark.addEventListener("error", () => mark.remove(), {once: true})
+        symbol.append(mark)
+        const lettering = document.createElement("span")
+        lettering.textContent = "PHIRO"
+        wordmark.append(symbol, lettering)
         const name = document.createElement("span")
-        name.textContent = title
-        dragArea.append(mark, name)
+        name.textContent = title.replace(/^Zphiro\s+/, "")
+        mark.addEventListener("error", () => {
+            themeObserver.disconnect()
+            wordmark.remove()
+            name.textContent = title
+        }, {once: true})
+        function syncWordmark() {
+            const dark = getComputedStyle(document.documentElement).colorScheme === "dark"
+            const source = `data:image/png;base64,${dark ? darkWordmark : lightWordmark}`
+            if (mark.src !== source) mark.src = source
+        }
+        const themeObserver = new MutationObserver(syncWordmark)
+        themeObserver.observe(document.documentElement, {attributeFilter: ["class", "style"]})
+        syncWordmark()
+        dragArea.append(wordmark, name)
         bar.append(dragArea)
 
         function windowButton(action, label, activate) {

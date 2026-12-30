@@ -4,6 +4,7 @@ import {useEffect, useRef, useState} from "react"
 import {Navigate, useLocation, useNavigate} from "react-router-dom"
 
 import {useAppDispatch} from "@/app/hooks"
+import {BrandMark} from "@/components/brand-mark"
 import {Alert, AlertDescription} from "@/components/ui/alert"
 import {Button} from "@/components/ui/button"
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card"
@@ -65,9 +66,9 @@ export function DesktopSignInCard() {
     const working = stage === "opening" || stage === "finishing"
     return <Card className="w-full max-w-md">
         <CardHeader>
-            <img alt="" className="mb-2 size-12" src="/brand/devhub-mark-64.png"/>
+            <BrandMark className="mb-2 size-12"/>
             <CardTitle className="text-2xl">Sign in to Workshop</CardTitle>
-            <CardDescription>Sign in with your Zhimera account in your browser, then return to Workshop.</CardDescription>
+            <CardDescription>Sign in with your Zphiro account in your browser, then return to Workshop.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
             {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}

@@ -2,7 +2,7 @@ import {memo} from "react"
 import {Link, NavLink} from "react-router-dom"
 
 import {useAppSelector} from "@/app/hooks"
-import {BrandMark} from "@/components/brand-mark"
+import {BrandMark, BrandWordmark} from "@/components/brand-mark"
 import {ThemeToggle} from "@/components/theme-toggle"
 import {Button} from "@/components/ui/button"
 import {UserMenu} from "@/components/user-menu"
@@ -19,9 +19,9 @@ export const AppHeader = memo(function AppHeader() {
     return (
         <header className="border-b bg-background/95 backdrop-blur">
             <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-3 sm:px-4">
-                <Link aria-label="Zhimera home" className="flex items-center gap-2 font-semibold tracking-tight" to="/">
-                    <BrandMark className="size-9"/>
-                    <span className="hidden min-[360px]:inline">Zhimera</span>
+                <Link aria-label="Zphiro home" className="shrink-0" to="/">
+                    <BrandMark className="size-9 min-[360px]:hidden"/>
+                    <BrandWordmark alt="" className="hidden w-28 min-[360px]:block sm:w-36"/>
                 </Link>
                 <div className="flex items-center gap-1 sm:gap-2">
                     <nav aria-label="Main navigation" className="flex items-center gap-1">
@@ -39,7 +39,7 @@ export const AppHeader = memo(function AppHeader() {
                             </Button>
                         ))}
                         <Button asChild size="sm" variant="ghost">
-                            <a href="https://docs.dev-hub.site/">Docs</a>
+                            <a href="https://docs.zphiro.com/">Docs</a>
                         </Button>
                     </nav>
                     {user ? (

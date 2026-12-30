@@ -4,7 +4,7 @@ import {ArrowLeft, ArrowRight, Building2, Check, LayoutGrid, Link2, ListTodo, Mo
 import {Link, useNavigate, useSearchParams} from "react-router-dom"
 
 import {ThemeToggle} from "@/components/theme-toggle"
-import {BrandMark} from "@/components/brand-mark"
+import {BrandWordmark} from "@/components/brand-mark"
 import {WorkspaceAvatar} from "@/features/workshop/workspace-avatar"
 import {Button} from "@/components/ui/button"
 import {Input} from "@/components/ui/input"
@@ -58,11 +58,11 @@ export function WorkshopPage() {
         <main className="workshop-welcome workshop-entry">
             {!isNativeWorkshop() && <header className="workshop-entry-header">
                 <Link className="workshop-entry-brand" onClick={clearWorkshopResumePath} to="/">
-                    <BrandMark/>
-                    <span>Zhimera <b>Workshop</b></span>
+                    <BrandWordmark/>
+                    <b>Workshop</b>
                 </Link>
                 <div className="workshop-entry-header-actions">
-                    <Link onClick={clearWorkshopResumePath} to="/"><ArrowLeft/>Back to Zhimera</Link>
+                    <Link onClick={clearWorkshopResumePath} to="/"><ArrowLeft/>Back to Zphiro</Link>
                     <ThemeToggle/>
                 </div>
             </header>}

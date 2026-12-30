@@ -91,7 +91,7 @@ function BrowserLoginPage() {
                         Log in
                     </Button>
                     <p className="text-sm text-muted-foreground">
-                        New to Zhimera?{" "}
+                        New to Zphiro?{" "}
                         <Link className="font-medium text-foreground underline underline-offset-4"
                               to={`/register${location.search}`}>
                             Create an account
@@ -110,15 +110,15 @@ function getOAuthErrorMessage(search: string) {
         case "Authentication.ExistingAccountMustBeLinked":
             return "An account already uses this email. Log in with your password, then connect this provider from Account settings."
         case "Authentication.ExternalAccountAlreadyLinked":
-            return "This provider account is already linked to another Zhimera account."
+            return "This provider account is already linked to another Zphiro account."
         case "provider_rejected":
             return "The provider canceled or rejected the sign-in request."
         case "verified_email_required":
-            return "Zhimera requires a verified email address from the provider."
+            return "Zphiro requires a verified email address from the provider."
         case "external_authentication_failed":
             return "The provider sign-in could not be completed. Please try again."
         case "linking_session_expired":
-            return "Your Zhimera session expired while linking the provider. Log in and try again."
+            return "Your Zphiro session expired while linking the provider. Log in and try again."
         case null:
             return null
         default:

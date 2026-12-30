@@ -16,10 +16,13 @@ for (const page of pages) {
         h("head", null,
             h("meta", {charSet: "UTF-8"}),
             h("meta", {name: "viewport", content: "width=device-width, initial-scale=1.0"}),
-            h("title", null, page.title + " | Zhimera Workshop Docs"),
+            h("title", null, page.title + " | Zphiro Workshop Docs"),
+            h("link", {rel: "icon", type: "image/png", href: "/brand-mark.png"}),
             h("link", {rel: "stylesheet", href: "/docs.css"})),
         h("body", null,
-            h("header", null, h("a", {href: "/", className: "brand"}, "Zhimera Workshop Docs"),
+            h("header", null, h("a", {href: "/", className: "brand", "aria-label": "Zphiro Workshop Docs"},
+                h("img", {src: "/brand-mark.png", width: 64, height: 64, alt: ""}),
+                h("strong", {"aria-hidden": true}, "PHIRO"), h("span", {"aria-hidden": true}, "Workshop Docs")),
                 h("a", {href: "https://dev-hub.site/workshop"}, "Open Workshop")),
             h("div", {className: "layout"},
                 h("nav", {"aria-label": "Guides"}, h("strong", null, "Guides"),
@@ -31,4 +34,5 @@ for (const page of pages) {
 }
 
 await copyFile(new URL("docs.css", import.meta.url), new URL("dist/docs.css", import.meta.url))
+await copyFile(new URL("../../public/brand/devhub-mark-64.png", import.meta.url), new URL("dist/brand-mark.png", import.meta.url))
 console.log("Built " + pages.length + " pages in sites/docs/dist.")

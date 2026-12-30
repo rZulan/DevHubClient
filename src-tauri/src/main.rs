@@ -203,17 +203,18 @@ fn main() {
             };
             let handle = app.handle().clone();
             let window = WebviewWindowBuilder::new(app, "main", start)
-                .title(app.config().product_name.as_deref().unwrap_or("Zhimera Workshop"))
+                .title(app.config().product_name.as_deref().unwrap_or("Zphiro Workshop"))
                 .inner_size(1280.0, 840.0)
                 .min_inner_size(720.0, 540.0);
             #[cfg(target_os = "windows")]
             let window = window.decorations(false).shadow(false).initialization_script(format!(
-                "({})({}, {}, {}, {});",
+                "({})({}, {}, {}, {}, {});",
                 include_str!("window-frame.js"),
                 json!(site.origin().ascii_serialization()),
-                json!(app.config().product_name.as_deref().unwrap_or("Zhimera Workshop")),
+                json!(app.config().product_name.as_deref().unwrap_or("Zphiro Workshop")),
                 json!(include_str!("window-frame.css")),
-                json!(base64::engine::general_purpose::STANDARD.encode(include_bytes!("../icons/32x32.png"))),
+                json!(base64::engine::general_purpose::STANDARD.encode(include_bytes!("../../public/brand/zhimera-wordmark.png"))),
+                json!(base64::engine::general_purpose::STANDARD.encode(include_bytes!("../../public/brand/zhimera-wordmark-light.png"))),
             ));
             let _window = window
                 .on_navigation(move |url| {
@@ -249,5 +250,5 @@ fn main() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("could not run Zhimera Workshop");
+        .expect("could not run Zphiro Workshop");
 }

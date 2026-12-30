@@ -1,6 +1,6 @@
 # Getting started
 
-Zhimera Workshop gives your team a workspace for planning projects, tracking work, and designing systems.
+Zphiro Workshop gives your team a workspace for planning projects, tracking work, and designing systems.
 
 1. Sign in to [Workshop](https://dev-hub.site/workshop).
 2. Create an organization or join one from an invitation.

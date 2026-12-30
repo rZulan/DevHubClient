@@ -440,7 +440,7 @@ export function WorkshopLayout() {
             {nativeShell && <NativeWorkspaceDetails organization={organization} projects={visibleProjects} project={project} title={pageTitle}
                 chatAvailable={isPersistedOrganization && !!user?.id} selectProject={selectProject} openMembers={() => setCompactMembersOpen(true)}/>}
             <TooltipHost key={location.pathname}/>
-            {!nativeShell && <ResponsiveWorkshopPanel compact={compact} open={navigationOpen} onOpenChange={setNavigationOpen} title="Zhimera" side="left">
+            {!nativeShell && <ResponsiveWorkshopPanel compact={compact} open={navigationOpen} onOpenChange={setNavigationOpen} title="Zphiro" side="left">
             <aside className="workshop-sidebar">
                 <div className="workshop-org-header">
                     <DropdownMenu>
@@ -559,7 +559,7 @@ export function WorkshopLayout() {
                 </nav>
 
                 <div className="workshop-sidebar-footer">
-                    <Link onClick={clearWorkshopResumePath} to="/"><ArrowLeft aria-hidden="true"/><span>Back to Zhimera</span></Link>
+                    <Link onClick={clearWorkshopResumePath} to="/"><ArrowLeft aria-hidden="true"/><span>Back to Zphiro</span></Link>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <Button className="workshop-sidebar-user h-auto" type="button" variant="ghost"
