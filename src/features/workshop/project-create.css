@@ -46,7 +46,7 @@
 .project-create-link > svg { position: absolute; top: 12px; left: 12px; width: 16px; height: 16px; color: var(--muted-foreground); pointer-events: none; }
 .project-create-dialog .project-create-link > input { padding-left: 36px; }
 .project-create-error { margin-top: 20px; }
-.project-create-footer { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--border); padding: 16px 28px; }
+.project-create-footer { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--border); padding: var(--dialog-footer-padding) 28px; }
 .project-create-footer > div { display: flex; gap: 8px; }
 .project-create-footer button { min-height: 36px; }
 
@@ -68,5 +68,5 @@
     .project-create-body { padding: 20px; }
     .project-create-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
     .project-create-step { min-height: 0; }
-    .project-create-footer { padding: 14px 20px; }
+    .project-create-footer { padding-inline: 20px; }
 }

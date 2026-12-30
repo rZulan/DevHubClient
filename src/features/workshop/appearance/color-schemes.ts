@@ -183,16 +183,18 @@ function gradientTokens(palette: ColorSchemePalette, mode: ColorSchemeMode) {
 }
 
 export function paletteTokens(palette: ColorSchemePalette, mode: ColorSchemeMode): Record<string, string> {
-    // Bright presets need the same canvas/surface separation as the default light theme.
-    // Keep deliberately dim custom colors and dark palettes as authored.
+    // Soften bright light palettes and derive their stock white surfaces from the workspace color.
+    const softLight = mode === "light" && relativeLuminance(palette.text) < .35
     const soften = (color: string, amount: number) =>
-        mode === "light" && relativeLuminance(color) > .85 && relativeLuminance(palette.text) < .35
+        softLight && relativeLuminance(color) > .85
             ? blendHex(color, palette.text, amount)
             : color
+    const canvas = soften(palette.background, .10)
+    const defaultWhiteSurface = softLight && palette.surface.toLowerCase() === "#ffffff" && canvas !== palette.background
     const effectivePalette = {
         ...palette,
-        background: soften(palette.background, .10),
-        surface: soften(palette.surface, .035),
+        background: canvas,
+        surface: defaultWhiteSurface ? contrastTint(canvas, palette.text, .065, palette.text, 4.5) : soften(palette.surface, .035),
         sidebar: soften(palette.sidebar, .065),
     }
     const {accent, background, surface, sidebar, text} = effectivePalette

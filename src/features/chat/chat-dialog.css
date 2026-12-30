@@ -367,7 +367,10 @@
 }
 
 .chat-create-content > label { display: grid; gap: .35rem; font-size: .8125rem; font-weight: 600; }
-.chat-create-footer { text-align: end; }
+.chat-create-footer {
+    padding-block: var(--dialog-footer-padding) calc(var(--dialog-footer-padding) + var(--chat-safe-bottom));
+    text-align: end;
+}
 
 .chat-member-picker, .chat-settings-members {
     overflow: hidden;

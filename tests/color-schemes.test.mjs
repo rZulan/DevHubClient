@@ -48,8 +48,8 @@ test('bright light presets reduce glare and separate cards from their canvas', (
   for (const palette of palettes) {
     const tokens = paletteTokens(palette, 'light')
     assert.ok(relativeLuminance(tokens['--background']) < .85)
-    assert.ok(relativeLuminance(tokens['--card']) < .95)
-    assert.ok(relativeLuminance(tokens['--card']) > relativeLuminance(tokens['--background']))
+    assert.ok(relativeLuminance(tokens['--card']) < relativeLuminance(tokens['--background']))
+    assert.equal(tokens['--popover'], tokens['--card'])
     assert.ok(contrastRatio(tokens['--card'], tokens['--background']) >= 1.12)
     for (const key of ['--background', '--card', '--sidebar']) {
       assert.ok(contrastRatio(palette.text, tokens[key]) >= 4.5)
@@ -61,6 +61,14 @@ test('bright light presets reduce glare and separate cards from their canvas', (
     assert.equal(tokens['--card'], dark.surface)
     assert.equal(tokens['--sidebar'], dark.sidebar)
   }
+})
+
+test('stock light surfaces inherit the workspace hue while authored surfaces keep their own color', () => {
+  const sunset = { accent: '#c2410c', background: '#fffaf5', surface: '#ffffff', sidebar: '#fdf2e9', text: '#2b1a10' }
+  const [red, green, blue] = paletteTokens(sunset, 'light')['--card'].slice(1).match(/../g).map(channel => parseInt(channel, 16))
+  assert.ok(red > green && green > blue)
+  assert.equal(paletteTokens({ ...sunset, surface: '#e1eee2' }, 'light')['--card'], '#e1eee2')
+  assert.equal(paletteTokens(sunset, 'dark')['--card'], sunset.surface)
 })
 test('sidebar states stay neutral when the workspace accent changes', () => {
   for (const [palette, mode] of [[light, 'light'], [dark, 'dark']]) {

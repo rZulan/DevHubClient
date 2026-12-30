@@ -8,12 +8,13 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+    --dialog-footer-padding: 0.5rem;
     --background: oklch(0.93 0 0);
     --foreground: oklch(0.145 0 0);
-    --card: oklch(0.98 0 0);
+    --card: oklch(0.89 0 0);
     --card-foreground: oklch(0.145 0 0);
     --workshop-card-surface: var(--card);
-    --popover: oklch(0.985 0 0);
+    --popover: oklch(0.91 0 0);
     --popover-foreground: oklch(0.145 0 0);
     --primary: oklch(0.205 0 0);
     --primary-foreground: oklch(0.985 0 0);
@@ -4049,7 +4050,7 @@
         gap: .5rem;
         border-top: 1px solid var(--border);
         background: color-mix(in oklab, var(--muted) 38%, var(--popover));
-        padding: .75rem var(--role-dialog-padding);
+        padding: var(--dialog-footer-padding) var(--role-dialog-padding);
     }
 
     .workshop-role-dialog-actions > button {
@@ -10692,13 +10693,13 @@
 .task-edit-select [data-workshop-select] { width: 100%; min-height: 42px; }
 .task-edit-select > svg { position: absolute; right: 12px; top: 13px; width: 16px; height: 16px; color: var(--muted-foreground); pointer-events: none; }
 .task-edit-assignees { display: flex; align-items: center; min-height: 42px; }
-.task-edit-footer { display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--border); background: color-mix(in oklab, var(--muted) 35%, transparent); padding: 18px 28px; }
+.task-edit-footer { display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--border); background: color-mix(in oklab, var(--muted) 35%, transparent); padding: var(--dialog-footer-padding) 28px; }
 .task-edit-footer button { height: 38px; padding-inline: 16px; border-radius: 8px; }
 @media (max-width: 480px) {
     .task-edit-header { padding: 24px 20px 20px; gap: 12px; }
     .task-edit-fields { padding: 0 20px 24px; gap: 20px; }
     .task-edit-metadata { grid-template-columns: 1fr; gap: 20px; }
-    .task-edit-footer { padding: 16px 20px; }
+    .task-edit-footer { padding-inline: 20px; }
 }
 
 .erd-side-panel.tool-layer-panel { display: flex; }
@@ -10751,7 +10752,6 @@
 .erd-column-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 10px; }
 .erd-relationship-dialog { max-height: 90dvh; overflow-y: auto; }
 .erd-relationship-dialog .task-edit-header [data-slot="dialog-title"] { margin: 0; }
-.erd-relationship-dialog .task-edit-footer { padding-block: 8px; }
 .erd-endpoint:focus-visible .erd-endpoint-hit { stroke: var(--erd-connector); stroke-width: 1px; stroke-dasharray: 3 3; }
 .erd-relationship.selected .erd-connection-line {
     stroke-dasharray: 5 4;

@@ -17,4 +17,4 @@
 .erd-junction-notations svg { width: 110px; height: 24px; fill: none; stroke: var(--primary); stroke-width: 1.5; }
 .erd-junction-notations .erd-end-open { fill: var(--popover); }
 .erd-junction-hint { font-size: 11px; line-height: 1.6; color: var(--muted-foreground); }
-.erd-junction-actions { flex-flow: row wrap; justify-content: flex-end; padding-block: 8px; }
+.erd-junction-actions { flex-flow: row wrap; justify-content: flex-end; }

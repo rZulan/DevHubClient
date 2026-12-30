@@ -121,7 +121,7 @@ function DialogFooter({
             data-layout={inset ? "inset" : "panel"}
             className={cn(
                 "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
-                !inset && "-mx-(--dialog-inset) -mb-(--dialog-inset) rounded-b-xl border-t bg-muted/50 px-(--dialog-inset) py-4",
+                !inset && "-mx-(--dialog-inset) -mb-(--dialog-inset) rounded-b-xl border-t bg-muted/50 px-(--dialog-inset) py-(--dialog-footer-padding)",
                 className
             )}
             {...props}
