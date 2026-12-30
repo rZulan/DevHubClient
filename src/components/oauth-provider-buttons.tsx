@@ -1,7 +1,7 @@
 import {Button} from "@/components/ui/button"
 import {Separator} from "@/components/ui/separator"
 import {desktopAuthorizePath} from "@/features/auth/desktop-sign-in"
-import {isOAuthEnabled, oauthProviders, oauthProviderUrl} from "@/features/auth/oauth-providers"
+import {isOAuthProviderEnabled, oauthProviders, oauthProviderUrl} from "@/features/auth/oauth-providers"
 
 export function OAuthProviderButtons({intent, returnToDesktop = false}: {intent: "login" | "register"; returnToDesktop?: boolean}) {
     const returnUrl = returnToDesktop ? desktopAuthorizePath : intent === "login" ? "/workshop" : "/account/profile"
@@ -18,7 +18,7 @@ export function OAuthProviderButtons({intent, returnToDesktop = false}: {intent:
                 {oauthProviders.map(({id, label, Icon}) => {
                     const href = oauthProviderUrl(id, intent, returnUrl)
 
-                    return isOAuthEnabled ? (
+                    return isOAuthProviderEnabled(id) ? (
                         <Button asChild key={id} variant="outline">
                             <a href={href}>
                                 <Icon/>
@@ -39,7 +39,7 @@ export function OAuthProviderButtons({intent, returnToDesktop = false}: {intent:
                     )
                 })}
             </div>
-            {!isOAuthEnabled && (
+            {!oauthProviders.some(({id}) => isOAuthProviderEnabled(id)) && (
                 <p className="text-center text-xs text-muted-foreground">
                     Social sign-in will activate after the backend providers are configured.
                 </p>

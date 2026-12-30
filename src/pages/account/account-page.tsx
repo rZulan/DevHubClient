@@ -7,7 +7,7 @@ import {Button} from "@/components/ui/button"
 import {Card, CardContent, CardHeader, CardTitle} from "@/components/ui/card"
 import {Separator} from "@/components/ui/separator"
 import type {ConnectedAccount} from "@/features/auth/auth-types"
-import {isOAuthEnabled, oauthApiBaseUrl, oauthProviders,} from "@/features/auth/oauth-providers"
+import {isOAuthProviderEnabled, oauthApiBaseUrl, oauthProviders} from "@/features/auth/oauth-providers"
 import {useSignOut} from "@/features/auth/use-sign-out"
 import {useDisconnectExternalAccountMutation} from "@/services/api"
 
@@ -123,7 +123,7 @@ function ConnectedAccountRow({
                 >
                     {isDisconnecting ? "Disconnecting" : "Disconnect"}
                 </Button>
-            ) : isOAuthEnabled ? (
+            ) : isOAuthProviderEnabled(id) ? (
                 <Button asChild size="sm" variant="outline">
                     <a href={href}>Connect</a>
                 </Button>

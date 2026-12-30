@@ -10,7 +10,7 @@ import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/compo
 import {Input} from "@/components/ui/input"
 import {desktopAuthorizationStorageKey, desktopAuthorizePath, desktopCallbackUrl, readDesktopAuthorization, readMobileOAuthProvider} from "@/features/auth/desktop-sign-in"
 import {useAuthorizeDesktopMutation} from "@/features/auth/desktop-sign-in-api"
-import {isOAuthEnabled, oauthProviders, oauthProviderUrl} from "@/features/auth/oauth-providers"
+import {isOAuthProviderEnabled, oauthProviders, oauthProviderUrl} from "@/features/auth/oauth-providers"
 import {mobilePairingPath} from "../../../mobile/protocol"
 
 export function DesktopAuthorizePage() {
@@ -29,13 +29,14 @@ export function DesktopAuthorizePage() {
     const localHandoff = request?.client === "mobile-local"
     const provider = readMobileOAuthProvider(search, request)
     const providerLabel = oauthProviders.find(item => item.id === provider)?.label
-    const openingProvider = provider !== null && isOAuthEnabled && error === ""
+    const providerEnabled = provider !== null && isOAuthProviderEnabled(provider)
+    const openingProvider = providerEnabled && error === ""
 
     useEffect(() => {
         if (!request || isTauri()) return
         try {
             sessionStorage.setItem(desktopAuthorizationStorageKey, JSON.stringify(request))
-            if (provider && isOAuthEnabled && !providerStarted.current) {
+            if (provider && providerEnabled && !providerStarted.current) {
                 // The provider returns to the plain authorization route, where this request is restored.
                 providerStarted.current = true
                 window.location.replace(oauthProviderUrl(provider, "login", desktopAuthorizePath))
@@ -43,7 +44,7 @@ export function DesktopAuthorizePage() {
         } catch {
             setError("Couldn’t start sign-in in this browser. Open a new request from Workshop.")
         }
-    }, [provider, request])
+    }, [provider, providerEnabled, request])
 
     async function confirm() {
         if (!request || request.expiresAt <= Date.now()) {
@@ -92,7 +93,7 @@ export function DesktopAuthorizePage() {
     const description = phoneConnected ? "Return to Workshop on your phone. It will finish signing in automatically." : appUrl
         ? (copyHandoff ? "Copy this link, then paste it in Workshop to finish signing in." : "Your browser may ask you to open Workshop.")
         : openingProvider ? `Opening ${providerLabel} sign-in…`
-        : `Connect your Zhimera account to the Workshop ${request?.client ? "mobile" : "desktop"} app.`
+        : `Connect your Zphiro account to the Workshop ${request?.client ? "mobile" : "desktop"} app.`
     return <Card className="mx-auto max-w-md">
         <CardHeader>
             <CardTitle className="text-2xl">Open Workshop</CardTitle>
@@ -103,8 +104,8 @@ export function DesktopAuthorizePage() {
             {request && (error || providerFailed) && <Alert variant="destructive">
                 <AlertDescription>{error || "The provider sign-in didn’t complete. Try again from the sign-in page."}</AlertDescription>
             </Alert>}
-            {provider && !isOAuthEnabled && <Alert><AlertDescription>{providerLabel} sign-in requires server configuration.</AlertDescription></Alert>}
-            {request && !user && !openingProvider && <Button asChild className="w-full"><Link to={loginPath}>Sign in to Zhimera</Link></Button>}
+            {provider && !providerEnabled && <Alert><AlertDescription>{providerLabel} sign-in requires server configuration.</AlertDescription></Alert>}
+            {request && !user && !openingProvider && <Button asChild className="w-full"><Link to={loginPath}>Sign in to Zphiro</Link></Button>}
             {request && user && !appUrl && !openingProvider && !phoneConnected && <>
                 <p className="break-all text-sm text-muted-foreground">Signed in as <strong className="text-foreground">{user.email}</strong></p>
                 <Button className="w-full" disabled={isLoading || approvingPhone} onClick={confirm}>
