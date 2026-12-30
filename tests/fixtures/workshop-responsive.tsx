@@ -2,7 +2,7 @@
 import "./ideas-preview-api"
 import {createRoot} from "react-dom/client"
 import {Provider} from "react-redux"
-import {MemoryRouter, Outlet, Route, Routes, useOutletContext} from "react-router-dom"
+import {createMemoryRouter, createRoutesFromElements, Outlet, Route, RouterProvider, useOutletContext} from "react-router-dom"
 import {store} from "@/app/store"
 import {ThemeProvider} from "@/components/theme-provider"
 import {WorkshopContext} from "@/features/workshop/workshop-context"
@@ -60,10 +60,7 @@ export function PreviewPageContext() {
     return <Outlet context={{...context, isPersistedOrganization: populated && requestedPage.startsWith("settings/")}}/>
 }
 const preview = {organizations: [organization], isLoading: false, organizationById: () => organization, addLocalOrganization: () => organization, removeLocalOrganization: noop, moveTask: noop, addTask: noop, addTeam: noop, addProject: noop, updateProject: noop, saveRoles: noop}
-const root = createRoot(document.getElementById("root")!)
-root.render(<Provider store={store}><ThemeProvider><WorkshopContext value={preview}>
-    <WorkshopPresenceContext value={{presence: new Map(), currentUserId: undefined, status: "online", setStatus: noop}}>
-        <MemoryRouter initialEntries={[requestedPage === "entry" ? "/workshop?choose=1" : `/workshop/tools-preview/${requestedPage}`]}><Routes>
+const router = createMemoryRouter(createRoutesFromElements(<>
             <Route path="/workshop" element={<WorkshopPage/>}/>
             <Route path="/workshop/:organizationId" element={<WorkshopLayout/>}>
                 <Route element={<PreviewPageContext/>}>
@@ -77,7 +74,11 @@ root.render(<Provider store={store}><ThemeProvider><WorkshopContext value={previ
                 <Route path="settings" element={<WorkshopSettingsLayout/>}><Route path="general" element={<GeneralSettingsPage/>}/><Route path="appearance" element={<AppearanceSettingsPage/>}/><Route path="members" element={<MembersSettingsPage/>}/><Route path="invites" element={<InvitesSettingsPage/>}/><Route path="roles" element={<WorkshopRolesPage/>}/></Route>
                 </Route>
             </Route>
-        </Routes></MemoryRouter>
+        </>), {initialEntries: [requestedPage === "entry" ? "/workshop?choose=1" : `/workshop/tools-preview/${requestedPage}`]})
+const root = createRoot(document.getElementById("root")!)
+root.render(<Provider store={store}><ThemeProvider><WorkshopContext value={preview}>
+    <WorkshopPresenceContext value={{presence: new Map(), currentUserId: undefined, status: "online", setStatus: noop}}>
+        <RouterProvider router={router}/>
     </WorkshopPresenceContext>
 </WorkshopContext></ThemeProvider></Provider>)
 if (import.meta.hot) import.meta.hot.dispose(() => root.unmount())

@@ -3,7 +3,7 @@ import "./ideas-preview-api"
 import {useEffect, useLayoutEffect, useState} from "react"
 import {createRoot} from "react-dom/client"
 import {Provider} from "react-redux"
-import {MemoryRouter, Outlet, Route, Routes, useLocation} from "react-router-dom"
+import {createMemoryRouter, createRoutesFromElements, Outlet, Route, RouterProvider, useLocation} from "react-router-dom"
 import {useCompactWorkshop} from "@/hooks/use-compact-workshop"
 import {ResponsiveWorkshopPanel} from "@/features/workshop/responsive-workshop-panel"
 import {useChatLauncherPosition} from "@/features/chat/use-chat-launcher-position"
@@ -125,6 +125,21 @@ export function Fixture() {
         <WorkshopToaster/>
     </div>
 }
+const router = createMemoryRouter(createRoutesFromElements(
+    <Route path="/" element={<Fixture/>}>
+        <Route path="dashboard" element={<DashboardFixture/>}/>
+        <Route path="project-wiki" element={<WorkshopProjectWikiPage/>}/>
+        <Route path="bug-reports" element={<WorkshopBugReportsPage/>}/>
+        <Route path="erd" element={<WorkshopErdPage/>}/>
+        <Route path="sdlc" element={<WorkshopSdlcPage/>}/>
+        <Route path="uml" element={<WorkshopUmlLibraryPage/>}/>
+        <Route path="notes" element={<WorkshopNotesPage/>}/>
+        <Route path="todo" element={<TodoFixture/>}/>
+        <Route path="calendar" element={<WorkshopCalendarPage/>}/>
+        <Route path="ideation" element={<WorkshopIdeationPage/>}/>
+        <Route path="*" element={<p>Isolated preview</p>}/>
+    </Route>
+), {initialEntries: ["/notes"]})
 const root = createRoot(document.getElementById("root")!)
-root.render(<Provider store={store}><MemoryRouter initialEntries={["/notes"]}><Routes><Route path="/" element={<Fixture/>}><Route path="dashboard" element={<DashboardFixture/>}/><Route path="project-wiki" element={<WorkshopProjectWikiPage/>}/><Route path="bug-reports" element={<WorkshopBugReportsPage/>}/><Route path="erd" element={<WorkshopErdPage/>}/><Route path="sdlc" element={<WorkshopSdlcPage/>}/><Route path="uml" element={<WorkshopUmlLibraryPage/>}/><Route path="notes" element={<WorkshopNotesPage/>}/><Route path="todo" element={<TodoFixture/>}/><Route path="calendar" element={<WorkshopCalendarPage/>}/><Route path="ideation" element={<WorkshopIdeationPage/>}/><Route path="*" element={<p>Isolated preview</p>}/></Route></Routes></MemoryRouter></Provider>)
+root.render(<Provider store={store}><RouterProvider router={router}/></Provider>)
 if (import.meta.hot) import.meta.hot.dispose(() => root.unmount())
