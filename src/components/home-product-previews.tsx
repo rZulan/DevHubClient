@@ -51,7 +51,7 @@ function ErdBoardPreview() {
 }
 
 function NoteEditorPreview() {
-    return <div className="landing-tour-notes"><div><span>✨ Sprint notes</span><h3>Make room for ideas.</h3><p><Check/>Plan the next release</p><p><Check/>Share it with the team</p><div className="landing-tour-typing">Write. Refine. Build together.</div><footer><CheckCheck/>Draft saved</footer></div><span className="landing-tour-note-back"/></div>
+    return <div className="landing-tour-notes"><div><span>✨ Sprint notes</span><h3>Make room for ideas.</h3><p><Check/>Plan the next release</p><p><Check/>Share it with the team</p><div className="landing-tour-typing">Write. Refine. Build together.</div><footer><CheckCheck/>Note saved</footer></div><span className="landing-tour-note-back"/></div>
 }
 
 function TodoBoardPreview({playing = false}: {playing?: boolean}) {
@@ -68,7 +68,7 @@ function TodoBoardPreview({playing = false}: {playing?: boolean}) {
 
 export function NotesSchemaScene() {
     return <div className="landing-tools-scene" aria-hidden="true">
-        <div className="landing-tool-note"><div><span>✨ Sprint notes</span><small>•••</small></div><h3>The next<br/>good idea.</h3><p><Check/>Keep the useful bits</p><p><Check/>Make the connections</p><pre><span>## Next steps</span><br/>Ship the first version.</pre><footer><CheckCheck/>Draft saved in this browser</footer></div>
+        <div className="landing-tool-note"><div><span>✨ Sprint notes</span><small>•••</small></div><h3>The next<br/>good idea.</h3><p><Check/>Keep the useful bits</p><p><Check/>Make the connections</p><pre><span>## Next steps</span><br/>Ship the first version.</pre><footer><CheckCheck/>Note saved</footer></div>
         <svg className="landing-schema-lines" viewBox="0 0 500 400" fill="none"><path d="M230 170 H292 V262 H334"/><circle cx="230" cy="170" r="4"/><path d="m326 254 8 8-8 8"/></svg>
         <div className="landing-schema-table landing-schema-project"><strong><Database/>projects</strong><span><b>id</b><small>UUID</small></span><span>name<small>TEXT</small></span></div>
         <div className="landing-schema-table landing-schema-task"><strong><Database/>tasks</strong><span><b>project_id</b><small>UUID</small></span><span>title<small>TEXT</small></span></div>

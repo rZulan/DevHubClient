@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import data from 'emoji-picker-react/data/emojis-en'
 import {searchEmojis} from 'emoji-picker-react/data'
 import {validNoteEmoji} from '../src/features/workshop/note-emojis.ts'
-import {keepNoteDraft, readNoteDrafts, writeNoteDrafts} from '../src/features/workshop/note-drafts.ts'
 
 const choices = new Set(Object.values(data.emojis).flat().flatMap(item => [item.u, ...(item.v ?? [])]))
 const characters = unified => String.fromCodePoint(...unified.split('-').map(part => parseInt(part, 16)))
@@ -23,14 +22,9 @@ test('full catalog search can find flags, people, objects, and animals', () => {
     }
 })
 
-test('every catalog entry and skin-tone variation fits note validation and survives draft recovery', () => {
-    let stored = null
-    const storage = {getItem: () => stored, setItem: (_, value) => {stored = value}, removeItem: () => {stored = null}}
-    const base = {id: 'note', title: 'Full emoji support', body: '', color: '#f6e7a6', updatedAt: '2026-10-21T00:00:00.000Z'}
+test('every catalog entry and skin-tone variation fits note validation', () => {
     for (const unified of choices) {
         const emoji = characters(unified)
         assert.ok(validNoteEmoji(emoji), unified)
-        writeNoteDrafts(storage, 'draft', keepNoteDraft([], {...base, emoji}, false))
-        assert.equal(readNoteDrafts(storage, 'draft')[0].note.emoji, emoji, unified)
     }
 })

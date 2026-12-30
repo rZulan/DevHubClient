@@ -15,7 +15,7 @@ export const DeveloperFeatures = memo(function DeveloperFeatures() {
         <ScrollAssemble>
             <section className="landing-showcase landing-showcase-reverse" aria-labelledby="landing-tools-title">
                 <div className="landing-showcase-visual"><NotesSchemaScene/></div>
-                <div className="landing-showcase-copy"><span className="landing-section-label">Notes & ERD maker</span><h2 id="landing-tools-title">Catch the idea.<br/>Connect<br/>the dots.</h2><p>Markdown notes with draft recovery. Database diagrams with SQL import and export.</p><Link to="/workshop">Start building<ArrowRight/></Link></div>
+                <div className="landing-showcase-copy"><span className="landing-section-label">Notes & ERD maker</span><h2 id="landing-tools-title">Catch the idea.<br/>Connect<br/>the dots.</h2><p>Markdown notes for your projects. Database diagrams with SQL import and export.</p><Link to="/workshop">Start building<ArrowRight/></Link></div>
             </section>
         </ScrollAssemble>
         <ScrollAssemble>
